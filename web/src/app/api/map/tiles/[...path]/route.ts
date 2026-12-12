@@ -43,7 +43,7 @@ export async function GET(
   try {
     const upstream = await fetch(`https://tiles.gebeta.app/tiles/${tilePath}`, {
       headers: { Authorization: `Bearer ${apiKey}` },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(15000),
     });
 
     if (upstream.status === 204) {

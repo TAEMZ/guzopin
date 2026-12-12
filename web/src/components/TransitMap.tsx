@@ -125,8 +125,19 @@ export function TransitMap({
       "bottom-right"
     );
 
-    map.on("error", () => {
+    map.on("error", (ev) => {
+      // Never blow away Gebeta Vector/Satellite on individual tile/font 404/502 errors.
+      // Only fall back if the style JSON itself failed to load.
       if (map.isStyleLoaded()) return;
+      const errMsg =
+        ev && typeof ev === "object" && "error" in ev && ev.error
+          ? String((ev.error as Error).message || ev.error)
+          : "";
+      const isTileOrFontError =
+        "tile" in (ev as object) ||
+        errMsg.includes("/api/map/tiles/") ||
+        errMsg.includes("/fonts/");
+      if (isTileOrFontError) return;
 
       const stage = fallbackStageRef.current;
 

@@ -1181,8 +1181,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                         children: [
                           _SegmentChip(
                             label: widget.lang == AppLang.am
-                                ? 'ቬክተር'
-                                : 'Vector',
+                                ? 'ኦፕንስትሪት'
+                                : 'OpenStreet',
                             selected: !_useSatelliteLayer,
                             textColor: textColor,
                             onTap: () {
@@ -1191,9 +1191,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                             },
                           ),
                           _SegmentChip(
-                            label: widget.lang == AppLang.am
-                                ? 'ሳተላይት'
-                                : 'Satellite',
+                            label: strings.gebetaLayer,
                             selected: _useSatelliteLayer,
                             textColor: textColor,
                             onTap: () {
