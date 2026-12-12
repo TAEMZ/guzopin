@@ -13,8 +13,7 @@ import {
   TRANSPORT_META,
 } from "@/lib/ui-helpers";
 
-type MapProvider = "gebeta" | "osm";
-type GebetaSubLayer = "vector" | "satellite";
+type MapLayerMode = "vector" | "satellite";
 
 interface TransitMapProps {
   pins: PinDTO[];
@@ -31,7 +30,8 @@ interface TransitMapProps {
   onCenterChange?: (lat: number, lng: number) => void;
 }
 
-const GEBETA_STYLE_URL = "/api/map/style";
+const GEBETA_VECTOR_STYLE_URL = "/api/map/style?kind=standard";
+const GEBETA_SATELLITE_STYLE_URL = "/api/map/style?kind=raster";
 const OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 
 const OSM_RASTER_FALLBACK_STYLE: maplibregl.StyleSpecification = {
@@ -55,36 +55,10 @@ const OSM_RASTER_FALLBACK_STYLE: maplibregl.StyleSpecification = {
   ],
 };
 
-const SATELLITE_RASTER_STYLE: maplibregl.StyleSpecification = {
-  version: 8,
-  sources: {
-    esriSatellite: {
-      type: "raster",
-      tiles: [
-        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      ],
-      tileSize: 256,
-      attribution: "Tiles © Esri — Maxar, Earthstar Geographics",
-    },
-  },
-  layers: [
-    {
-      id: "esri-satellite-tiles",
-      type: "raster",
-      source: "esriSatellite",
-      minzoom: 0,
-      maxzoom: 19,
-    },
-  ],
-};
-
-function getPrimaryStyle(
-  provider: MapProvider,
-  gebetaSubLayer: GebetaSubLayer
-): string | maplibregl.StyleSpecification {
-  if (provider === "osm") return OPENFREEMAP_STYLE;
-  if (gebetaSubLayer === "satellite") return SATELLITE_RASTER_STYLE;
-  return GEBETA_STYLE_URL;
+function getPrimaryStyle(layer: MapLayerMode): string {
+  return layer === "satellite"
+    ? GEBETA_SATELLITE_STYLE_URL
+    : GEBETA_VECTOR_STYLE_URL;
 }
 
 export function TransitMap({
@@ -109,15 +83,12 @@ export function TransitMap({
   const centerMarkerRef = useRef<maplibregl.Marker | null>(null);
   const fallbackStageRef = useRef<number>(0);
 
-  const [mapProvider, setMapProvider] = useState<MapProvider>("gebeta");
-  const [gebetaSubLayer, setGebetaSubLayer] = useState<GebetaSubLayer>("vector");
+  const [mapLayer, setMapLayer] = useState<MapLayerMode>("vector");
   const [mapUnavailable, setMapUnavailable] = useState(false);
 
-  const mapProviderRef = useRef(mapProvider);
-  mapProviderRef.current = mapProvider;
-  const gebetaSubLayerRef = useRef(gebetaSubLayer);
-  gebetaSubLayerRef.current = gebetaSubLayer;
-  const prevStyleKeyRef = useRef<string>(`${mapProvider}:${gebetaSubLayer}`);
+  const mapLayerRef = useRef(mapLayer);
+  mapLayerRef.current = mapLayer;
+  const prevStyleKeyRef = useRef<string>(mapLayer);
 
   const pickModeRef = useRef(pickMode);
   pickModeRef.current = pickMode;
@@ -135,7 +106,7 @@ export function TransitMap({
     try {
       map = new maplibregl.Map({
         container: containerRef.current,
-        style: getPrimaryStyle(mapProviderRef.current, gebetaSubLayerRef.current),
+        style: getPrimaryStyle(mapLayerRef.current),
         center: center || ADDIS_CENTER,
         zoom,
         attributionControl: false,
@@ -158,30 +129,8 @@ export function TransitMap({
       if (map.isStyleLoaded()) return;
 
       const stage = fallbackStageRef.current;
-      const currentProvider = mapProviderRef.current;
-      const currentSubLayer = gebetaSubLayerRef.current;
 
       try {
-        if (currentProvider === "osm") {
-          if (stage === 0) {
-            fallbackStageRef.current = 1;
-            map.setStyle(OSM_RASTER_FALLBACK_STYLE);
-            return;
-          }
-          setMapUnavailable(true);
-          return;
-        }
-
-        if (currentSubLayer === "satellite") {
-          if (stage === 0) {
-            fallbackStageRef.current = 1;
-            map.setStyle(OSM_RASTER_FALLBACK_STYLE);
-            return;
-          }
-          setMapUnavailable(true);
-          return;
-        }
-
         if (stage === 0) {
           fallbackStageRef.current = 1;
           map.setStyle(OPENFREEMAP_STYLE);
@@ -220,20 +169,19 @@ export function TransitMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Switch map style ONLY when Gebeta/OpenStreet or Vector/Satellite toggle changes (never on theme change)
+  // Switch map style ONLY when Vector / Satellite toggle changes (never on theme change)
   useEffect(() => {
     const map = mapRef.current;
-    const styleKey = `${mapProvider}:${gebetaSubLayer}`;
-    if (!map || prevStyleKeyRef.current === styleKey) return;
-    prevStyleKeyRef.current = styleKey;
+    if (!map || prevStyleKeyRef.current === mapLayer) return;
+    prevStyleKeyRef.current = mapLayer;
     fallbackStageRef.current = 0;
     setMapUnavailable(false);
     try {
-      map.setStyle(getPrimaryStyle(mapProvider, gebetaSubLayer));
+      map.setStyle(getPrimaryStyle(mapLayer));
     } catch {
       setMapUnavailable(true);
     }
-  }, [mapProvider, gebetaSubLayer]);
+  }, [mapLayer]);
 
   // Fly to center when updated externally (e.g. city switch, GPS lock, hub tap, pin select)
   useEffect(() => {
@@ -389,8 +337,6 @@ export function TransitMap({
     }
   }, [pickMode, pickedCoords]);
 
-  const gebetaLabel = lang === "am" ? "ገበታ" : "Gebeta";
-  const osmLabel = lang === "am" ? "ኦፕንስትሪት" : "OpenStreet";
   const vectorLabel = lang === "am" ? "ቬክተር" : "Vector";
   const satelliteLabel = lang === "am" ? "ሳተላይት" : "Satellite";
 
@@ -401,60 +347,33 @@ export function TransitMap({
         className={`h-full w-full ${pickMode ? "cursor-crosshair" : ""}`}
       />
 
-      {/* Map provider (Gebeta / OpenStreet) & Gebeta sub-layer (Vector / Satellite) */}
-      <div className="pointer-events-auto absolute right-3 top-[146px] z-20 flex flex-col items-end gap-1.5 md:right-4 md:top-[68px]">
+      {/* Gebeta Vector / Satellite layer toggle */}
+      <div className="pointer-events-auto absolute right-3 top-[146px] z-20 md:right-4 md:top-[68px]">
         <div className="inline-flex items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 p-0.5 backdrop-blur-md">
           <button
             type="button"
-            onClick={() => setMapProvider("gebeta")}
+            onClick={() => setMapLayer("vector")}
             className={`inline-flex items-center gap-1 rounded-[10px] px-2.5 py-1 text-xs font-semibold transition-colors ${
-              mapProvider === "gebeta"
+              mapLayer === "vector"
                 ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
                 : "text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
-            <span>{gebetaLabel}</span>
+            <span>{vectorLabel}</span>
           </button>
           <button
             type="button"
-            onClick={() => setMapProvider("osm")}
+            onClick={() => setMapLayer("satellite")}
             className={`rounded-[10px] px-2.5 py-1 text-xs font-semibold transition-colors ${
-              mapProvider === "osm"
+              mapLayer === "satellite"
                 ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
                 : "text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
             }`}
           >
-            {osmLabel}
+            {satelliteLabel}
           </button>
         </div>
-
-        {mapProvider === "gebeta" && (
-          <div className="inline-flex items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 p-0.5 backdrop-blur-md">
-            <button
-              type="button"
-              onClick={() => setGebetaSubLayer("vector")}
-              className={`rounded-[10px] px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                gebetaSubLayer === "vector"
-                  ? "bg-[var(--minibus-cobalt)] text-white"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {vectorLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => setGebetaSubLayer("satellite")}
-              className={`rounded-[10px] px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                gebetaSubLayer === "satellite"
-                  ? "bg-[var(--minibus-cobalt)] text-white"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {satelliteLabel}
-            </button>
-          </div>
-        )}
       </div>
 
       {mapUnavailable && (

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 const GEBETA_STYLE_URLS = {
   standard: "https://tiles.gebeta.app/styles/standard/style.json",
-  raster: "https://tiles.gebeta.app/styles/standard/raster.json",
+  raster: "https://tiles.gebeta.app/styles/raster/raster.json",
 } as const;
 
 function buildCartoFallbackStyle(theme: "light" | "dark") {

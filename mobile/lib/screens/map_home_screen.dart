@@ -66,8 +66,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   bool _isOffline = false;
   bool _loading = false;
-  bool _useGebetaLayer = true;
-  bool _gebetaSatellite = false;
+  bool _useSatelliteLayer = true;
   String? _selectedPinId;
   DateTime? _cachedAt;
   int _pendingQueueCount = 0;
@@ -411,10 +410,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   }
 
   String _resolveTileUrl(bool isDark) {
-    if (_useGebetaLayer) {
-      if (_gebetaSatellite) {
-        return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-      }
+    if (_useSatelliteLayer) {
       final base = widget.apiClient.baseUrl.replaceAll(RegExp(r'/+$'), '');
       return '$base/api/map/tiles/raster/{z}/{x}/{y}.png';
     }
@@ -576,7 +572,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               },
             ),
             children: [
-              if (isDark && !_useGebetaLayer)
+              if (isDark && !_useSatelliteLayer)
                 ColorFiltered(
                   colorFilter: const ColorFilter.matrix(<double>[
                     -0.9, 0, 0, 0, 235,
@@ -1145,7 +1141,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             ),
           ),
 
-          // Frosted-glass GPS + Gebeta (Vector/Satellite) / OpenStreet switcher
+          // Frosted-glass GPS + Vector / Satellite (Gebeta) switcher
           Positioned(
             right: 12,
             bottom: MediaQuery.of(context).size.height * 0.30,
@@ -1169,50 +1165,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                if (_useGebetaLayer) ...[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                      child: Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          color: glassBg,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _SegmentChip(
-                              label: widget.lang == AppLang.am
-                                  ? 'ቬክተር'
-                                  : 'Vector',
-                              selected: !_gebetaSatellite,
-                              textColor: textColor,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                setState(() => _gebetaSatellite = false);
-                              },
-                            ),
-                            _SegmentChip(
-                              label: widget.lang == AppLang.am
-                                  ? 'ሳተላይት'
-                                  : 'Satellite',
-                              selected: _gebetaSatellite,
-                              textColor: textColor,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                setState(() => _gebetaSatellite = true);
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                ],
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: BackdropFilter(
@@ -1228,23 +1180,25 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _SegmentChip(
-                            label: strings.gebetaLayer,
-                            selected: _useGebetaLayer,
+                            label: widget.lang == AppLang.am
+                                ? 'ቬክተር'
+                                : 'Vector',
+                            selected: !_useSatelliteLayer,
                             textColor: textColor,
                             onTap: () {
                               HapticFeedback.selectionClick();
-                              setState(() => _useGebetaLayer = true);
+                              setState(() => _useSatelliteLayer = false);
                             },
                           ),
                           _SegmentChip(
                             label: widget.lang == AppLang.am
-                                ? 'ኦፕንስትሪት'
-                                : 'OpenStreet',
-                            selected: !_useGebetaLayer,
+                                ? 'ሳተላይት'
+                                : 'Satellite',
+                            selected: _useSatelliteLayer,
                             textColor: textColor,
                             onTap: () {
                               HapticFeedback.selectionClick();
-                              setState(() => _useGebetaLayer = false);
+                              setState(() => _useSatelliteLayer = true);
                             },
                           ),
                         ],
