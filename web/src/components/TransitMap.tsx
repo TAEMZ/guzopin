@@ -32,30 +32,30 @@ interface TransitMapProps {
 
 const GEBETA_STYLE_URL = "/api/map/style";
 const OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
-const CARTO_DARK_STYLE =
-  "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
+const CARTO_DARK_STYLE = "https://tiles.openfreemap.org/styles/dark";
 
 const CARTO_DARK_RASTER_FALLBACK_STYLE: maplibregl.StyleSpecification = {
   version: 8,
   sources: {
-    cartoDark: {
+    osmDark: {
       type: "raster",
-      tiles: [
-        "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-        "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-        "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-      ],
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
       tileSize: 256,
-      attribution: "© OpenStreetMap contributors © CARTO",
+      attribution: "© OpenStreetMap contributors",
     },
   },
   layers: [
     {
-      id: "carto-dark-tiles",
+      id: "osm-dark-tiles",
       type: "raster",
-      source: "cartoDark",
+      source: "osmDark",
       minzoom: 0,
       maxzoom: 19,
+      paint: {
+        "raster-brightness-max": 0.45,
+        "raster-saturation": -0.5,
+        "raster-contrast": 0.15,
+      },
     },
   ],
 };

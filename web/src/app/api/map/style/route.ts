@@ -6,29 +6,33 @@ const GEBETA_STYLE_URLS = {
 } as const;
 
 function buildCartoFallbackStyle(theme: "light" | "dark") {
-  const variant = theme === "dark" ? "dark_all" : "light_all";
   return {
     version: 8,
-    name: theme === "dark" ? "CartoDB Dark Matter" : "CartoDB Positron",
+    name: theme === "dark" ? "OpenStreetMap Dark" : "OpenStreetMap Street",
     sources: {
-      carto: {
+      osm: {
         type: "raster",
-        tiles: [
-          `https://a.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}.png`,
-          `https://b.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}.png`,
-          `https://c.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}.png`,
-        ],
+        tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
         tileSize: 256,
         minzoom: 0,
         maxzoom: 19,
-        attribution: "© OpenStreetMap contributors © CARTO",
+        attribution: "© OpenStreetMap contributors",
       },
     },
     layers: [
       {
-        id: "carto-basemap",
+        id: "osm-basemap",
         type: "raster",
-        source: "carto",
+        source: "osm",
+        ...(theme === "dark"
+          ? {
+              paint: {
+                "raster-brightness-max": 0.45,
+                "raster-saturation": -0.5,
+                "raster-contrast": 0.15,
+              },
+            }
+          : {}),
       },
     ],
   };

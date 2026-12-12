@@ -414,9 +414,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       final base = widget.apiClient.baseUrl.replaceAll(RegExp(r'/+$'), '');
       return '$base/api/map/tiles/raster/{z}/{x}/{y}.png';
     }
-    return isDark
-        ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
-        : 'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png';
+    return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   }
 
   Future<void> _openPinDetail(PinModel pin) async {
@@ -574,11 +572,26 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               },
             ),
             children: [
-              TileLayer(
-                key: ValueKey(tileUrl),
-                urlTemplate: tileUrl,
-                userAgentPackageName: 'com.guzopin.app',
-              ),
+              if (isDark && !_useGebetaLayer)
+                ColorFiltered(
+                  colorFilter: const ColorFilter.matrix(<double>[
+                    -0.9, 0, 0, 0, 235,
+                    0, -0.9, 0, 0, 235,
+                    0, 0, -0.85, 0, 235,
+                    0, 0, 0, 1, 0,
+                  ]),
+                  child: TileLayer(
+                    key: ValueKey(tileUrl),
+                    urlTemplate: tileUrl,
+                    userAgentPackageName: 'com.guzopin.app',
+                  ),
+                )
+              else
+                TileLayer(
+                  key: ValueKey(tileUrl),
+                  urlTemplate: tileUrl,
+                  userAgentPackageName: 'com.guzopin.app',
+                ),
               MarkerLayer(
                 markers: [
                   Marker(
