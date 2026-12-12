@@ -639,12 +639,6 @@ void main() {
         'ProfileOnboardingDialog shows Download & Install Update when versionCode > 3 and runs in-app updater',
         (tester) async {
       final cache = await LocalCache.create();
-      final tempDir = await Directory.systemTemp.createTemp('guzopin_dlg_test_');
-      addTearDown(() async {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
-        }
-      });
 
       final mockHttp = MockClient((request) async {
         if (request.url.path == '/api/app/latest') {
@@ -671,7 +665,7 @@ void main() {
           launchedDownloadUrl = '$baseUrl$downloadUrl';
           onProgress?.call(32, 64);
           onProgress?.call(64, 64);
-          return File('${tempDir.path}/guzopin-update.apk');
+          return File('/tmp/guzopin-update.apk');
         },
       );
 
@@ -692,15 +686,18 @@ void main() {
 
       expect(find.text('v2.0.1'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Check APK update'));
       await tester.tap(find.text('Check APK update'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.text('Download & Install Update'), findsOneWidget);
       expect(find.textContaining('Update available: v2.1.0'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Download & Install Update'));
       await tester.tap(find.text('Download & Install Update'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
       expect(launchedDownloadUrl, '${LocalCache.defaultApiBaseUrl}/api/app/apk');
       expect(
