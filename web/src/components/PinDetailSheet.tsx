@@ -815,7 +815,7 @@ export function PinDetailSheet({
 
             {/* Pins list */}
             {!loading && pins.length > 0 && (
-              <ul className="divide-y divide-[var(--border-hairline)]">
+              <ul className="space-y-2.5 p-3">
                 {pins.map((pin) => {
                   const tMeta = TRANSPORT_META[pin.transportType];
                   const fare = formatFareEtb(pin.fareMinEtb, pin.fareMaxEtb);
@@ -830,33 +830,48 @@ export function PinDetailSheet({
                       <button
                         type="button"
                         onClick={() => onSelectPin(pin)}
-                        className="block w-full px-4 py-3 text-left transition-colors hover:bg-[var(--bg-card)] focus:bg-[var(--bg-card)] focus:outline-none"
+                        style={{
+                          borderColor: `color-mix(in srgb, ${tMeta.color} 28%, var(--border-hairline))`,
+                          boxShadow: `0 8px 18px -6px rgba(15, 23, 42, 0.16), 0 3px 8px -2px color-mix(in srgb, ${tMeta.color} 18%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.14)`,
+                        }}
+                        className="group block w-full rounded-2xl border bg-[var(--bg-card)] p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 focus:outline-none"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className="inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold"
+                        <div className="flex items-center justify-between gap-2.5">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <img
+                              src={`/icons/transport/${pin.transportType}.jpg`}
+                              alt={t.transport[pin.transportType].shortLabel}
                               style={{
-                                color: tMeta.color,
-                                backgroundColor: `color-mix(in srgb, ${tMeta.color} 10%, transparent)`,
+                                borderColor: `color-mix(in srgb, ${tMeta.color} 55%, transparent)`,
+                                boxShadow: `0 4px 10px -2px color-mix(in srgb, ${tMeta.color} 35%, transparent)`,
                               }}
-                            >
-                              {t.transport[pin.transportType].shortLabel}
-                            </span>
-                            {alertMeta && pin.alertType && (
+                              className="h-10 w-10 shrink-0 rounded-xl border object-cover transition-transform duration-300 group-hover:scale-105 group-hover:-translate-y-0.5"
+                            />
+                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                               <span
-                                className="inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold"
+                                className="inline-block rounded-lg px-2 py-0.5 text-[11px] font-bold"
                                 style={{
-                                  color: alertMeta.color,
-                                  backgroundColor: `color-mix(in srgb, ${alertMeta.color} 10%, transparent)`,
+                                  color: tMeta.color,
+                                  backgroundColor: `color-mix(in srgb, ${tMeta.color} 14%, transparent)`,
                                 }}
                               >
-                                {t.alerts[pin.alertType].label}
+                                {t.transport[pin.transportType].shortLabel}
                               </span>
-                            )}
+                              {alertMeta && pin.alertType && (
+                                <span
+                                  className="inline-block rounded-lg px-2 py-0.5 text-[11px] font-bold"
+                                  style={{
+                                    color: alertMeta.color,
+                                    backgroundColor: `color-mix(in srgb, ${alertMeta.color} 14%, transparent)`,
+                                  }}
+                                >
+                                  {t.alerts[pin.alertType].label}
+                                </span>
+                              )}
+                            </div>
                           </div>
                           {useEthCalendar && (
-                            <span className="tabular-nums rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                            <span className="tabular-nums shrink-0 rounded-lg bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
                               {lang === "am"
                                 ? toEthiopianDateTime(pin.lastConfirmedAt).formattedAm
                                 : toEthiopianDateTime(pin.lastConfirmedAt).formattedEn}
@@ -871,11 +886,11 @@ export function PinDetailSheet({
                           fareText={fare}
                         />
 
-                        <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)]">
+                        <p className="mt-1 line-clamp-1 text-xs text-[var(--text-secondary)]">
                           {pin.landmark}
                         </p>
 
-                        <div className="mt-1.5 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                        <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                           <span className="tabular-nums">
                             {t.confirmedAgo(
                               formatPinTimestamp(
@@ -885,7 +900,7 @@ export function PinDetailSheet({
                               )
                             )}
                           </span>
-                          <span className="tabular-nums">
+                          <span className="tabular-nums font-semibold text-[var(--text-secondary)]">
                             {dist
                               ? t.awayLabel(dist)
                               : `@${pin.authorUsername}`}
