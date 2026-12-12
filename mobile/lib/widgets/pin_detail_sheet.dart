@@ -7,6 +7,7 @@ import '../services/api_client.dart';
 import '../storage/local_cache.dart';
 import '../theme/guzopin_theme.dart';
 import '../utils/ethiopian_calendar.dart';
+import 'route_connector.dart';
 
 class PinDetailSheet extends StatefulWidget {
   final PinModel pin;
@@ -128,11 +129,11 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
           children: [
             Center(
               child: Container(
-                width: 36,
-                height: 4,
+                width: 44,
+                height: 5,
                 decoration: BoxDecoration(
-                  color: borderColor,
-                  borderRadius: BorderRadius.circular(2),
+                  color: mutedColor.withOpacity(0.45),
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
             ),
@@ -176,80 +177,45 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    pin.fromPlace,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: borderColor),
+              ),
+              child: RouteConnector(
+                fromPlace: pin.fromPlace,
+                toPlace: pin.toPlace,
+                fareLabel: pin.fareLabel,
+                modeColor: alert?.color ??
+                    pin.transportType.adaptiveBadgeColor(
+                      Theme.of(context).brightness,
                     ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Icon(
-                    Icons.arrow_forward,
-                    size: 18,
-                    color: textColor,
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    pin.toPlace,
-                    textAlign: TextAlign.end,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                    ),
-                  ),
-                ),
-              ],
+                modeIcon: transportModeIcon(pin.transportType),
+                large: true,
+              ),
             ),
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: cardBg,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: borderColor),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        strings.estimatedFare,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: mutedColor,
-                        ),
-                      ),
-                      Text(
-                        pin.fareLabel,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: GuzoPinColors.anbessaAmber,
-                          fontFeatures: GuzoPinTheme.tabularNums,
-                        ),
-                      ),
-                    ],
-                  ),
                   if (_fareEstimate != null) ...[
-                    const SizedBox(height: 6),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Corridor (${_fareEstimate!.sampleCount}): ${_fareEstimate!.rangeLabel}',
+                          '${strings.estimatedFare} (${_fareEstimate!.sampleCount}): ${_fareEstimate!.rangeLabel}',
                           style: TextStyle(
                             fontSize: 12,
+                            fontWeight: FontWeight.w600,
                             color: mutedColor,
                             fontFeatures: GuzoPinTheme.tabularNums,
                           ),
@@ -265,8 +231,8 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                           ),
                       ],
                     ),
+                    const SizedBox(height: 8),
                   ] else if (widget.apiClient != null) ...[
-                    const SizedBox(height: 4),
                     Align(
                       alignment: Alignment.centerRight,
                       child: InkWell(
@@ -281,8 +247,8 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 8),
                   ],
-                  const SizedBox(height: 8),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -381,7 +347,10 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                     label: '${strings.reactionLabel(ReactionType.like)} (${pin.likesCount})',
                     active: pin.myReaction == ReactionType.like,
                     activeColor: GuzoPinColors.minibusCobalt,
-                    onTap: () => widget.onReact(ReactionType.like),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      widget.onReact(ReactionType.like);
+                    },
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -391,7 +360,10 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                     label: strings.reactionLabel(ReactionType.stillHere),
                     active: pin.myReaction == ReactionType.stillHere,
                     activeColor: GuzoPinColors.confirmPine,
-                    onTap: () => widget.onReact(ReactionType.stillHere),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      widget.onReact(ReactionType.stillHere);
+                    },
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -401,7 +373,10 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                     label: '${widget.lang == AppLang.am ? strings.reactionLabel(ReactionType.dislike) : 'Dislike'} (${pin.dislikesCount})',
                     active: pin.myReaction == ReactionType.dislike,
                     activeColor: GuzoPinColors.signalCrimson,
-                    onTap: () => widget.onReact(ReactionType.dislike),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      widget.onReact(ReactionType.dislike);
+                    },
                   ),
                 ),
               ],

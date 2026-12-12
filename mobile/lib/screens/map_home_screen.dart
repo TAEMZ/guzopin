@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -16,6 +18,7 @@ import '../utils/ethiopian_calendar.dart';
 import '../widgets/pin_detail_sheet.dart';
 import '../widgets/profile_onboarding_dialog.dart';
 import '../widgets/quick_post_sheet.dart';
+import '../widgets/route_connector.dart';
 import 'chat_screen.dart';
 import 'notifications_screen.dart';
 
@@ -63,6 +66,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   bool _isOffline = false;
   bool _loading = false;
+  bool _useGebetaLayer = false;
+  String? _selectedPinId;
   DateTime? _cachedAt;
   int _pendingQueueCount = 0;
   String? _username;
@@ -404,7 +409,20 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     );
   }
 
+  String _resolveTileUrl(bool isDark) {
+    if (_useGebetaLayer) {
+      final base = widget.apiClient.baseUrl.replaceAll(RegExp(r'/+$'), '');
+      return '$base/api/map/tiles/raster/{z}/{x}/{y}.png';
+    }
+    return isDark
+        ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
+        : 'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png';
+  }
+
   Future<void> _openPinDetail(PinModel pin) async {
+    if (mounted) {
+      setState(() => _selectedPinId = pin.id);
+    }
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -530,7 +548,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     final strings = AppStrings.of(widget.lang);
     final unreadCount = _notifications.where((n) => !n.read).length;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tileUrl = _resolveTileUrl(isDark);
     final panelBg = isDark ? GuzoPinColors.nightAsphalt : GuzoPinColors.sunlitChalk;
+    final glassBg = panelBg.withOpacity(isDark ? 0.80 : 0.84);
     final cardBg = isDark ? GuzoPinColors.nightSurface : GuzoPinColors.pureWhite;
     final borderColor = isDark ? GuzoPinColors.nightBorder : GuzoPinColors.borderSlate;
     final textColor = isDark ? GuzoPinColors.nightText : GuzoPinColors.asphaltInk;
@@ -555,7 +575,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             ),
             children: [
               TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                key: ValueKey(tileUrl),
+                urlTemplate: tileUrl,
                 userAgentPackageName: 'com.guzopin.app',
               ),
               MarkerLayer(
@@ -577,30 +598,105 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   ),
                   ..._pins.map((pin) {
                     final isAlert = pin.kind == PinKind.liveAlert;
+                    final isSelected = _selectedPinId == pin.id;
                     final color = isAlert
                         ? (pin.alertType?.color ?? GuzoPinColors.anbessaAmber)
                         : pin.transportType.badgeColor;
+                    final outlineColor = isSelected
+                        ? (isDark
+                            ? GuzoPinColors.pureWhite
+                            : GuzoPinColors.asphaltInk)
+                        : (isDark
+                            ? GuzoPinColors.nightAsphalt
+                            : GuzoPinColors.pureWhite);
+                    final hasFare =
+                        pin.fareMinEtb != null || pin.fareMaxEtb != null;
+                    final pillText = hasFare
+                        ? pin.fareLabel
+                        : (isAlert && pin.alertType != null
+                            ? strings.alertLabel(pin.alertType!)
+                            : transportShortLabel(pin.transportType));
+
                     return Marker(
                       point: LatLng(pin.location.lat, pin.location.lng),
-                      width: 36,
-                      height: 36,
-                      child: GestureDetector(
-                        onTap: () => _openPinDetail(pin),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: GuzoPinColors.pureWhite,
-                              width: 2,
+                      width: 128,
+                      height: 42,
+                      child: Center(
+                        child: GestureDetector(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            _openPinDetail(pin);
+                          },
+                          child: AnimatedScale(
+                            scale: isSelected ? 1.08 : 1.0,
+                            duration: const Duration(milliseconds: 160),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: color,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: outlineColor,
+                                  width: isSelected ? 2.5 : 2,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(
+                                      isSelected ? 0.32 : 0.18,
+                                    ),
+                                    blurRadius: isSelected ? 8 : 4,
+                                    offset: Offset(0, isSelected ? 3 : 2),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (isAlert)
+                                    Container(
+                                      width: 15,
+                                      height: 15,
+                                      alignment: Alignment.center,
+                                      decoration: const BoxDecoration(
+                                        color: GuzoPinColors.pureWhite,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Text(
+                                        '!',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w900,
+                                          color: color,
+                                          height: 1.0,
+                                        ),
+                                      ),
+                                    )
+                                  else
+                                    Icon(
+                                      transportModeIcon(pin.transportType),
+                                      color: GuzoPinColors.pureWhite,
+                                      size: 14,
+                                    ),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      pillText,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: GuzoPinColors.pureWhite,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        fontFeatures: GuzoPinTheme.tabularNums,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          child: Icon(
-                            isAlert
-                                ? Icons.bolt
-                                : Icons.directions_bus_outlined,
-                            color: GuzoPinColors.pureWhite,
-                            size: 18,
                           ),
                         ),
                       ),
@@ -611,22 +707,28 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             ],
           ),
 
-          // Top floating search capsule + filter chips + local hubs
+          // Top frosted-glass floating search capsule + filter chips + local hubs
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: panelBg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: borderColor),
-                    ),
-                    child: Column(
-                      children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: glassBg,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: borderColor.withOpacity(0.85),
+                          ),
+                        ),
+                        child: Column(
+                          children: [
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
@@ -821,53 +923,117 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _fromCtrl,
-                                textInputAction: TextInputAction.next,
-                                decoration: InputDecoration(
-                                  hintText: strings.fromHint,
-                                  isDense: true,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cardBg.withOpacity(0.92),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: GuzoPinColors.minibusCobalt,
+                                  shape: BoxShape.circle,
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: TextField(
-                                controller: _toCtrl,
-                                textInputAction: TextInputAction.search,
-                                onSubmitted: (_) => _refreshNearby(),
-                                decoration: InputDecoration(
-                                  hintText: strings.toHint,
-                                  isDense: true,
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: TextField(
+                                  controller: _fromCtrl,
+                                  textInputAction: TextInputAction.next,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: textColor,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: strings.fromHint,
+                                    isDense: true,
+                                    filled: false,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      vertical: 6,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 6),
-                            IconButton.filled(
-                              onPressed: _loading ? null : _refreshNearby,
-                              style: IconButton.styleFrom(
-                                backgroundColor: GuzoPinColors.minibusCobalt,
-                                foregroundColor: GuzoPinColors.pureWhite,
+                              Container(
+                                width: 1,
+                                height: 20,
+                                margin: const EdgeInsets.symmetric(horizontal: 8),
+                                color: borderColor,
                               ),
-                              icon: _loading
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: GuzoPinColors.pureWhite,
-                                      ),
-                                    )
-                                  : const Icon(Icons.search, size: 20),
-                            ),
-                          ],
+                              Container(
+                                width: 9,
+                                height: 9,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: GuzoPinColors.anbessaAmber,
+                                    width: 2.2,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: TextField(
+                                  controller: _toCtrl,
+                                  textInputAction: TextInputAction.search,
+                                  onSubmitted: (_) => _refreshNearby(),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: textColor,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: strings.whereToPill,
+                                    isDense: true,
+                                    filled: false,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      vertical: 6,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              IconButton.filled(
+                                onPressed: _loading ? null : _refreshNearby,
+                                visualDensity: VisualDensity.compact,
+                                style: IconButton.styleFrom(
+                                  backgroundColor: GuzoPinColors.minibusCobalt,
+                                  foregroundColor: GuzoPinColors.pureWhite,
+                                ),
+                                icon: _loading
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: GuzoPinColors.pureWhite,
+                                        ),
+                                      )
+                                    : const Icon(Icons.search, size: 18),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
+                ),
+              ),
                   const SizedBox(height: 8),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -975,6 +1141,69 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             ),
           ),
 
+          // Frosted-glass Gebeta Satellite/Hybrid layer switcher
+          Positioned(
+            right: 12,
+            bottom: MediaQuery.of(context).size.height * 0.31,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                child: Material(
+                  color: glassBg,
+                  shape: StadiumBorder(
+                    side: BorderSide(
+                      color: _useGebetaLayer
+                          ? GuzoPinColors.minibusCobalt
+                          : borderColor,
+                      width: _useGebetaLayer ? 1.5 : 1,
+                    ),
+                  ),
+                  child: InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _useGebetaLayer = !_useGebetaLayer);
+                    },
+                    borderRadius: BorderRadius.circular(999),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _useGebetaLayer
+                                ? Icons.satellite_alt
+                                : Icons.layers_outlined,
+                            size: 16,
+                            color: _useGebetaLayer
+                                ? GuzoPinColors.minibusCobalt
+                                : textColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            _useGebetaLayer
+                                ? strings.gebetaLayer
+                                : strings.streetLayer,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: _useGebetaLayer
+                                  ? GuzoPinColors.minibusCobalt
+                                  : textColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
           // Bottom sheet list of nearby pins & transfer hubs
           DraggableScrollableSheet(
             initialChildSize: 0.28,
@@ -995,11 +1224,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   children: [
                     Center(
                       child: Container(
-                        width: 36,
-                        height: 4,
+                        width: 44,
+                        height: 5,
                         decoration: BoxDecoration(
-                          color: borderColor,
-                          borderRadius: BorderRadius.circular(2),
+                          color: mutedColor.withOpacity(0.45),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                       ),
                     ),
@@ -1339,92 +1568,111 @@ class _PinListCard extends StatelessWidget {
       useEthiopianCalendar: ethCalendarEnabled,
     );
 
+    final modeColor = pin.alertType?.color ??
+        pin.transportType.adaptiveBadgeColor(Theme.of(context).brightness);
+
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: isDark ? GuzoPinColors.nightBorder : GuzoPinColors.borderSlate,
+        ),
+      ),
       child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(14),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Text(
-                    strings.transportLabel(pin.transportType),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: pin.transportType.adaptiveBadgeColor(
-                        Theme.of(context).brightness,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: modeColor.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      strings.transportLabel(pin.transportType),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: modeColor,
                       ),
                     ),
                   ),
                   if (pin.alertType != null) ...[
-                    const SizedBox(width: 8),
-                    Text(
-                      strings.alertLabel(pin.alertType!),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: pin.alertType!.color,
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: pin.alertType!.color.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        strings.alertLabel(pin.alertType!),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: pin.alertType!.color,
+                        ),
                       ),
                     ),
                   ],
                   const Spacer(),
-                  Text(
-                    pin.fareLabel,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: GuzoPinColors.anbessaAmber,
-                      fontFeatures: GuzoPinTheme.tabularNums,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Text(
-                    pin.fromPlace,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Icon(Icons.arrow_forward, size: 15, color: textColor),
-                  ),
-                  Expanded(
-                    child: Text(
-                      pin.toPlace,
-                      overflow: TextOverflow.ellipsis,
+                  if (pin.distanceMeters != null)
+                    Text(
+                      '${pin.distanceMeters!.round()} m',
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: textColor,
+                        color: mutedColor,
+                        fontFeatures: GuzoPinTheme.tabularNums,
                       ),
                     ),
-                  ),
                 ],
               ),
+              const SizedBox(height: 10),
+              RouteConnector(
+                fromPlace: pin.fromPlace,
+                toPlace: pin.toPlace,
+                fareLabel: pin.fareLabel,
+                modeColor: modeColor,
+                modeIcon: transportModeIcon(pin.transportType),
+              ),
               if (pin.landmark.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  pin.landmark,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: mutedColor,
-                  ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(Icons.place_outlined, size: 13, color: mutedColor),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        pin.landmark,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: mutedColor,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
                 timestamp,
                 style: TextStyle(

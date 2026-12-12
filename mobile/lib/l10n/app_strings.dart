@@ -26,7 +26,10 @@ class AppStrings {
   String get appTitle => 'GuzoPin';
   String get claimUser => isAm ? '@ስም ይያዙ' : 'Claim @user';
   String get fromHint => isAm ? 'መነሻ (ለምሳሌ መገናኛ)' : 'From (e.g. Megenagna)';
-  String get toHint => isAm ? 'መድረሻ (ለምሳሌ ቦሌ)' : 'To (e.g. Bole)';
+  String get toHint => isAm ? 'መድረሻ (ለምሳሌ ቦሌ)' : 'Where to? (e.g. Bole)';
+  String get whereToPill => isAm ? 'ወዴት መሄድ ይፈልጋሉ?' : 'Where to?';
+  String get gebetaLayer => isAm ? 'ገበታ' : 'Gebeta';
+  String get streetLayer => isAm ? 'ካርታ' : 'Street';
   String get fromLabel => isAm ? 'መነሻ' : 'From';
   String get toLabel => isAm ? 'መድረሻ' : 'To';
   String get allFilter => isAm ? 'ሁሉም' : 'All';

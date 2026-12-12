@@ -895,6 +895,7 @@ export function GuzoPinApp() {
         center={center}
         zoom={mapZoom}
         lang={lang}
+        theme={theme}
         pickMode={pickMode}
         pickedCoords={pickedCoords}
         onSelectPin={handleSelectPin}
@@ -911,22 +912,22 @@ export function GuzoPinApp() {
       />
 
       {/* Top floating bar */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex flex-col gap-2 p-3 md:flex-row md:items-start md:justify-between md:p-4">
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex flex-col gap-1.5 p-2.5 md:flex-row md:items-start md:justify-between md:p-3">
         {/* Left: City Switcher + Corridor search capsule + Filter chips + Dynamic Hub chips */}
-        <div className="pointer-events-auto flex w-full flex-col gap-2 md:max-w-[560px]">
+        <div className="pointer-events-auto flex w-full flex-col gap-1.5 md:max-w-[540px]">
           <form
             onSubmit={handleSearchSubmit}
-            className="flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5"
+            className="flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 p-1 backdrop-blur-md"
           >
             {/* 21-City Switcher */}
             <button
               type="button"
               onClick={() => setCityPickerOpen(true)}
               aria-label={t.selectCity}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)]/90 px-2 py-1 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
             >
-              <span className="max-w-[84px] truncate">{cityDisplay}</span>
-              <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+              <span className="max-w-[78px] truncate">{cityDisplay}</span>
+              <ChevronDown className="h-3 w-3 text-[var(--text-muted)]" />
             </button>
 
             <input
@@ -935,13 +936,13 @@ export function GuzoPinApp() {
               onChange={(e) => setFromQuery(e.target.value)}
               placeholder={t.fromPlaceholder}
               aria-label={t.fromLabel}
-              className="min-w-0 flex-1 rounded-lg border border-transparent bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none sm:text-sm"
+              className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:bg-[var(--bg-card)] focus:outline-none sm:text-sm"
             />
             <button
               type="button"
               onClick={handleSwapCorridor}
               aria-label={t.swapRoute}
-              className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              className="shrink-0 rounded-lg p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
             >
               <ArrowLeftRight className="h-3.5 w-3.5" />
             </button>
@@ -951,7 +952,7 @@ export function GuzoPinApp() {
               onChange={(e) => setToQuery(e.target.value)}
               placeholder={t.toPlaceholder}
               aria-label={t.toLabel}
-              className="min-w-0 flex-1 rounded-lg border border-transparent bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none sm:text-sm"
+              className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:bg-[var(--bg-card)] focus:outline-none sm:text-sm"
             />
             {(fromQuery.trim() || toQuery.trim()) && (
               <button
@@ -959,7 +960,7 @@ export function GuzoPinApp() {
                 onClick={handleClearCorridor}
                 title={t.clearCorridor}
                 aria-label={t.clearCorridor}
-                className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                className="shrink-0 rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -967,7 +968,7 @@ export function GuzoPinApp() {
             <button
               type="submit"
               aria-label={t.searchRoute}
-              className="shrink-0 rounded-lg border border-[var(--border-active)] bg-[var(--bg-active)] p-2 text-[var(--text-on-active)] hover:opacity-90"
+              className="shrink-0 rounded-lg border border-[var(--border-active)] bg-[var(--bg-active)] p-1.5 text-[var(--text-on-active)] hover:opacity-90"
             >
               <Search className="h-3.5 w-3.5" />
             </button>
@@ -976,14 +977,14 @@ export function GuzoPinApp() {
               onClick={handleNearMe}
               title={t.nearMe}
               aria-label={t.nearMe}
-              className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2 text-[var(--minibus-cobalt)] hover:bg-[var(--bg-subtle)]"
+              className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)]/90 p-1.5 text-[var(--minibus-cobalt)] hover:bg-[var(--bg-subtle)]"
             >
               <LocateFixed className="h-3.5 w-3.5" />
             </button>
           </form>
 
           {/* Horizontal filter pills */}
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
             {FILTER_IDS.map((fid) => {
               const active = activeFilter === fid;
               return (
@@ -991,10 +992,10 @@ export function GuzoPinApp() {
                   key={fid}
                   type="button"
                   onClick={() => setActiveFilter(fid)}
-                  className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md transition-colors ${
                     active
                       ? "border-[var(--border-active)] bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                      : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
                   }`}
                 >
                   {t.filters[fid]}
@@ -1004,7 +1005,7 @@ export function GuzoPinApp() {
           </div>
 
           {/* Dynamic 1-tap city hub chips */}
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
             {activeCity.hubs.map((hub) => {
               const isNearHub =
                 Math.abs(center[0] - hub.lng) < 0.002 &&
@@ -1015,10 +1016,10 @@ export function GuzoPinApp() {
                   key={hub.name}
                   type="button"
                   onClick={() => handleSelectHub(hub)}
-                  className={`shrink-0 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-semibold backdrop-blur-md transition-colors ${
                     isNearHub
-                      ? "border-[var(--anbessa-amber)] bg-[var(--anbessa-amber)]/10 text-[var(--anbessa-amber)]"
-                      : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      ? "border-[var(--anbessa-amber)] bg-[var(--anbessa-amber)]/15 text-[var(--anbessa-amber)]"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   {hubLabel}
@@ -1034,7 +1035,7 @@ export function GuzoPinApp() {
           <button
             type="button"
             onClick={handleDownloadApk}
-            className="hidden items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-card)] md:inline-flex"
+            className="hidden items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] md:inline-flex"
           >
             <Download className="h-3.5 w-3.5 text-[var(--anbessa-amber)]" />
             <span>{t.androidApk}</span>
@@ -1045,7 +1046,7 @@ export function GuzoPinApp() {
             type="button"
             onClick={() => handleChangeLang(lang === "en" ? "am" : "en")}
             aria-label={t.languageLabel}
-            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2.5 py-1.5 text-xs font-bold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
           >
             {lang === "en" ? "አማ" : "EN"}
           </button>
@@ -1057,7 +1058,7 @@ export function GuzoPinApp() {
               handleChangeTheme(theme === "light" ? "dark" : "light")
             }
             aria-label={t.themeLabel}
-            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 p-1.5 text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
           >
             {theme === "dark" ? (
               <Sun className="h-4 w-4 text-[var(--anbessa-amber)]" />
@@ -1071,7 +1072,7 @@ export function GuzoPinApp() {
             type="button"
             onClick={() => setChatOpen(true)}
             aria-label={t.cityChatTitle(cityDisplay)}
-            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 text-[var(--minibus-cobalt)] hover:bg-[var(--bg-card)]"
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 p-1.5 text-[var(--minibus-cobalt)] backdrop-blur-md hover:bg-[var(--bg-card)]"
           >
             <MessageSquare className="h-4 w-4" />
           </button>
@@ -1081,7 +1082,7 @@ export function GuzoPinApp() {
             type="button"
             onClick={() => setNotifOpen(true)}
             aria-label={t.updatesTitle}
-            className="relative inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+            className="relative inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
           >
             <Bell className="h-4 w-4" />
             {unreadCount > 0 && (
@@ -1095,7 +1096,7 @@ export function GuzoPinApp() {
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
           >
             <User className="h-4 w-4 text-[var(--minibus-cobalt)]" />
             <span className="max-w-[96px] truncate">
@@ -1133,7 +1134,7 @@ export function GuzoPinApp() {
         <button
           type="button"
           onClick={handleSearchThisArea}
-          className="fixed left-1/2 top-48 z-30 -translate-x-1/2 rounded-full border border-[var(--border-active)] bg-[var(--bg-active)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-on-active)] hover:opacity-90 md:top-36"
+          className="fixed left-1/2 top-[154px] z-30 -translate-x-1/2 rounded-full border border-[var(--border-active)] bg-[var(--bg-active)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-on-active)] hover:opacity-90 md:top-[116px]"
         >
           {t.searchThisArea}
         </button>

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
@@ -42,8 +45,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 5;
-  static const String currentVersionName = '2.0.3';
+  static const int currentVersionCode = 6;
+  static const String currentVersionName = '2.0.4';
 
   late final TextEditingController _usernameCtrl;
   late final TextEditingController _passphraseCtrl;
@@ -60,6 +63,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
   String? _downloadLabel;
   String? _error;
   PublicUser? _profile;
+  bool _updateCheckFailed = false;
   String? _updateStatus;
   AppReleaseInfo? _latestRelease;
 
@@ -167,6 +171,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
   Future<void> _checkApkUpdate() async {
     setState(() {
       _updateStatus = '...';
+      _updateCheckFailed = false;
       _latestRelease = null;
       _error = null;
     });
@@ -176,6 +181,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
       if (mounted) {
         setState(() {
           _latestRelease = info;
+          _updateCheckFailed = false;
           if (info.versionCode > currentVersionCode) {
             _updateStatus = 'Update available: v${info.version} (${info.buildDate})';
           } else {
@@ -183,9 +189,48 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
           }
         });
       }
-    } catch (_) {
+    } on TimeoutException {
       if (mounted) {
-        setState(() => _updateStatus = AppStrings.of(_lang).offlineError);
+        setState(() {
+          _updateCheckFailed = true;
+          _updateStatus = 'Update check timed out.';
+        });
+      }
+    } on SocketException catch (e) {
+      if (mounted) {
+        final detail = e.osError?.message ?? e.message;
+        setState(() {
+          _updateCheckFailed = true;
+          _updateStatus = 'Network/DNS error: $detail';
+        });
+      }
+    } on HandshakeException catch (e) {
+      if (mounted) {
+        setState(() {
+          _updateCheckFailed = true;
+          _updateStatus = 'TLS/SSL error: ${e.message}';
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _updateCheckFailed = true;
+          _updateStatus = 'HTTP ${e.statusCode}: ${e.message}';
+        });
+      }
+    } on FormatException catch (e) {
+      if (mounted) {
+        setState(() {
+          _updateCheckFailed = true;
+          _updateStatus = 'Invalid response: ${e.message}';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _updateCheckFailed = true;
+          _updateStatus = 'Update check failed: $e';
+        });
       }
     }
   }
@@ -474,9 +519,13 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                   child: Text(
                     _updateStatus ?? 'v$currentVersionName',
                     textAlign: TextAlign.end,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11,
-                      color: mutedColor,
+                      color: _updateCheckFailed
+                          ? GuzoPinColors.signalCrimson
+                          : mutedColor,
                       fontFeatures: GuzoPinTheme.tabularNums,
                     ),
                   ),

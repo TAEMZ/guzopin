@@ -162,24 +162,43 @@ async function fetchGebeta(q: string, apiKey: string): Promise<GeocodeResult[]> 
   if (!res.ok) return [];
 
   const data = (await res.json()) as {
-    data?: Array<{ name?: string; lat?: number; lng?: number; lon?: number; city?: string }>;
+    data?: Array<{
+      name?: string;
+      latitude?: number;
+      longitude?: number;
+      lat?: number;
+      lng?: number;
+      lon?: number;
+      City?: string;
+      city?: string;
+    }>;
   };
 
   if (!Array.isArray(data?.data)) return [];
   return data.data
-    .filter(
-      (item) =>
-        typeof item.lat === "number" &&
-        typeof (item.lng ?? item.lon) === "number"
-    )
-    .slice(0, 6)
-    .map((item) => ({
-      name: item.name || q,
-      displayName: item.city ? `${item.name || q}, ${item.city}` : item.name || q,
-      lat: item.lat as number,
-      lng: (item.lng ?? item.lon) as number,
-      provider: "gebeta" as const,
-    }));
+    .map((item): GeocodeResult | null => {
+      const lat = item.latitude ?? item.lat;
+      const lng = item.longitude ?? item.lng ?? item.lon;
+      if (
+        typeof lat !== "number" ||
+        !Number.isFinite(lat) ||
+        typeof lng !== "number" ||
+        !Number.isFinite(lng)
+      ) {
+        return null;
+      }
+      const name = item.name?.trim() || q;
+      const city = (item.City ?? item.city)?.trim();
+      return {
+        name,
+        displayName: city ? `${name}, ${city}` : name,
+        lat,
+        lng,
+        provider: "gebeta" as const,
+      };
+    })
+    .filter((r): r is GeocodeResult => r !== null)
+    .slice(0, 6);
 }
 
 async function fetchOsmNominatim(q: string): Promise<GeocodeResult[]> {

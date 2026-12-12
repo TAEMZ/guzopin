@@ -65,6 +65,102 @@ interface PinDetailSheetProps {
   onNotify?: (message: string) => void;
 }
 
+interface RouteConnectorProps {
+  fromPlace: string;
+  toPlace: string;
+  modeColor: string;
+  fareText?: string | null;
+  modeLabel?: string;
+  variant?: "compact" | "detail";
+}
+
+function RouteConnector({
+  fromPlace,
+  toPlace,
+  modeColor,
+  fareText,
+  modeLabel,
+  variant = "compact",
+}: RouteConnectorProps) {
+  if (variant === "detail") {
+    return (
+      <div className="mt-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3.5">
+        <div className="flex items-center gap-2.5">
+          <span
+            className="h-2.5 w-2.5 shrink-0 rounded-full border-2 bg-[var(--bg-card)]"
+            style={{ borderColor: modeColor }}
+          />
+          <span className="min-w-0 truncate text-base font-bold text-[var(--text-primary)]">
+            {fromPlace}
+          </span>
+        </div>
+
+        <div className="my-1 flex items-center gap-2.5">
+          <div className="flex w-2.5 shrink-0 justify-center">
+            <span
+              className="h-6 w-[2px] rounded-full"
+              style={{ backgroundColor: modeColor }}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {modeLabel && (
+              <span
+                className="text-[11px] font-semibold"
+                style={{ color: modeColor }}
+              >
+                {modeLabel}
+              </span>
+            )}
+            {fareText && (
+              <span className="tabular-nums rounded-full border border-[var(--anbessa-amber)]/35 bg-[var(--anbessa-amber)]/10 px-2 py-0.5 text-[11px] font-bold text-[var(--anbessa-amber)]">
+                {fareText}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <span
+            className="h-2.5 w-2.5 shrink-0 rounded-full"
+            style={{ backgroundColor: modeColor }}
+          />
+          <span className="min-w-0 truncate text-base font-bold text-[var(--text-primary)]">
+            {toPlace}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
+      <span
+        className="h-2 w-2 shrink-0 rounded-full border-2 bg-[var(--bg-card)]"
+        style={{ borderColor: modeColor }}
+      />
+      <span className="min-w-0 max-w-[40%] truncate">{fromPlace}</span>
+      <span
+        className="h-[2px] min-w-[10px] flex-1 rounded-full"
+        style={{ backgroundColor: modeColor }}
+      />
+      {fareText && (
+        <span className="tabular-nums shrink-0 rounded-full border border-[var(--anbessa-amber)]/35 bg-[var(--anbessa-amber)]/10 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[var(--anbessa-amber)]">
+          {fareText}
+        </span>
+      )}
+      <span
+        className="h-[2px] min-w-[10px] flex-1 rounded-full"
+        style={{ backgroundColor: modeColor }}
+      />
+      <span
+        className="h-2 w-2 shrink-0 rounded-full"
+        style={{ backgroundColor: modeColor }}
+      />
+      <span className="min-w-0 max-w-[40%] truncate">{toPlace}</span>
+    </div>
+  );
+}
+
 export function PinDetailSheet({
   pins,
   loading,
@@ -205,7 +301,7 @@ export function PinDetailSheet({
   return (
     <aside
       aria-label={t.boardingSpots}
-      className={`fixed bottom-0 left-0 right-0 z-20 flex flex-col border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] transition-[height] duration-200 md:bottom-4 md:left-4 md:right-auto md:top-[164px] md:h-auto md:w-[380px] md:rounded-xl md:border ${mobileHeightClass}`}
+      className={`fixed bottom-0 left-0 right-0 z-20 flex flex-col border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] transition-[height] duration-200 md:bottom-4 md:left-4 md:right-auto md:top-[138px] md:h-auto md:w-[380px] md:rounded-xl md:border ${mobileHeightClass}`}
     >
       {/* Mobile drag/toggle handle + quick Pin button */}
       <div className="flex w-full items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-3 md:hidden">
@@ -314,7 +410,7 @@ export function PinDetailSheet({
             </div>
 
             {/* Badges row */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span
                 className="inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold"
                 style={{
@@ -346,16 +442,32 @@ export function PinDetailSheet({
                   {t.wellLitNight}
                 </span>
               )}
+
+              {(() => {
+                const eth = toEthiopianDateTime(selectedPin.lastConfirmedAt);
+                return (
+                  <span className="tabular-nums inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                    <Clock className="h-3 w-3 text-[var(--text-muted)]" />
+                    {lang === "am"
+                      ? `${eth.formattedAm} ${eth.timeAm}`
+                      : `${eth.formattedEn} ${eth.timeEn}`}
+                  </span>
+                );
+              })()}
             </div>
 
-            {/* Route title */}
-            <h2 className="mt-3 text-lg font-bold leading-snug text-[var(--text-primary)]">
-              {selectedPin.fromPlace}
-              <span className="mx-1.5 font-normal text-[var(--text-muted)]">
-                {lang === "am" ? "ወደ" : "to"}
-              </span>
-              {selectedPin.toPlace}
-            </h2>
+            {/* Visual Transit Route Connector */}
+            <RouteConnector
+              variant="detail"
+              fromPlace={selectedPin.fromPlace}
+              toPlace={selectedPin.toPlace}
+              modeColor={TRANSPORT_META[selectedPin.transportType].color}
+              modeLabel={t.transport[selectedPin.transportType].label}
+              fareText={formatFareEtb(
+                selectedPin.fareMinEtb,
+                selectedPin.fareMaxEtb
+              )}
+            />
 
             {/* Landmark */}
             <div className="mt-2 flex items-start gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3 text-sm text-[var(--text-primary)]">
@@ -743,20 +855,21 @@ export function PinDetailSheet({
                               </span>
                             )}
                           </div>
-                          {fare && (
-                            <span className="tabular-nums text-xs font-semibold text-[var(--anbessa-amber)]">
-                              {fare}
+                          {useEthCalendar && (
+                            <span className="tabular-nums rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                              {lang === "am"
+                                ? toEthiopianDateTime(pin.lastConfirmedAt).formattedAm
+                                : toEthiopianDateTime(pin.lastConfirmedAt).formattedEn}
                             </span>
                           )}
                         </div>
 
-                        <div className="mt-1.5 text-sm font-semibold text-[var(--text-primary)]">
-                          {pin.fromPlace}{" "}
-                          <span className="font-normal text-[var(--text-muted)]">
-                            {lang === "am" ? "ወደ" : "to"}
-                          </span>{" "}
-                          {pin.toPlace}
-                        </div>
+                        <RouteConnector
+                          fromPlace={pin.fromPlace}
+                          toPlace={pin.toPlace}
+                          modeColor={tMeta.color}
+                          fareText={fare}
+                        />
 
                         <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)]">
                           {pin.landmark}

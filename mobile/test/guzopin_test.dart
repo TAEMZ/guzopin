@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -673,7 +674,7 @@ void main() {
     });
 
     testWidgets(
-        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 5 and runs in-app updater',
+        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 6 and runs in-app updater',
         (tester) async {
       final cache = await LocalCache.create();
 
@@ -682,7 +683,7 @@ void main() {
           return http.Response(
             jsonEncode({
               'version': '2.1.0',
-              'versionCode': 6,
+              'versionCode': 7,
               'buildDate': '2026-12-13',
               'sizeBytes': 25000000,
               'downloadUrl': '/api/app/apk',
@@ -721,7 +722,7 @@ void main() {
         ),
       );
 
-      expect(find.text('v2.0.3'), findsOneWidget);
+      expect(find.text('v2.0.4'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Check APK update'));
       await tester.tap(find.text('Check APK update'));
@@ -744,7 +745,7 @@ void main() {
     });
 
     testWidgets(
-        'ProfileOnboardingDialog shows Latest up to date (v2.0.3) and hides Download button when versionCode <= 5',
+        'ProfileOnboardingDialog shows Latest up to date (v2.0.4) and hides Download button when versionCode <= 6',
         (tester) async {
       final cache = await LocalCache.create();
 
@@ -752,8 +753,8 @@ void main() {
         if (request.url.path == '/api/app/latest') {
           return http.Response(
             jsonEncode({
-              'version': '2.0.2',
-              'versionCode': 5,
+              'version': '2.0.4',
+              'versionCode': 6,
               'buildDate': '2026-12-12',
               'sizeBytes': 25000000,
               'downloadUrl': '/api/app/apk',
@@ -781,15 +782,63 @@ void main() {
         ),
       );
 
-      expect(find.text('v2.0.3'), findsOneWidget);
+      expect(find.text('v2.0.4'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Check APK update'));
       await tester.tap(find.text('Check APK update'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.text('Latest up to date (v2.0.3)'), findsOneWidget);
+      expect(find.text('Latest up to date (v2.0.4)'), findsOneWidget);
       expect(find.text('Download & Install Update'), findsNothing);
+    });
+
+    testWidgets(
+        'ProfileOnboardingDialog surfaces HTTP and timeout errors on update check',
+        (tester) async {
+      final cache = await LocalCache.create();
+
+      var callCount = 0;
+      final mockHttp = MockClient((request) async {
+        callCount++;
+        if (callCount == 1) {
+          return http.Response(
+            jsonEncode({'error': 'Release metadata unavailable'}),
+            502,
+          );
+        }
+        throw TimeoutException('Request timed out');
+      });
+
+      final api = GuzoPinApiClient(cache: cache, httpClient: mockHttp);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GuzoPinTheme.light(),
+          home: Scaffold(
+            body: ProfileOnboardingDialog(
+              apiClient: api,
+              onAuthChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+
+      await tester.ensureVisible(find.text('Check APK update'));
+      await tester.tap(find.text('Check APK update'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        find.text('HTTP 502: Release metadata unavailable'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Check APK update'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('Update check timed out.'), findsOneWidget);
     });
 
     test('ApkUpdater streams APK, reports progress, and surfaces permission errors',
