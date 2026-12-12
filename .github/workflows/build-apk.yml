@@ -51,17 +51,19 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/guzopin-release.p12
           python3 - << 'PY'
           import os, re
-          pwd = os.environ["ANDROID_KEY_PASSWORD"]
+          pwd = os.environ["ANDROID_KEYSTORE_BASE64"] and os.environ["ANDROID_KEY_PASSWORD"]
           path = "android/app/build.gradle"
           with open(path, "r", encoding="utf-8") as f:
               txt = f.read()
-          release_cfg = f'''        release {{
-            storeFile file("guzopin-release.p12")
-            storeType "PKCS12"
-            storePassword "{pwd}"
-            keyAlias "guzopin"
-            keyPassword "{pwd}"
-        }}'''
+          release_cfg = (
+              '        release {\n'
+              '            storeFile file("guzopin-release.p12")\n'
+              '            storeType "PKCS12"\n'
+              f'            storePassword "{pwd}"\n'
+              '            keyAlias "guzopin"\n'
+              f'            keyPassword "{pwd}"\n'
+              '        }'
+          )
           if "signingConfigs {" in txt:
               txt = txt.replace("signingConfigs {", "signingConfigs {\n" + release_cfg, 1)
           else:
