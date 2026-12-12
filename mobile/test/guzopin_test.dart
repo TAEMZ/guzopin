@@ -707,7 +707,11 @@ void main() {
       expect(find.text('Download & Install Update'), findsOneWidget);
       expect(find.textContaining('Update available: v2.1.0'), findsOneWidget);
 
-      await tester.tap(find.text('Download & Install Update'));
+      await tester.ensureVisible(find.text('Download & Install Update'));
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Download & Install Update'));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
       await tester.pumpAndSettle();
 
       expect(launchedPath, '${tempDir.path}/guzopin-update.apk');
