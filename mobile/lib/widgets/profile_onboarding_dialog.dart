@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/ethiopian_cities.dart';
 import '../models/guzopin_models.dart';
 import '../services/api_client.dart';
+import '../services/apk_updater.dart';
 import '../storage/local_cache.dart';
 import '../theme/guzopin_theme.dart';
 
@@ -19,6 +19,7 @@ class ProfileOnboardingDialog extends StatefulWidget {
   final ValueChanged<AppLang>? onLangChanged;
   final ValueChanged<ThemeMode>? onThemeModeChanged;
   final ValueChanged<bool>? onEthCalendarChanged;
+  final ApkUpdater? apkUpdater;
 
   const ProfileOnboardingDialog({
     super.key,
@@ -32,6 +33,7 @@ class ProfileOnboardingDialog extends StatefulWidget {
     this.onLangChanged,
     this.onThemeModeChanged,
     this.onEthCalendarChanged,
+    this.apkUpdater,
   });
 
   @override
@@ -40,15 +42,20 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 2;
+  static const int currentVersionCode = 3;
+  static const String currentVersionName = '2.0.1';
 
   late final TextEditingController _usernameCtrl;
   late final TextEditingController _cityCtrl;
   late final TextEditingController _baseUrlCtrl;
+  late final ApkUpdater _apkUpdater;
   late AppLang _lang;
   late ThemeMode _themeMode;
   late bool _ethCalendarEnabled;
   bool _loading = false;
+  bool _downloadingApk = false;
+  double? _downloadProgress;
+  String? _downloadLabel;
   String? _error;
   PublicUser? _profile;
   String? _updateStatus;
@@ -57,6 +64,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
   @override
   void initState() {
     super.initState();
+    _apkUpdater = widget.apkUpdater ?? ApkUpdater();
     _lang = widget.lang;
     _themeMode = widget.themeMode;
     _ethCalendarEnabled = widget.ethCalendarEnabled;
@@ -174,24 +182,65 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
     }
   }
 
-  Future<void> _launchApkUpdate(AppReleaseInfo info) async {
-    final rawUrl = info.downloadUrl.trim();
-    if (rawUrl.isEmpty) {
+  Future<void> _downloadAndInstallApk(AppReleaseInfo info) async {
+    if (_downloadingApk) return;
+
+    setState(() {
+      _downloadingApk = true;
+      _downloadProgress = null;
+      _downloadLabel = 'Downloading...';
+      _error = null;
+    });
+
+    try {
+      await widget.apiClient.cache.setApiBaseUrl(_baseUrlCtrl.text);
+      await _apkUpdater.downloadAndInstall(
+        apiBaseUrl: widget.apiClient.baseUrl,
+        downloadUrl: info.downloadUrl,
+        onProgress: (received, total) {
+          if (!mounted) return;
+          if (total != null && total > 0) {
+            final ratio = (received / total).clamp(0.0, 1.0);
+            final pct = (ratio * 100).round();
+            setState(() {
+              _downloadProgress = ratio;
+              _downloadLabel = 'Downloading... $pct%';
+            });
+          } else {
+            final kb = (received / 1024).round();
+            setState(() {
+              _downloadProgress = null;
+              _downloadLabel = 'Downloading... $kb KB';
+            });
+          }
+        },
+      );
       if (mounted) {
-        setState(() => _error = 'Update download URL is empty.');
+        setState(() {
+          _downloadingApk = false;
+          _downloadProgress = null;
+          _downloadLabel = null;
+          _updateStatus = 'Installer opened. Tap Install to finish.';
+        });
       }
-      return;
-    }
-
-    final base = widget.apiClient.baseUrl.replaceAll(RegExp(r'/+$'), '');
-    final fullUrl = rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
-        ? rawUrl
-        : '$base${rawUrl.startsWith('/') ? rawUrl : '/$rawUrl'}';
-
-    final uri = Uri.parse(fullUrl);
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!launched && mounted) {
-      setState(() => _error = 'Could not open update URL: $fullUrl');
+    } on ApkUpdateException catch (e) {
+      if (mounted) {
+        setState(() {
+          _downloadingApk = false;
+          _downloadProgress = null;
+          _downloadLabel = null;
+          _error = e.message;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _downloadingApk = false;
+          _downloadProgress = null;
+          _downloadLabel = null;
+          _error = 'Update failed: $e';
+        });
+      }
     }
   }
 
@@ -388,18 +437,21 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
             Row(
               children: [
                 TextButton.icon(
-                  onPressed: _checkApkUpdate,
+                  onPressed: _downloadingApk ? null : _checkApkUpdate,
                   icon: const Icon(Icons.system_update_outlined, size: 16),
                   label: Text(strings.checkUpdate),
                 ),
-                if (_updateStatus != null)
-                  Expanded(
-                    child: Text(
-                      _updateStatus!,
-                      textAlign: TextAlign.end,
-                      style: TextStyle(fontSize: 11, color: mutedColor),
+                Expanded(
+                  child: Text(
+                    _updateStatus ?? 'v$currentVersionName',
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: mutedColor,
+                      fontFeatures: GuzoPinTheme.tabularNums,
                     ),
                   ),
+                ),
               ],
             ),
             if (_latestRelease != null &&
@@ -408,14 +460,28 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                         _latestRelease!.downloadUrl.isNotEmpty))) ...[
               const SizedBox(height: 6),
               OutlinedButton.icon(
-                onPressed: () => _launchApkUpdate(_latestRelease!),
+                onPressed: _downloadingApk
+                    ? null
+                    : () => _downloadAndInstallApk(_latestRelease!),
                 icon: const Icon(Icons.download_for_offline_outlined, size: 18),
-                label: const Text('Download & Install Update'),
+                label: Text(
+                  _downloadingApk
+                      ? (_downloadLabel ?? 'Downloading...')
+                      : 'Download & Install Update',
+                ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: GuzoPinColors.minibusCobalt,
                   side: const BorderSide(color: GuzoPinColors.minibusCobalt),
                 ),
               ),
+              if (_downloadingApk) ...[
+                const SizedBox(height: 8),
+                LinearProgressIndicator(
+                  value: _downloadProgress,
+                  color: GuzoPinColors.minibusCobalt,
+                  backgroundColor: borderColor,
+                ),
+              ],
             ],
             if (_error != null) ...[
               const SizedBox(height: 8),

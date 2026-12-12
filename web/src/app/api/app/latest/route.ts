@@ -7,7 +7,7 @@ const APK_PATH =
   process.env.GUZOPIN_APK_PATH || "/root/guzopin/releases/guzopin-latest.apk";
 const GITHUB_RELEASE_URL =
   process.env.GITHUB_APK_URL ||
-  "https://github.com/guzopin/guzopin/releases/latest";
+  "https://github.com/TAEMZ/guzopin/releases/latest";
 
 export async function GET() {
   let available = false;
@@ -26,8 +26,8 @@ export async function GET() {
   }
 
   const info: AppReleaseInfo = {
-    version: process.env.GUZOPIN_APP_VERSION || "2.0.0",
-    versionCode: Number(process.env.GUZOPIN_APP_VERSION_CODE || "2"),
+    version: process.env.GUZOPIN_APP_VERSION || "2.0.1",
+    versionCode: Number(process.env.GUZOPIN_APP_VERSION_CODE || "3"),
     buildDate,
     sizeBytes,
     downloadUrl: "/api/app/apk",

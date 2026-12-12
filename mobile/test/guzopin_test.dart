@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:guzopin_mobile/l10n/app_strings.dart';
 import 'package:guzopin_mobile/models/ethiopian_cities.dart';
 import 'package:guzopin_mobile/models/guzopin_models.dart';
 import 'package:guzopin_mobile/services/api_client.dart';
+import 'package:guzopin_mobile/services/apk_updater.dart';
 import 'package:guzopin_mobile/storage/local_cache.dart';
 import 'package:guzopin_mobile/theme/guzopin_theme.dart';
 import 'package:guzopin_mobile/utils/ethiopian_calendar.dart';
@@ -634,25 +636,53 @@ void main() {
     });
 
     testWidgets(
-        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 2',
+        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 3 and runs in-app updater',
         (tester) async {
       final cache = await LocalCache.create();
-      final mockHttp = MockClient((request) async {
-        expect(request.url.path, '/api/app/latest');
-        return http.Response(
-          jsonEncode({
-            'version': '2.1.0',
-            'versionCode': 3,
-            'buildDate': '2026-12-13',
-            'sizeBytes': 25000000,
-            'downloadUrl': '/api/app/apk',
-            'githubReleaseUrl': 'https://github.com/example/releases/latest',
-            'releaseNotes': 'Bug fixes',
-            'available': true,
-          }),
-          200,
-        );
+      final tempDir = await Directory.systemTemp.createTemp('guzopin_dlg_test_');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
       });
+
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/app/latest') {
+          return http.Response(
+            jsonEncode({
+              'version': '2.1.0',
+              'versionCode': 4,
+              'buildDate': '2026-12-13',
+              'sizeBytes': 25000000,
+              'downloadUrl': '/api/app/apk',
+              'githubReleaseUrl': 'https://github.com/example/releases/latest',
+              'releaseNotes': 'Bug fixes',
+              'available': true,
+            }),
+            200,
+          );
+        }
+        fail('Unexpected request path: ${request.url.path}');
+      });
+
+      final apkBytes = List<int>.filled(64, 0x41);
+      String? launchedPath;
+      final mockUpdater = ApkUpdater(
+        clientFactory: () => MockClient.streaming((request, bodyStream) async {
+          expect(request.method, 'GET');
+          expect(request.url.path, '/api/app/apk');
+          return http.StreamedResponse(
+            Stream.value(apkBytes),
+            200,
+            contentLength: apkBytes.length,
+          );
+        }),
+        tempDirProvider: () async => tempDir,
+        installerLauncher: (path) async {
+          launchedPath = path;
+          return const ApkInstallResult(launched: true);
+        },
+      );
 
       final api = GuzoPinApiClient(cache: cache, httpClient: mockHttp);
 
@@ -663,16 +693,79 @@ void main() {
             body: ProfileOnboardingDialog(
               apiClient: api,
               onAuthChanged: (_) {},
+              apkUpdater: mockUpdater,
             ),
           ),
         ),
       );
+
+      expect(find.text('v2.0.1'), findsOneWidget);
 
       await tester.tap(find.text('Check APK update'));
       await tester.pumpAndSettle();
 
       expect(find.text('Download & Install Update'), findsOneWidget);
       expect(find.textContaining('Update available: v2.1.0'), findsOneWidget);
+
+      await tester.tap(find.text('Download & Install Update'));
+      await tester.pumpAndSettle();
+
+      expect(launchedPath, '${tempDir.path}/guzopin-update.apk');
+      expect(
+        find.text('Installer opened. Tap Install to finish.'),
+        findsOneWidget,
+      );
+    });
+
+    test('ApkUpdater streams APK, reports progress, and surfaces permission errors',
+        () async {
+      final tempDir = await Directory.systemTemp.createTemp('guzopin_apk_test_');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      final progressEvents = <(int, int?)>[];
+      final updater = ApkUpdater(
+        clientFactory: () => MockClient.streaming((request, bodyStream) async {
+          return http.StreamedResponse(
+            Stream.fromIterable([
+              [1, 2, 3],
+              [4, 5, 6, 7],
+            ]),
+            200,
+            contentLength: 7,
+          );
+        }),
+        tempDirProvider: () async => tempDir,
+        installerLauncher: (path) async => const ApkInstallResult(
+          launched: false,
+          message: 'Install permission denied.',
+        ),
+      );
+
+      await expectLater(
+        () => updater.downloadAndInstall(
+          apiBaseUrl: 'https://guzopin.example.com',
+          downloadUrl: '/api/app/apk',
+          onProgress: (received, total) {
+            progressEvents.add((received, total));
+          },
+        ),
+        throwsA(
+          isA<ApkUpdateException>().having(
+            (e) => e.message,
+            'message',
+            'Install permission denied.',
+          ),
+        ),
+      );
+
+      expect(progressEvents, [(3, 7), (7, 7)]);
+      final downloaded = File('${tempDir.path}/guzopin-update.apk');
+      expect(await downloaded.exists(), isTrue);
+      expect(await downloaded.readAsBytes(), [1, 2, 3, 4, 5, 6, 7]);
     });
   });
 }
