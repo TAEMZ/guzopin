@@ -124,11 +124,13 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
   Future<void> _saveSettingsOnly() async {
     await widget.apiClient.cache.setApiBaseUrl(_baseUrlCtrl.text);
     final creds = widget.apiClient.cache.getAuthCredentials();
-    if (creds.username != null && creds.username!.isNotEmpty) {
+    if (creds.username != null &&
+        creds.username!.isNotEmpty &&
+        creds.deviceToken != null) {
       await widget.apiClient.cache.saveAuthCredentials(
         username: creds.username!,
         city: _selectedCity,
-        deviceToken: creds.deviceToken,
+        deviceToken: creds.deviceToken!,
       );
     }
     widget.onCityChanged?.call(_selectedCity);
