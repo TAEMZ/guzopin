@@ -671,7 +671,7 @@ void main() {
           launchedDownloadUrl = '$baseUrl$downloadUrl';
           onProgress?.call(32, 64);
           onProgress?.call(64, 64);
-          return const ApkInstallResult(launched: true);
+          return File('${tempDir.path}/guzopin-update.apk');
         },
       );
 
@@ -765,14 +765,14 @@ void main() {
 class _MockApkUpdater extends ApkUpdater {
   _MockApkUpdater({required this.onDownload});
 
-  final Future<ApkInstallResult> Function(
+  final Future<File> Function(
     String baseUrl,
     String downloadUrl,
     void Function(int received, int? total)? onProgress,
   ) onDownload;
 
   @override
-  Future<ApkInstallResult> downloadAndInstall({
+  Future<File> downloadAndInstall({
     required String apiBaseUrl,
     required String downloadUrl,
     void Function(int received, int? total)? onProgress,
