@@ -838,15 +838,19 @@ export function PinDetailSheet({
                       >
                         <div className="flex items-center justify-between gap-2.5">
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <img
-                              src={`/icons/transport/${pin.transportType}.jpg`}
-                              alt={t.transport[pin.transportType].shortLabel}
+                            <div
                               style={{
                                 borderColor: `color-mix(in srgb, ${tMeta.color} 55%, transparent)`,
                                 boxShadow: `0 4px 10px -2px color-mix(in srgb, ${tMeta.color} 35%, transparent)`,
                               }}
-                              className="h-10 w-10 shrink-0 rounded-xl border object-cover transition-transform duration-300 group-hover:scale-105 group-hover:-translate-y-0.5"
-                            />
+                              className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border transition-transform duration-300 group-hover:scale-105 group-hover:-translate-y-0.5"
+                            >
+                              <img
+                                src={`/icons/transport/${pin.transportType}.jpg`}
+                                alt={t.transport[pin.transportType].shortLabel}
+                                className="h-full w-full scale-[1.32] object-cover"
+                              />
+                            </div>
                             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                               <span
                                 className="inline-block rounded-lg px-2 py-0.5 text-[11px] font-bold"

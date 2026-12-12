@@ -992,13 +992,22 @@ export function GuzoPinApp() {
                   key={fid}
                   type="button"
                   onClick={() => setActiveFilter(fid)}
-                  className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md transition-colors ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold backdrop-blur-md transition-colors ${
                     active
                       ? "border-[var(--border-active)] bg-[var(--bg-active)] text-[var(--text-on-active)]"
                       : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
                   }`}
                 >
-                  {t.filters[fid]}
+                  {fid !== "all" && (
+                    <span className="h-4 w-4 shrink-0 overflow-hidden rounded">
+                      <img
+                        src={`/icons/transport/${fid}.jpg`}
+                        alt=""
+                        className="h-full w-full scale-[1.32] object-cover"
+                      />
+                    </span>
+                  )}
+                  <span>{t.filters[fid]}</span>
                 </button>
               );
             })}

@@ -859,18 +859,47 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                                     ),
                                   ],
                                 ),
-                                child: Text(
-                                  pillText,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: isSelected
-                                        ? GuzoPinColors.pureWhite
-                                        : textColor,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w800,
-                                    fontFeatures: GuzoPinTheme.tabularNums,
-                                  ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(5),
+                                      child: SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: Transform.scale(
+                                          scale: 1.32,
+                                          child: Image.asset(
+                                            'assets/transport/${pin.transportType.apiValue}.jpg',
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) => Icon(
+                                              transportModeIcon(pin.transportType),
+                                              size: 12,
+                                              color: isSelected
+                                                  ? GuzoPinColors.pureWhite
+                                                  : color,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        pillText,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: isSelected
+                                              ? GuzoPinColors.pureWhite
+                                              : textColor,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                          fontFeatures: GuzoPinTheme.tabularNums,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               Stack(
@@ -1226,6 +1255,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                         ),
                         ...TransportType.values.map((t) => _FilterChip(
                               label: strings.transportLabel(t),
+                              transportType: t,
                               selected: _selectedTransport == t,
                               onTap: () {
                                 setState(() => _selectedTransport = t);
@@ -1692,11 +1722,13 @@ class _CitySwitcherSheetState extends State<_CitySwitcherSheet> {
 
 class _FilterChip extends StatelessWidget {
   final String label;
+  final TransportType? transportType;
   final bool selected;
   final VoidCallback onTap;
 
   const _FilterChip({
     required this.label,
+    this.transportType,
     required this.selected,
     required this.onTap,
   });
@@ -1709,6 +1741,29 @@ class _FilterChip extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: ChoiceChip(
+        avatar: transportType == null
+            ? null
+            : ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: Transform.scale(
+                    scale: 1.32,
+                    child: Image.asset(
+                      'assets/transport/${transportType!.apiValue}.jpg',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Icon(
+                        transportModeIcon(transportType!),
+                        size: 14,
+                        color: selected
+                            ? colorScheme.surface
+                            : colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
         label: Text(label),
         selected: selected,
         onSelected: (_) => onTap(),
@@ -2002,15 +2057,18 @@ class _AnimatedTransportIconState extends State<_AnimatedTransportIcon>
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(11.5),
-          child: Image.asset(
-            assetPath,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(
-              color: widget.accentColor.withOpacity(0.16),
-              child: Icon(
-                transportModeIcon(widget.transportType),
-                color: widget.accentColor,
-                size: 22,
+          child: Transform.scale(
+            scale: 1.32,
+            child: Image.asset(
+              assetPath,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                color: widget.accentColor.withOpacity(0.16),
+                child: Icon(
+                  transportModeIcon(widget.transportType),
+                  color: widget.accentColor,
+                  size: 22,
+                ),
               ),
             ),
           ),

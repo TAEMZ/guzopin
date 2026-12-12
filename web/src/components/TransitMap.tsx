@@ -254,7 +254,9 @@ export function TransitMap({
       el.style.transition = "transform 120ms ease";
 
       const badgeLabel = document.createElement("span");
-      badgeLabel.textContent = fareText ?? shortMode;
+      badgeLabel.style.display = "inline-flex";
+      badgeLabel.style.alignItems = "center";
+      badgeLabel.style.gap = "4px";
       badgeLabel.style.marginBottom = "2px";
       badgeLabel.style.padding = "2px 6px";
       badgeLabel.style.borderRadius = "9999px";
@@ -269,6 +271,26 @@ export function TransitMap({
       badgeLabel.style.color = isSelected ? "#FFFFFF" : "var(--text-primary)";
       badgeLabel.style.border = `1.5px solid ${isSelected ? "#FFFFFF" : "#EA4335"}`;
       badgeLabel.style.boxShadow = "0 2px 6px rgba(0,0,0,0.22)";
+
+      const modeThumbWrap = document.createElement("span");
+      modeThumbWrap.style.width = "15px";
+      modeThumbWrap.style.height = "15px";
+      modeThumbWrap.style.borderRadius = "4px";
+      modeThumbWrap.style.overflow = "hidden";
+      modeThumbWrap.style.flexShrink = "0";
+      const modeThumb = document.createElement("img");
+      modeThumb.src = `/icons/transport/${pin.transportType}.jpg`;
+      modeThumb.alt = shortMode;
+      modeThumb.style.width = "100%";
+      modeThumb.style.height = "100%";
+      modeThumb.style.objectFit = "cover";
+      modeThumb.style.transform = "scale(1.32)";
+      modeThumbWrap.appendChild(modeThumb);
+      badgeLabel.appendChild(modeThumbWrap);
+
+      const badgeText = document.createElement("span");
+      badgeText.textContent = fareText ?? shortMode;
+      badgeLabel.appendChild(badgeText);
       el.appendChild(badgeLabel);
 
       const svgNS = "http://www.w3.org/2000/svg";
