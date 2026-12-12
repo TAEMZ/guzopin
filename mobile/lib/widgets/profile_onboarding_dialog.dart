@@ -22,6 +22,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
   final ValueChanged<AppLang>? onLangChanged;
   final ValueChanged<ThemeMode>? onThemeModeChanged;
   final ValueChanged<bool>? onEthCalendarChanged;
+  final ValueChanged<String>? onCityChanged;
+  final String? currentCityName;
   final ApkUpdater? apkUpdater;
 
   const ProfileOnboardingDialog({
@@ -36,6 +38,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
     this.onLangChanged,
     this.onThemeModeChanged,
     this.onEthCalendarChanged,
+    this.onCityChanged,
+    this.currentCityName,
     this.apkUpdater,
   });
 
@@ -45,13 +49,13 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 10;
-  static const String currentVersionName = '2.0.8';
+  static const int currentVersionCode = 11;
+  static const String currentVersionName = '2.0.9';
 
   late final TextEditingController _usernameCtrl;
   late final TextEditingController _passphraseCtrl;
-  late final TextEditingController _cityCtrl;
   late final TextEditingController _baseUrlCtrl;
+  late String _selectedCity;
   late final ApkUpdater _apkUpdater;
   late AppLang _lang;
   late ThemeMode _themeMode;
@@ -76,15 +80,20 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
     _ethCalendarEnabled = widget.ethCalendarEnabled;
 
     final creds = widget.apiClient.cache.getAuthCredentials();
-    final defaultCity = (creds.username == null &&
-            widget.gpsLat != null &&
-            widget.gpsLng != null)
-        ? findNearestCity(widget.gpsLat!, widget.gpsLng!).name
-        : creds.city;
+    final rawDefaultCity = widget.currentCityName ??
+        ((creds.username == null &&
+                widget.gpsLat != null &&
+                widget.gpsLng != null)
+            ? findNearestCity(widget.gpsLat!, widget.gpsLng!).name
+            : creds.city);
+    final matchedCity = ethiopianCities.firstWhere(
+      (c) => c.name.toLowerCase() == rawDefaultCity.trim().toLowerCase(),
+      orElse: () => ethiopianCities.first,
+    );
+    _selectedCity = matchedCity.name;
 
     _usernameCtrl = TextEditingController(text: creds.username ?? '');
     _passphraseCtrl = TextEditingController();
-    _cityCtrl = TextEditingController(text: defaultCity);
     _baseUrlCtrl = TextEditingController(
       text: widget.apiClient.cache.getApiBaseUrl(),
     );
@@ -108,13 +117,21 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
   void dispose() {
     _usernameCtrl.dispose();
     _passphraseCtrl.dispose();
-    _cityCtrl.dispose();
     _baseUrlCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _saveSettingsOnly() async {
     await widget.apiClient.cache.setApiBaseUrl(_baseUrlCtrl.text);
+    final creds = widget.apiClient.cache.getAuthCredentials();
+    if (creds.username != null && creds.username!.isNotEmpty) {
+      await widget.apiClient.cache.saveAuthCredentials(
+        username: creds.username!,
+        city: _selectedCity,
+        deviceToken: creds.deviceToken,
+      );
+    }
+    widget.onCityChanged?.call(_selectedCity);
     if (mounted) {
       Navigator.of(context).pop();
     }
@@ -123,9 +140,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
   Future<void> _submitClaim() async {
     final username = _usernameCtrl.text.trim().replaceFirst('@', '');
     final passphrase = _passphraseCtrl.text.trim();
-    final city = _cityCtrl.text.trim().isEmpty
-        ? 'Addis Ababa'
-        : _cityCtrl.text.trim();
+    final city = _selectedCity.trim().isEmpty ? 'Addis Ababa' : _selectedCity;
     if (username.length < 3) {
       setState(() => _error = 'Pick a @username with at least 3 characters.');
       return;
@@ -151,6 +166,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
         deviceToken: existingToken,
         passphrase: passphrase.isEmpty ? null : passphrase,
       );
+      widget.onCityChanged?.call(city);
       widget.onAuthChanged(result.user);
       if (mounted) Navigator.of(context).pop();
     } on ApiException catch (e) {
@@ -311,52 +327,81 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
 
     return Dialog(
       backgroundColor: dialogBg,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(22),
         side: BorderSide(color: borderColor, width: 1),
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(18),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Header
             Row(
               children: [
-                const Icon(
-                  Icons.person_pin_circle_outlined,
-                  color: GuzoPinColors.minibusCobalt,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    isSignedIn ? 'Commuter Profile & API' : strings.claimUser,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: GuzoPinColors.minibusCobalt.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: GuzoPinColors.minibusCobalt.withOpacity(0.28),
                     ),
                   ),
+                  child: const Icon(
+                    Icons.person_outline_rounded,
+                    color: GuzoPinColors.minibusCobalt,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isSignedIn ? '@${creds.username}' : strings.claimUser,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        isSignedIn
+                            ? '${_selectedCity} · Commuter Profile'
+                            : 'Zero-friction commuter handle',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: mutedColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: Icon(Icons.close_rounded, color: mutedColor, size: 20),
+                  visualDensity: VisualDensity.compact,
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              isSignedIn
-                  ? 'Signed in as @${creds.username} in ${creds.city}.'
-                  : 'Zero-friction commuter handle. No email or password required.',
-              style: TextStyle(
-                fontSize: 13,
-                color: mutedColor,
-              ),
-            ),
+
             if (_profile != null) ...[
               const SizedBox(height: 12),
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                 decoration: BoxDecoration(
                   color: cardBg,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: borderColor),
                 ),
                 child: Row(
@@ -368,10 +413,12 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                         Text(
                           _profile!.tier.label,
                           style: const TextStyle(
-                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
                             color: GuzoPinColors.minibusCobalt,
                           ),
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           '${_profile!.stats.pinsCreated} pins · ${_profile!.stats.likesReceived} likes',
                           style: TextStyle(
@@ -382,186 +429,308 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                         ),
                       ],
                     ),
-                    Text(
-                      'Trust ${_profile!.trustScore}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        color: textColor,
-                        fontFeatures: GuzoPinTheme.tabularNums,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: GuzoPinColors.anbessaAmber.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: GuzoPinColors.anbessaAmber.withOpacity(0.35),
+                        ),
+                      ),
+                      child: Text(
+                        'Trust ${_profile!.trustScore}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12.5,
+                          color: textColor,
+                          fontFeatures: GuzoPinTheme.tabularNums,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
             ],
+
             const SizedBox(height: 14),
-            TextField(
-              controller: _usernameCtrl,
-              enabled: !isSignedIn && !_loading,
-              decoration: const InputDecoration(
-                labelText: 'Username',
-                prefixText: '@',
-                hintText: 'abebe_commuter',
+
+            // Account & City Card
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _passphraseCtrl,
-              enabled: !isSignedIn && !_loading,
-              obscureText: _obscurePassphrase,
-              decoration: InputDecoration(
-                labelText: strings.passphraseLabel,
-                hintText: strings.passphraseHint,
-                suffixIcon: IconButton(
-                  onPressed: () {
-                    setState(() => _obscurePassphrase = !_obscurePassphrase);
-                  },
-                  icon: Icon(
-                    _obscurePassphrase
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    size: 18,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _cityCtrl,
-              enabled: !isSignedIn && !_loading,
-              decoration: const InputDecoration(
-                labelText: 'Home City',
-                hintText: 'Addis Ababa',
-              ),
-            ),
-            const SizedBox(height: 14),
-            const Divider(),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  strings.languageLabel,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: textColor,
-                  ),
-                ),
-                SegmentedButton<AppLang>(
-                  segments: const [
-                    ButtonSegment(value: AppLang.en, label: Text('EN')),
-                    ButtonSegment(value: AppLang.am, label: Text('አማ')),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!isSignedIn) ...[
+                    TextField(
+                      controller: _usernameCtrl,
+                      enabled: !_loading,
+                      decoration: const InputDecoration(
+                        labelText: 'Username',
+                        prefixText: '@',
+                        hintText: 'abebe_commuter',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _passphraseCtrl,
+                      enabled: !_loading,
+                      obscureText: _obscurePassphrase,
+                      decoration: InputDecoration(
+                        labelText: strings.passphraseLabel,
+                        hintText: strings.passphraseHint,
+                        suffixIcon: IconButton(
+                          onPressed: () {
+                            setState(
+                                () => _obscurePassphrase = !_obscurePassphrase);
+                          },
+                          icon: Icon(
+                            _obscurePassphrase
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                   ],
-                  selected: {_lang},
-                  onSelectionChanged: (set) {
-                    final next = set.first;
-                    setState(() => _lang = next);
-                    widget.onLangChanged?.call(next);
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                strings.ethiopianCalendarLabel,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: textColor,
-                ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _selectedCity,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: _lang == AppLang.am
+                                ? 'ከተማ ይምረጡ'
+                                : 'Home City',
+                            prefixIcon: const Icon(
+                              Icons.location_city_outlined,
+                              size: 18,
+                            ),
+                          ),
+                          items: ethiopianCities
+                              .map(
+                                (c) => DropdownMenuItem<String>(
+                                  value: c.name,
+                                  child: Text(
+                                    c.localizedName(_lang),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: _loading
+                              ? null
+                              : (value) {
+                                  if (value == null) return;
+                                  setState(() => _selectedCity = value);
+                                },
+                        ),
+                      ),
+                      if (widget.gpsLat != null && widget.gpsLng != null) ...[
+                        const SizedBox(width: 8),
+                        IconButton.filledTonal(
+                          tooltip: 'Use GPS City',
+                          onPressed: _loading
+                              ? null
+                              : () {
+                                  final nearest = findNearestCity(
+                                    widget.gpsLat!,
+                                    widget.gpsLng!,
+                                  );
+                                  setState(() => _selectedCity = nearest.name);
+                                },
+                          icon: const Icon(Icons.my_location, size: 18),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
               ),
-              value: _ethCalendarEnabled,
-              onChanged: (v) {
-                setState(() => _ethCalendarEnabled = v);
-                widget.onEthCalendarChanged?.call(v);
-              },
             ),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                strings.darkThemeLabel,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: textColor,
-                ),
+
+            const SizedBox(height: 12),
+
+            // Preferences Card
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor),
               ),
-              value: _themeMode == ThemeMode.dark,
-              onChanged: (v) {
-                final next = v ? ThemeMode.dark : ThemeMode.light;
-                setState(() => _themeMode = next);
-                widget.onThemeModeChanged?.call(next);
-              },
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _baseUrlCtrl,
-              enabled: !_loading,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                labelText: 'API Base URL',
-                hintText: LocalCache.defaultApiBaseUrl,
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        strings.languageLabel,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: textColor,
+                        ),
+                      ),
+                      SegmentedButton<AppLang>(
+                        segments: const [
+                          ButtonSegment(value: AppLang.en, label: Text('EN')),
+                          ButtonSegment(value: AppLang.am, label: Text('አማ')),
+                        ],
+                        selected: {_lang},
+                        onSelectionChanged: (set) {
+                          final next = set.first;
+                          setState(() => _lang = next);
+                          widget.onLangChanged?.call(next);
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(
+                      strings.ethiopianCalendarLabel,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: textColor,
+                      ),
+                    ),
+                    value: _ethCalendarEnabled,
+                    onChanged: (v) {
+                      setState(() => _ethCalendarEnabled = v);
+                      widget.onEthCalendarChanged?.call(v);
+                    },
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(
+                      strings.darkThemeLabel,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: textColor,
+                      ),
+                    ),
+                    value: _themeMode == ThemeMode.dark,
+                    onChanged: (v) {
+                      final next = v ? ThemeMode.dark : ThemeMode.light;
+                      setState(() => _themeMode = next);
+                      widget.onThemeModeChanged?.call(next);
+                    },
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                TextButton.icon(
-                  onPressed: _downloadingApk ? null : _checkApkUpdate,
-                  icon: const Icon(Icons.system_update_outlined, size: 16),
-                  label: Text(strings.checkUpdate),
-                ),
-                Expanded(
-                  child: Text(
-                    _updateStatus ?? 'v$currentVersionName',
-                    textAlign: TextAlign.end,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: _updateCheckFailed
-                          ? GuzoPinColors.signalCrimson
-                          : mutedColor,
-                      fontFeatures: GuzoPinTheme.tabularNums,
+
+            const SizedBox(height: 12),
+
+            // App & Connection Card
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _baseUrlCtrl,
+                    enabled: !_loading,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      labelText: 'API Base URL',
+                      hintText: LocalCache.defaultApiBaseUrl,
                     ),
                   ),
-                ),
-              ],
-            ),
-            if (_latestRelease != null &&
-                _latestRelease!.available &&
-                _latestRelease!.versionCode > currentVersionCode) ...[
-              const SizedBox(height: 6),
-              OutlinedButton.icon(
-                onPressed: _downloadingApk
-                    ? null
-                    : () => _downloadAndInstallApk(_latestRelease!),
-                icon: const Icon(Icons.download_for_offline_outlined, size: 18),
-                label: Text(
-                  _downloadingApk
-                      ? (_downloadLabel ?? 'Downloading...')
-                      : 'Download & Install Update',
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: GuzoPinColors.minibusCobalt,
-                  side: const BorderSide(color: GuzoPinColors.minibusCobalt),
-                ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _downloadingApk ? null : _checkApkUpdate,
+                        icon: const Icon(Icons.system_update_outlined, size: 16),
+                        label: Text(strings.checkUpdate),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: borderColor),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _updateStatus ?? 'v$currentVersionName',
+                          textAlign: TextAlign.end,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: _updateCheckFailed
+                                ? GuzoPinColors.signalCrimson
+                                : mutedColor,
+                            fontFeatures: GuzoPinTheme.tabularNums,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_latestRelease != null &&
+                      _latestRelease!.available &&
+                      _latestRelease!.versionCode > currentVersionCode) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _downloadingApk
+                          ? null
+                          : () => _downloadAndInstallApk(_latestRelease!),
+                      icon: const Icon(
+                        Icons.download_for_offline_outlined,
+                        size: 18,
+                      ),
+                      label: Text(
+                        _downloadingApk
+                            ? (_downloadLabel ?? 'Downloading...')
+                            : 'Download & Install Update',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: GuzoPinColors.minibusCobalt,
+                        side: const BorderSide(
+                          color: GuzoPinColors.minibusCobalt,
+                        ),
+                      ),
+                    ),
+                    if (_downloadingApk) ...[
+                      const SizedBox(height: 8),
+                      LinearProgressIndicator(
+                        value: _downloadProgress,
+                        color: GuzoPinColors.minibusCobalt,
+                        backgroundColor: borderColor,
+                      ),
+                    ],
+                  ],
+                ],
               ),
-              if (_downloadingApk) ...[
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: _downloadProgress,
-                  color: GuzoPinColors.minibusCobalt,
-                  backgroundColor: borderColor,
-                ),
-              ],
-            ],
+            ),
+
             if (_error != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(
                 _error!,
                 style: const TextStyle(
@@ -580,6 +749,10 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: GuzoPinColors.signalCrimson,
                       side: BorderSide(color: borderColor),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
                     ),
                     child: const Text('Sign Out'),
                   ),
@@ -591,6 +764,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                         backgroundColor: GuzoPinColors.minibusCobalt,
                         foregroundColor: GuzoPinColors.pureWhite,
                         elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                       child: const Text('Save Settings'),
                     ),
@@ -604,7 +778,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                   backgroundColor: GuzoPinColors.minibusCobalt,
                   foregroundColor: GuzoPinColors.pureWhite,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  padding: const EdgeInsets.symmetric(vertical: 13),
                 ),
                 child: _loading
                     ? const SizedBox(

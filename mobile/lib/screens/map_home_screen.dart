@@ -317,6 +317,16 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         lang: widget.lang,
         themeMode: widget.themeMode,
         ethCalendarEnabled: widget.ethCalendarEnabled,
+        currentCityName: _activeCity.name,
+        onCityChanged: (cityName) {
+          final target = _cities.firstWhere(
+            (c) => c.name.toLowerCase() == cityName.trim().toLowerCase(),
+            orElse: () => _activeCity,
+          );
+          if (target.slug != _activeCity.slug) {
+            _selectCity(target);
+          }
+        },
         onLangChanged: widget.onLangChanged,
         onThemeModeChanged: widget.onThemeModeChanged,
         onEthCalendarChanged: widget.onEthCalendarChanged,
@@ -548,9 +558,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final tileUrl = _resolveTileUrl(isDark);
     final panelBg = isDark ? GuzoPinColors.nightAsphalt : GuzoPinColors.sunlitChalk;
-    final glassBg = panelBg.withOpacity(isDark ? 0.80 : 0.84);
+    final glassBg = panelBg.withOpacity(isDark ? 0.62 : 0.72);
     final cardBg = isDark ? GuzoPinColors.nightSurface : GuzoPinColors.pureWhite;
-    final borderColor = isDark ? GuzoPinColors.nightBorder : GuzoPinColors.borderSlate;
+    final borderColor = isDark
+        ? Colors.white.withOpacity(0.15)
+        : Colors.white.withOpacity(0.68);
     final textColor = isDark ? GuzoPinColors.nightText : GuzoPinColors.asphaltInk;
     final mutedColor = isDark ? GuzoPinColors.nightMuted : GuzoPinColors.mutedInk;
 
@@ -720,29 +732,14 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             ],
           ),
 
-          // Top frosted-glass floating search capsule + filter chips + local hubs
+          // Top frosted-glass floating bar + search capsule + filter chips + local hubs
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: glassBg,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: borderColor.withOpacity(0.85),
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                        Row(
+                  Row(
                           children: [
                             Expanded(
                               child: Row(
@@ -923,17 +920,21 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: cardBg.withOpacity(0.92),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: borderColor),
-                          ),
-                          child: Row(
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: glassBg,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: borderColor),
+                              ),
+                              child: Row(
                             children: [
                               Container(
                                 width: 8,
@@ -1029,11 +1030,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+                          ),
+                        ),
                   const SizedBox(height: 8),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -1710,22 +1708,34 @@ class _GlassPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Material(
-          color: glassBg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: borderColor),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
           ),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: padding,
-              child: child,
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: Material(
+            color: glassBg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: borderColor),
+            ),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: padding,
+                child: child,
+              ),
             ),
           ),
         ),
@@ -1753,22 +1763,34 @@ class _GlassIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-          child: Material(
-            color: glassBg,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: borderColor),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
             ),
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.all(7),
-                child: icon,
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+            child: Material(
+              color: glassBg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: borderColor),
+              ),
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.all(7),
+                  child: icon,
+                ),
               ),
             ),
           ),
