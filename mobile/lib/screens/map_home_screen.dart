@@ -820,8 +820,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
                     return Marker(
                       point: LatLng(pin.location.lat, pin.location.lng),
-                      width: 120,
-                      height: 62,
+                      width: 126,
+                      height: 82,
                       alignment: Alignment.bottomCenter,
                       child: GestureDetector(
                         onTap: () {
@@ -829,7 +829,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                           _openPinDetail(pin);
                         },
                         child: AnimatedScale(
-                          scale: isSelected ? 1.12 : 1.0,
+                          scale: isSelected ? 1.10 : 1.0,
                           duration: const Duration(milliseconds: 140),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -838,49 +838,39 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 7,
-                                  vertical: 2,
+                                  vertical: 2.5,
                                 ),
                                 decoration: BoxDecoration(
                                   color: isSelected
                                       ? const Color(0xFFEA4335)
-                                      : cardBg,
+                                      : const Color(0xFF0F172A).withOpacity(0.88),
                                   borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
                                     color: isSelected
                                         ? GuzoPinColors.pureWhite
-                                        : const Color(0xFFEA4335),
-                                    width: 1.4,
+                                        : GuzoPinColors.minibusCobalt.withOpacity(0.75),
+                                    width: 1.2,
                                   ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.22),
-                                      blurRadius: 4,
-                                      offset: const Offset(0, 1.5),
+                                      color: Colors.black.withOpacity(0.28),
+                                      blurRadius: 6,
+                                      offset: const Offset(0, 2),
                                     ),
                                   ],
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(5),
-                                      child: SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: Transform.scale(
-                                          scale: 1.32,
-                                          child: Image.asset(
-                                            'assets/transport/${pin.transportType.apiValue}.jpg',
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, __, ___) => Icon(
-                                              transportModeIcon(pin.transportType),
-                                              size: 12,
-                                              color: isSelected
-                                                  ? GuzoPinColors.pureWhite
-                                                  : color,
-                                            ),
-                                          ),
-                                        ),
+                                    Image.asset(
+                                      'assets/transport/${pin.transportType.apiValue}.png',
+                                      width: 20,
+                                      height: 15,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => Icon(
+                                        transportModeIcon(pin.transportType),
+                                        size: 12,
+                                        color: GuzoPinColors.pureWhite,
                                       ),
                                     ),
                                     const SizedBox(width: 4),
@@ -889,11 +879,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                                         pillText,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: isSelected
-                                              ? GuzoPinColors.pureWhite
-                                              : textColor,
-                                          fontSize: 10.5,
+                                        style: const TextStyle(
+                                          color: GuzoPinColors.pureWhite,
+                                          fontSize: 10,
                                           fontWeight: FontWeight.w800,
                                           fontFeatures: GuzoPinTheme.tabularNums,
                                         ),
@@ -902,30 +890,24 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                                   ],
                                 ),
                               ),
-                              Stack(
-                                alignment: const Alignment(0, -0.22),
-                                children: [
-                                  Icon(
-                                    Icons.location_on,
-                                    color: isAlert
-                                        ? const Color(0xFFD93025)
-                                        : const Color(0xFFEA4335),
-                                    size: isSelected ? 38 : 32,
-                                    shadows: [
-                                      Shadow(
-                                        color: Colors.black.withOpacity(0.35),
-                                        blurRadius: 4,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  Container(
-                                    width: isSelected ? 10 : 8,
-                                    height: isSelected ? 10 : 8,
-                                    decoration: const BoxDecoration(
-                                      color: GuzoPinColors.pureWhite,
-                                      shape: BoxShape.circle,
-                                    ),
+                              Image.asset(
+                                'assets/transport/${pin.transportType.apiValue}.png',
+                                width: isSelected ? 42 : 34,
+                                height: isSelected ? 30 : 24,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                              ),
+                              Icon(
+                                Icons.location_on,
+                                color: isAlert
+                                    ? const Color(0xFFD93025)
+                                    : const Color(0xFFEA4335),
+                                size: isSelected ? 26 : 22,
+                                shadows: [
+                                  Shadow(
+                                    color: Colors.black.withOpacity(0.45),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 2),
                                   ),
                                 ],
                               ),
@@ -1735,47 +1717,84 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark
+        ? const Color(0xFF0F172A).withOpacity(0.76)
+        : Colors.white.withOpacity(0.84);
+    final textColor = isDark ? GuzoPinColors.nightText : GuzoPinColors.asphaltInk;
+    final borderColor = selected
+        ? GuzoPinColors.minibusCobalt
+        : (isDark
+            ? Colors.white.withOpacity(0.14)
+            : Colors.black.withOpacity(0.10));
 
     return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: ChoiceChip(
-        avatar: transportType == null
-            ? null
-            : ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: Transform.scale(
-                    scale: 1.32,
-                    child: Image.asset(
-                      'assets/transport/${transportType!.apiValue}.jpg',
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Icon(
-                        transportModeIcon(transportType!),
-                        size: 14,
+      padding: const EdgeInsets.only(right: 7),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Material(
+            color: selected
+                ? GuzoPinColors.minibusCobalt.withOpacity(isDark ? 0.34 : 0.16)
+                : cardBg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(
+                color: borderColor,
+                width: selected ? 1.8 : 1.0,
+              ),
+            ),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                height: 62,
+                constraints: BoxConstraints(minWidth: transportType == null ? 54 : 70),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (transportType != null) ...[
+                      Image.asset(
+                        'assets/transport/${transportType!.apiValue}.png',
+                        width: 44,
+                        height: 30,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => Icon(
+                          transportModeIcon(transportType!),
+                          size: 22,
+                          color: selected ? GuzoPinColors.minibusCobalt : textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                    ] else ...[
+                      Icon(
+                        Icons.grid_view_rounded,
+                        size: 20,
+                        color: selected ? GuzoPinColors.minibusCobalt : textColor,
+                      ),
+                      const SizedBox(height: 5),
+                    ],
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
                         color: selected
-                            ? colorScheme.surface
-                            : colorScheme.onSurface,
+                            ? (isDark
+                                ? GuzoPinColors.pureWhite
+                                : GuzoPinColors.minibusCobalt)
+                            : textColor,
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onTap(),
-        backgroundColor: colorScheme.surface,
-        selectedColor: colorScheme.onSurface,
-        labelStyle: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: selected ? colorScheme.surface : colorScheme.onSurface,
-        ),
-        side: BorderSide(
-          color: selected ? colorScheme.onSurface : theme.dividerColor,
+            ),
+          ),
         ),
       ),
     );
@@ -1853,137 +1872,164 @@ class _PinListCard extends StatelessWidget {
           },
           borderRadius: BorderRadius.circular(18),
           child: Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
               border: Border(
                 top: BorderSide(color: borderColor, width: 1),
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Row(
-                  children: [
-                    _AnimatedTransportIcon(
-                      transportType: pin.transportType,
-                      accentColor: modeColor,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                // Left large 3D vehicle card preview with highway backdrop
+                _AnimatedTransportIcon(
+                  transportType: pin.transportType,
+                  accentColor: modeColor,
+                ),
+                const SizedBox(width: 12),
+                // Right route details
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: modeColor.withOpacity(0.14),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  strings.transportLabel(pin.transportType),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: modeColor,
-                                  ),
-                                ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: modeColor.withOpacity(0.18),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              strings.transportLabel(pin.transportType),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: modeColor,
                               ),
-                              if (pin.alertType != null) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: pin.alertType!.color.withOpacity(0.16),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    strings.alertLabel(pin.alertType!),
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: pin.alertType!.color,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            '@${pin.authorUsername} · $timestamp',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: mutedColor,
-                              fontFeatures: GuzoPinTheme.tabularNums,
                             ),
                           ),
+                          if (pin.alertType != null) ...[
+                            const SizedBox(width: 5),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: pin.alertType!.color.withOpacity(0.18),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                strings.alertLabel(pin.alertType!),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: pin.alertType!.color,
+                                ),
+                              ),
+                            ),
+                          ],
+                          const Spacer(),
+                          if (pin.distanceMeters != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? Colors.white.withOpacity(0.08)
+                                    : Colors.black.withOpacity(0.05),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '${pin.distanceMeters!.round()} m',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: textColor,
+                                  fontFeatures: GuzoPinTheme.tabularNums,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
-                    ),
-                    if (pin.distanceMeters != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white.withOpacity(0.06)
-                              : Colors.black.withOpacity(0.04),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '${pin.distanceMeters!.round()} m',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: textColor,
-                            fontFeatures: GuzoPinTheme.tabularNums,
-                          ),
+                      const SizedBox(height: 5),
+                      Text(
+                        '$timestamp · @${pin.authorUsername}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: mutedColor,
+                          fontFeatures: GuzoPinTheme.tabularNums,
                         ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 11),
-                RouteConnector(
-                  fromPlace: pin.fromPlace,
-                  toPlace: pin.toPlace,
-                  fareLabel: pin.fareLabel,
-                  modeColor: modeColor,
-                  modeIcon: transportModeIcon(pin.transportType),
-                ),
-                if (pin.landmark.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(Icons.place_outlined, size: 13, color: modeColor),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          pin.landmark,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: mutedColor,
-                            fontWeight: FontWeight.w500,
-                          ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${pin.fromPlace} → ${pin.toPlace}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: textColor,
                         ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF0B1220).withOpacity(0.75)
+                                  : modeColor.withOpacity(0.10),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: modeColor.withOpacity(0.35),
+                              ),
+                            ),
+                            child: Text(
+                              pin.fareLabel,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: textColor,
+                                fontFeatures: GuzoPinTheme.tabularNums,
+                              ),
+                            ),
+                          ),
+                          if (pin.landmark.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Icon(Icons.place_outlined, size: 13, color: modeColor),
+                            const SizedBox(width: 3),
+                            Expanded(
+                              child: Text(
+                                pin.landmark,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: mutedColor,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),
-                ],
+                ),
               ],
             ),
           ),
@@ -2031,47 +2077,68 @@ class _AnimatedTransportIconState extends State<_AnimatedTransportIcon>
 
   @override
   Widget build(BuildContext context) {
-    final assetPath = 'assets/transport/${widget.transportType.apiValue}.jpg';
-    return AnimatedBuilder(
-      animation: _float,
-      builder: (context, child) => Transform.translate(
-        offset: Offset(0, _float.value),
-        child: child,
-      ),
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(
-            color: widget.accentColor.withOpacity(0.55),
-            width: 1.4,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: widget.accentColor.withOpacity(0.28),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
+    final assetPath = 'assets/transport/${widget.transportType.apiValue}.png';
+    return Container(
+      width: 108,
+      height: 92,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: widget.accentColor.withOpacity(0.45),
+          width: 1.2,
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(11.5),
-          child: Transform.scale(
-            scale: 1.32,
-            child: Image.asset(
-              assetPath,
+        boxShadow: [
+          BoxShadow(
+            color: widget.accentColor.withOpacity(0.24),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(13),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              'assets/transport/highway_bg.jpg',
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => Container(
-                color: widget.accentColor.withOpacity(0.16),
-                child: Icon(
-                  transportModeIcon(widget.transportType),
-                  color: widget.accentColor,
-                  size: 22,
+                color: const Color(0xFF0F172A),
+              ),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    const Color(0xFF0F172A).withOpacity(0.28),
+                    const Color(0xFF0F172A).withOpacity(0.75),
+                  ],
                 ),
               ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.all(6),
+              child: AnimatedBuilder(
+                animation: _float,
+                builder: (context, child) => Transform.translate(
+                  offset: Offset(0, _float.value),
+                  child: child,
+                ),
+                child: Image.asset(
+                  assetPath,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => Icon(
+                    transportModeIcon(widget.transportType),
+                    color: widget.accentColor,
+                    size: 36,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

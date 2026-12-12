@@ -983,8 +983,8 @@ export function GuzoPinApp() {
             </button>
           </form>
 
-          {/* Horizontal filter pills */}
-          <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
+          {/* Horizontal vertical-tile transport filter cards */}
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {FILTER_IDS.map((fid) => {
               const active = activeFilter === fid;
               return (
@@ -992,22 +992,24 @@ export function GuzoPinApp() {
                   key={fid}
                   type="button"
                   onClick={() => setActiveFilter(fid)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold backdrop-blur-md transition-colors ${
+                  className={`flex h-[54px] shrink-0 flex-col items-center justify-center rounded-xl border px-2 py-1 text-[10.5px] font-bold backdrop-blur-md transition-all ${
+                    fid === "all" ? "min-w-[50px]" : "min-w-[66px]"
+                  } ${
                     active
-                      ? "border-[var(--border-active)] bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                      : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+                      ? "border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)]/20 text-[var(--text-primary)] shadow-[0_0_0_1px_var(--minibus-cobalt)]"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
                   }`}
                 >
-                  {fid !== "all" && (
-                    <span className="h-4 w-4 shrink-0 overflow-hidden rounded">
-                      <img
-                        src={`/icons/transport/${fid}.jpg`}
-                        alt=""
-                        className="h-full w-full scale-[1.32] object-cover"
-                      />
-                    </span>
+                  {fid !== "all" ? (
+                    <img
+                      src={`/icons/transport/${fid}.png`}
+                      alt=""
+                      className="mb-0.5 h-7 w-10 object-contain drop-shadow"
+                    />
+                  ) : (
+                    <span className="mb-0.5 text-sm leading-none">⊞</span>
                   )}
-                  <span>{t.filters[fid]}</span>
+                  <span className="max-w-[74px] truncate">{t.filters[fid]}</span>
                 </button>
               );
             })}

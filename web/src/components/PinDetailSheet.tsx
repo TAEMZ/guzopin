@@ -834,81 +834,93 @@ export function PinDetailSheet({
                           borderColor: `color-mix(in srgb, ${tMeta.color} 28%, var(--border-hairline))`,
                           boxShadow: `0 8px 18px -6px rgba(15, 23, 42, 0.16), 0 3px 8px -2px color-mix(in srgb, ${tMeta.color} 18%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.14)`,
                         }}
-                        className="group block w-full rounded-2xl border bg-[var(--bg-card)] p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 focus:outline-none"
+                        className="group block w-full rounded-2xl border bg-[var(--bg-card)] p-3 text-left transition-all duration-200 hover:-translate-y-0.5 focus:outline-none"
                       >
-                        <div className="flex items-center justify-between gap-2.5">
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <div
-                              style={{
-                                borderColor: `color-mix(in srgb, ${tMeta.color} 55%, transparent)`,
-                                boxShadow: `0 4px 10px -2px color-mix(in srgb, ${tMeta.color} 35%, transparent)`,
-                              }}
-                              className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border transition-transform duration-300 group-hover:scale-105 group-hover:-translate-y-0.5"
-                            >
-                              <img
-                                src={`/icons/transport/${pin.transportType}.jpg`}
-                                alt={t.transport[pin.transportType].shortLabel}
-                                className="h-full w-full scale-[1.32] object-cover"
-                              />
-                            </div>
-                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                              <span
-                                className="inline-block rounded-lg px-2 py-0.5 text-[11px] font-bold"
-                                style={{
-                                  color: tMeta.color,
-                                  backgroundColor: `color-mix(in srgb, ${tMeta.color} 14%, transparent)`,
-                                }}
-                              >
-                                {t.transport[pin.transportType].shortLabel}
-                              </span>
-                              {alertMeta && pin.alertType && (
+                        <div className="flex items-center gap-3">
+                          {/* Left scenic highway backdrop + floating transparent vehicle cutout */}
+                          <div
+                            style={{
+                              borderColor: `color-mix(in srgb, ${tMeta.color} 45%, transparent)`,
+                              boxShadow: `0 6px 14px -4px color-mix(in srgb, ${tMeta.color} 32%, transparent)`,
+                            }}
+                            className="relative h-[84px] w-[100px] shrink-0 overflow-hidden rounded-xl border bg-[#0F172A]"
+                          >
+                            <img
+                              src="/icons/transport/highway_bg.jpg"
+                              alt=""
+                              className="h-full w-full object-cover opacity-80"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/85 via-[#0F172A]/25 to-transparent" />
+                            <img
+                              src={`/icons/transport/${pin.transportType}.png`}
+                              alt={t.transport[pin.transportType].shortLabel}
+                              className="absolute inset-0 m-auto h-[66px] w-[86px] object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.6)] transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-105"
+                            />
+                          </div>
+
+                          {/* Right route details */}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <div className="flex min-w-0 flex-wrap items-center gap-1">
                                 <span
-                                  className="inline-block rounded-lg px-2 py-0.5 text-[11px] font-bold"
+                                  className="inline-block rounded-full px-2 py-0.5 text-[11px] font-bold"
                                   style={{
-                                    color: alertMeta.color,
-                                    backgroundColor: `color-mix(in srgb, ${alertMeta.color} 14%, transparent)`,
+                                    color: tMeta.color,
+                                    backgroundColor: `color-mix(in srgb, ${tMeta.color} 16%, transparent)`,
                                   }}
                                 >
-                                  {t.alerts[pin.alertType].label}
+                                  {t.transport[pin.transportType].shortLabel}
+                                </span>
+                                {alertMeta && pin.alertType && (
+                                  <span
+                                    className="inline-block rounded-full px-2 py-0.5 text-[10px] font-bold"
+                                    style={{
+                                      color: alertMeta.color,
+                                      backgroundColor: `color-mix(in srgb, ${alertMeta.color} 16%, transparent)`,
+                                    }}
+                                  >
+                                    {t.alerts[pin.alertType].label}
+                                  </span>
+                                )}
+                              </div>
+                              {dist && (
+                                <span className="tabular-nums shrink-0 rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--text-primary)]">
+                                  {dist}
                                 </span>
                               )}
                             </div>
+
+                            <p className="mt-1 truncate text-[11px] text-[var(--text-muted)] tabular-nums">
+                              {t.confirmedAgo(
+                                formatPinTimestamp(
+                                  pin.lastConfirmedAt,
+                                  lang,
+                                  useEthCalendar
+                                )
+                              )}
+                              {` · @${pin.authorUsername}`}
+                            </p>
+
+                            <p className="mt-0.5 truncate text-sm font-extrabold text-[var(--text-primary)]">
+                              {pin.fromPlace} → {pin.toPlace}
+                            </p>
+
+                            <div className="mt-1.5 flex items-center gap-2">
+                              {fare && (
+                                <span
+                                  style={{
+                                    borderColor: `color-mix(in srgb, ${tMeta.color} 35%, transparent)`,
+                                  }}
+                                  className="tabular-nums shrink-0 rounded-full border bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-bold text-[var(--text-primary)]"
+                                >
+                                  {fare}
+                                </span>
+                              )}
+                              <span className="truncate text-[11.5px] text-[var(--text-secondary)]">
+                                {pin.landmark}
+                              </span>
+                            </div>
                           </div>
-                          {useEthCalendar && (
-                            <span className="tabular-nums shrink-0 rounded-lg bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
-                              {lang === "am"
-                                ? toEthiopianDateTime(pin.lastConfirmedAt).formattedAm
-                                : toEthiopianDateTime(pin.lastConfirmedAt).formattedEn}
-                            </span>
-                          )}
-                        </div>
-
-                        <RouteConnector
-                          fromPlace={pin.fromPlace}
-                          toPlace={pin.toPlace}
-                          modeColor={tMeta.color}
-                          fareText={fare}
-                        />
-
-                        <p className="mt-1 line-clamp-1 text-xs text-[var(--text-secondary)]">
-                          {pin.landmark}
-                        </p>
-
-                        <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                          <span className="tabular-nums">
-                            {t.confirmedAgo(
-                              formatPinTimestamp(
-                                pin.lastConfirmedAt,
-                                lang,
-                                useEthCalendar
-                              )
-                            )}
-                          </span>
-                          <span className="tabular-nums font-semibold text-[var(--text-secondary)]">
-                            {dist
-                              ? t.awayLabel(dist)
-                              : `@${pin.authorUsername}`}
-                          </span>
                         </div>
                       </button>
                     </li>
