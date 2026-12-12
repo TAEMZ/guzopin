@@ -665,21 +665,12 @@ void main() {
         fail('Unexpected request path: ${request.url.path}');
       });
 
-      final apkBytes = List<int>.filled(64, 0x41);
-      String? launchedPath;
-      final mockUpdater = ApkUpdater(
-        clientFactory: () => MockClient.streaming((request, bodyStream) async {
-          expect(request.method, 'GET');
-          expect(request.url.path, '/api/app/apk');
-          return http.StreamedResponse(
-            Stream.value(apkBytes),
-            200,
-            contentLength: apkBytes.length,
-          );
-        }),
-        tempDirProvider: () async => tempDir,
-        installerLauncher: (path) async {
-          launchedPath = path;
+      String? launchedDownloadUrl;
+      final mockUpdater = _MockApkUpdater(
+        onDownload: (baseUrl, downloadUrl, onProgress) async {
+          launchedDownloadUrl = '$baseUrl$downloadUrl';
+          onProgress?.call(32, 64);
+          onProgress?.call(64, 64);
           return const ApkInstallResult(launched: true);
         },
       );
@@ -708,13 +699,10 @@ void main() {
       expect(find.textContaining('Update available: v2.1.0'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Download & Install Update'));
-      await tester.runAsync(() async {
-        await tester.tap(find.text('Download & Install Update'));
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-      });
+      await tester.tap(find.text('Download & Install Update'));
       await tester.pumpAndSettle();
 
-      expect(launchedPath, '${tempDir.path}/guzopin-update.apk');
+      expect(launchedDownloadUrl, '${LocalCache.defaultApiBaseUrl}/api/app/apk');
       expect(
         find.text('Installer opened. Tap Install to finish.'),
         findsOneWidget,
@@ -772,4 +760,23 @@ void main() {
       expect(await downloaded.readAsBytes(), [1, 2, 3, 4, 5, 6, 7]);
     });
   });
+}
+
+class _MockApkUpdater extends ApkUpdater {
+  _MockApkUpdater({required this.onDownload});
+
+  final Future<ApkInstallResult> Function(
+    String baseUrl,
+    String downloadUrl,
+    void Function(int received, int? total)? onProgress,
+  ) onDownload;
+
+  @override
+  Future<ApkInstallResult> downloadAndInstall({
+    required String apiBaseUrl,
+    required String downloadUrl,
+    void Function(int received, int? total)? onProgress,
+  }) {
+    return onDownload(apiBaseUrl, downloadUrl, onProgress);
+  }
 }
