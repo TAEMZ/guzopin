@@ -228,10 +228,10 @@ export function PinDetailSheet({
 
   const mobileHeightClass =
     mobileState === "collapsed"
-      ? "min-h-[78px] pb-[max(12px,env(safe-area-inset-bottom))]"
+      ? "h-[64px] overflow-hidden pb-[env(safe-area-inset-bottom)]"
       : mobileState === "half"
-        ? "h-[48dvh] pb-[env(safe-area-inset-bottom)]"
-        : "h-[76dvh] pb-[env(safe-area-inset-bottom)]";
+        ? "h-[48dvh] overflow-hidden pb-[env(safe-area-inset-bottom)]"
+        : "h-[76dvh] overflow-hidden pb-[env(safe-area-inset-bottom)]";
 
   const handleReact = async (pinId: string, type: ReactionType) => {
     setReactingType(type);

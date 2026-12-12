@@ -1029,24 +1029,24 @@ export function GuzoPinApp() {
           </div>
         </div>
 
-        {/* Right: Utility bar (Android APK, Lang, Theme, Chat, Bell, Profile) */}
+        {/* Right: Utility bar (clean, un-crammed) */}
         <div className="pointer-events-auto flex items-center justify-end gap-1.5">
           {/* Quiet outlined Android APK button on desktop */}
           <button
             type="button"
             onClick={handleDownloadApk}
-            className="hidden items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] md:inline-flex"
+            className="hidden items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] lg:inline-flex"
           >
             <Download className="h-3.5 w-3.5 text-[var(--anbessa-amber)]" />
             <span>{t.androidApk}</span>
           </button>
 
-          {/* Language quick toggle */}
+          {/* Language quick toggle (desktop; also in Profile modal) */}
           <button
             type="button"
             onClick={() => handleChangeLang(lang === "en" ? "am" : "en")}
             aria-label={t.languageLabel}
-            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2.5 py-1.5 text-xs font-bold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
+            className="hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2.5 py-1.5 text-xs font-bold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] sm:inline-flex"
           >
             {lang === "en" ? "አማ" : "EN"}
           </button>
@@ -1082,7 +1082,7 @@ export function GuzoPinApp() {
             type="button"
             onClick={() => setNotifOpen(true)}
             aria-label={t.updatesTitle}
-            className="relative inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
+            className="relative inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
           >
             <Bell className="h-4 w-4" />
             {unreadCount > 0 && (
@@ -1099,7 +1099,7 @@ export function GuzoPinApp() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
           >
             <User className="h-4 w-4 text-[var(--minibus-cobalt)]" />
-            <span className="max-w-[96px] truncate">
+            <span className="max-w-[72px] truncate sm:max-w-[96px]">
               {auth ? `@${auth.username}` : t.signIn}
             </span>
           </button>

@@ -66,7 +66,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   bool _isOffline = false;
   bool _loading = false;
-  bool _useGebetaLayer = false;
+  bool _useGebetaLayer = true;
+  bool _gebetaSatellite = false;
   String? _selectedPinId;
   DateTime? _cachedAt;
   int _pendingQueueCount = 0;
@@ -411,6 +412,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   String _resolveTileUrl(bool isDark) {
     if (_useGebetaLayer) {
+      if (_gebetaSatellite) {
+        return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+      }
       final base = widget.apiClient.baseUrl.replaceAll(RegExp(r'/+$'), '');
       return '$base/api/map/tiles/raster/{z}/{x}/{y}.png';
     }
@@ -742,198 +746,185 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                         ),
                         child: Column(
                           children: [
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              InkWell(
-                                onTap: _openOnboarding,
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: cardBg,
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: borderColor),
-                                  ),
-                                  child: Text(
-                                    _username != null
-                                        ? '@$_username'
-                                        : strings.claimUser,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: textColor,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Flexible(
+                                    child: _GlassPill(
+                                      glassBg: glassBg,
+                                      borderColor: borderColor,
+                                      onTap: _openCitySwitcher,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              _activeCity.localizedName(widget.lang),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: textColor,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 2),
+                                          Icon(
+                                            Icons.keyboard_arrow_down,
+                                            size: 15,
+                                            color: textColor,
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              InkWell(
-                                onTap: _openCitySwitcher,
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: cardBg,
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: borderColor),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        _activeCity.localizedName(widget.lang),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: _GlassPill(
+                                      glassBg: glassBg,
+                                      borderColor: borderColor,
+                                      onTap: _openOnboarding,
+                                      child: Text(
+                                        _username != null
+                                            ? '@$_username'
+                                            : strings.claimUser,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
                                           color: textColor,
                                         ),
                                       ),
-                                      const SizedBox(width: 2),
-                                      Icon(
-                                        Icons.keyboard_arrow_down,
-                                        size: 16,
-                                        color: textColor,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              InkWell(
-                                onTap: () {
-                                  final next = widget.lang == AppLang.en
-                                      ? AppLang.am
-                                      : AppLang.en;
-                                  widget.onLangChanged?.call(next);
-                                },
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 9,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: cardBg,
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: borderColor),
-                                  ),
-                                  child: Text(
-                                    widget.lang == AppLang.en ? 'አማ' : 'EN',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: GuzoPinColors.minibusCobalt,
                                     ),
                                   ),
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: strings.darkThemeLabel,
-                                onPressed: () {
-                                  final next = widget.themeMode == ThemeMode.dark
-                                      ? ThemeMode.light
-                                      : ThemeMode.dark;
-                                  widget.onThemeModeChanged?.call(next);
-                                },
-                                icon: Icon(
-                                  isDark
-                                      ? Icons.light_mode_outlined
-                                      : Icons.dark_mode_outlined,
-                                  color: textColor,
-                                  size: 20,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: strings.communityChat,
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => ChatScreen(
-                                        apiClient: widget.apiClient,
-                                        city: _activeCity,
-                                        lang: widget.lang,
-                                        ethCalendarEnabled:
-                                            widget.ethCalendarEnabled,
-                                        onRequireAuth: _ensureAuthenticated,
-                                      ),
-                                    ),
-                                  );
-                                },
-                                icon: Icon(
-                                  Icons.forum_outlined,
-                                  color: textColor,
-                                  size: 20,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Center GPS',
-                                onPressed: () async {
-                                  await _centerOnGps(moveMap: true);
-                                  await _refreshNearby();
-                                },
-                                icon: Icon(
-                                  Icons.my_location,
-                                  color: textColor,
-                                  size: 20,
-                                ),
-                              ),
-                              Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  IconButton(
-                                    tooltip: strings.notificationsTitle,
-                                    onPressed: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => NotificationsScreen(
-                                            apiClient: widget.apiClient,
-                                            initialNotifications: _notifications,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    icon: Icon(
-                                      Icons.notifications_outlined,
-                                      color: textColor,
-                                      size: 22,
-                                    ),
-                                  ),
-                                  if (unreadCount > 0)
-                                    Positioned(
-                                      right: 6,
-                                      top: 6,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 5,
-                                          vertical: 1,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: GuzoPinColors.signalCrimson,
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: Text(
-                                          '$unreadCount',
-                                          style: const TextStyle(
-                                            color: GuzoPinColors.pureWhite,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w700,
-                                            fontFeatures: GuzoPinTheme.tabularNums,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
                                 ],
                               ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(width: 6),
+                            _GlassPill(
+                              glassBg: glassBg,
+                              borderColor: borderColor,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 6,
+                              ),
+                              onTap: () {
+                                final next = widget.lang == AppLang.en
+                                    ? AppLang.am
+                                    : AppLang.en;
+                                widget.onLangChanged?.call(next);
+                              },
+                              child: Text(
+                                widget.lang == AppLang.en ? 'አማ' : 'EN',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: GuzoPinColors.minibusCobalt,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            _GlassIconButton(
+                              tooltip: strings.darkThemeLabel,
+                              glassBg: glassBg,
+                              borderColor: borderColor,
+                              onTap: () {
+                                final next = widget.themeMode == ThemeMode.dark
+                                    ? ThemeMode.light
+                                    : ThemeMode.dark;
+                                widget.onThemeModeChanged?.call(next);
+                              },
+                              icon: Icon(
+                                isDark
+                                    ? Icons.light_mode_outlined
+                                    : Icons.dark_mode_outlined,
+                                color: isDark
+                                    ? GuzoPinColors.anbessaAmber
+                                    : textColor,
+                                size: 18,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            _GlassIconButton(
+                              tooltip: strings.communityChat,
+                              glassBg: glassBg,
+                              borderColor: borderColor,
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => ChatScreen(
+                                      apiClient: widget.apiClient,
+                                      city: _activeCity,
+                                      lang: widget.lang,
+                                      ethCalendarEnabled:
+                                          widget.ethCalendarEnabled,
+                                      onRequireAuth: _ensureAuthenticated,
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.forum_outlined,
+                                color: GuzoPinColors.minibusCobalt,
+                                size: 18,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                _GlassIconButton(
+                                  tooltip: strings.notificationsTitle,
+                                  glassBg: glassBg,
+                                  borderColor: borderColor,
+                                  onTap: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => NotificationsScreen(
+                                          apiClient: widget.apiClient,
+                                          initialNotifications: _notifications,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  icon: Icon(
+                                    Icons.notifications_outlined,
+                                    color: textColor,
+                                    size: 18,
+                                  ),
+                                ),
+                                if (unreadCount > 0)
+                                  Positioned(
+                                    right: -2,
+                                    top: -2,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 1,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: GuzoPinColors.signalCrimson,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Text(
+                                        '$unreadCount',
+                                        style: const TextStyle(
+                                          color: GuzoPinColors.pureWhite,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          fontFeatures:
+                                              GuzoPinTheme.tabularNums,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 8),
                         Container(
@@ -1154,66 +1145,114 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             ),
           ),
 
-          // Frosted-glass Gebeta Satellite/Hybrid layer switcher
+          // Frosted-glass GPS + Gebeta (Vector/Satellite) / OpenStreet switcher
           Positioned(
             right: 12,
-            bottom: MediaQuery.of(context).size.height * 0.31,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                child: Material(
-                  color: glassBg,
-                  shape: StadiumBorder(
-                    side: BorderSide(
-                      color: _useGebetaLayer
-                          ? GuzoPinColors.minibusCobalt
-                          : borderColor,
-                      width: _useGebetaLayer ? 1.5 : 1,
+            bottom: MediaQuery.of(context).size.height * 0.30,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _GlassIconButton(
+                  tooltip: 'Center GPS',
+                  glassBg: glassBg,
+                  borderColor: borderColor,
+                  onTap: () async {
+                    HapticFeedback.selectionClick();
+                    await _centerOnGps(moveMap: true);
+                    await _refreshNearby();
+                  },
+                  icon: const Icon(
+                    Icons.my_location,
+                    size: 18,
+                    color: GuzoPinColors.minibusCobalt,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (_useGebetaLayer) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: glassBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _SegmentChip(
+                              label: widget.lang == AppLang.am
+                                  ? 'ቬክተር'
+                                  : 'Vector',
+                              selected: !_gebetaSatellite,
+                              textColor: textColor,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _gebetaSatellite = false);
+                              },
+                            ),
+                            _SegmentChip(
+                              label: widget.lang == AppLang.am
+                                  ? 'ሳተላይት'
+                                  : 'Satellite',
+                              selected: _gebetaSatellite,
+                              textColor: textColor,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _gebetaSatellite = true);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  child: InkWell(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _useGebetaLayer = !_useGebetaLayer);
-                    },
-                    borderRadius: BorderRadius.circular(999),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
+                  const SizedBox(height: 6),
+                ],
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: glassBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: borderColor),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            _useGebetaLayer
-                                ? Icons.satellite_alt
-                                : Icons.layers_outlined,
-                            size: 16,
-                            color: _useGebetaLayer
-                                ? GuzoPinColors.minibusCobalt
-                                : textColor,
+                          _SegmentChip(
+                            label: strings.gebetaLayer,
+                            selected: _useGebetaLayer,
+                            textColor: textColor,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _useGebetaLayer = true);
+                            },
                           ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _useGebetaLayer
-                                ? strings.gebetaLayer
-                                : strings.streetLayer,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: _useGebetaLayer
-                                  ? GuzoPinColors.minibusCobalt
-                                  : textColor,
-                            ),
+                          _SegmentChip(
+                            label: widget.lang == AppLang.am
+                                ? 'ኦፕንስትሪት'
+                                : 'OpenStreet',
+                            selected: !_useGebetaLayer,
+                            textColor: textColor,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _useGebetaLayer = false);
+                            },
                           ),
                         ],
                       ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
 
@@ -1695,6 +1734,128 @@ class _PinListCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GlassPill extends StatelessWidget {
+  const _GlassPill({
+    required this.glassBg,
+    required this.borderColor,
+    required this.onTap,
+    required this.child,
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+  });
+
+  final Color glassBg;
+  final Color borderColor;
+  final VoidCallback onTap;
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Material(
+          color: glassBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: borderColor),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: padding,
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GlassIconButton extends StatelessWidget {
+  const _GlassIconButton({
+    required this.tooltip,
+    required this.glassBg,
+    required this.borderColor,
+    required this.onTap,
+    required this.icon,
+  });
+
+  final String tooltip;
+  final Color glassBg;
+  final Color borderColor;
+  final VoidCallback onTap;
+  final Widget icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Material(
+            color: glassBg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: borderColor),
+            ),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.all(7),
+                child: icon,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SegmentChip extends StatelessWidget {
+  const _SegmentChip({
+    required this.label,
+    required this.selected,
+    required this.textColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color textColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(9),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? GuzoPinColors.minibusCobalt : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? GuzoPinColors.pureWhite : textColor,
           ),
         ),
       ),
