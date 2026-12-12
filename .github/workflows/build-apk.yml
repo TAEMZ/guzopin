@@ -42,6 +42,35 @@ jobs:
           fi
           flutter pub get
 
+      - name: Configure persistent release signing
+        working-directory: mobile
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/guzopin-release.p12
+          python3 - << 'PY'
+          import os, re
+          pwd = os.environ["ANDROID_KEY_PASSWORD"]
+          path = "android/app/build.gradle"
+          with open(path, "r", encoding="utf-8") as f:
+              txt = f.read()
+          release_cfg = f'''        release {{
+            storeFile file("guzopin-release.p12")
+            storeType "PKCS12"
+            storePassword "{pwd}"
+            keyAlias "guzopin"
+            keyPassword "{pwd}"
+        }}'''
+          if "signingConfigs {" in txt:
+              txt = txt.replace("signingConfigs {", "signingConfigs {\n" + release_cfg, 1)
+          else:
+              txt = txt.replace("buildTypes {", "signingConfigs {\n" + release_cfg + "\n    }\n\n    buildTypes {", 1)
+          txt = re.sub(r"signingConfig\s*=?\s*signingConfigs\.debug", "signingConfig = signingConfigs.release", txt)
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(txt)
+          PY
+
       - name: Run Flutter tests
         working-directory: mobile
         run: flutter test
