@@ -210,7 +210,11 @@ class _ChatScreenState extends State<ChatScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 2,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
                                     children: [
                                       Text(
                                         '@${msg.authorUsername}',
@@ -220,7 +224,6 @@ class _ChatScreenState extends State<ChatScreen> {
                                           color: GuzoPinColors.minibusCobalt,
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
                                       Text(
                                         msg.authorTier.label,
                                         style: TextStyle(
@@ -228,20 +231,12 @@ class _ChatScreenState extends State<ChatScreen> {
                                           color: mutedColor,
                                         ),
                                       ),
-                                      const Spacer(),
-                                      Text(
-                                        timeLabel,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: mutedColor,
-                                          fontFeatures: GuzoPinTheme.tabularNums,
-                                        ),
-                                      ),
                                     ],
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
                                     msg.message,
+                                    softWrap: true,
                                     style: TextStyle(
                                       fontSize: 14,
                                       color: textColor,
@@ -263,6 +258,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                       ),
                                       child: Text(
                                         msg.pinSummary!,
+                                        softWrap: true,
                                         style: const TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
@@ -271,6 +267,15 @@ class _ChatScreenState extends State<ChatScreen> {
                                       ),
                                     ),
                                   ],
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    timeLabel,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: mutedColor,
+                                      fontFeatures: GuzoPinTheme.tabularNums,
+                                    ),
+                                  ),
                                 ],
                               ),
                             );

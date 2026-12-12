@@ -166,11 +166,11 @@ export function ChatDrawer({
                         {t.tiers[msg.authorTier] ?? msg.authorTier}
                       </span>
                     </div>
-                    <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-primary)]">
+                    <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--text-primary)]">
                       {msg.message}
                     </p>
                     {msg.pinSummary && (
-                      <div className="mt-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-[11px] text-[var(--text-secondary)]">
+                      <div className="mt-1.5 break-words rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-[11px] text-[var(--text-secondary)]">
                         {msg.pinSummary}
                       </div>
                     )}
