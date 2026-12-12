@@ -4,16 +4,29 @@ import type {
   ChatMessageDTO,
   CityDTO,
   FareEstimateDTO,
+  FareVerdict,
   LiveAlertType,
   NotificationDTO,
   PinDTO,
   PinKind,
   PublicUser,
+  QueueStatus,
   ReactionType,
   RouteSuggestionResult,
+  SavedCommuteDTO,
   TimeWindow,
+  TransferRouteDTO,
   TransportType,
+  WeatherTag,
 } from "./types";
+
+export type {
+  FareVerdict,
+  QueueStatus,
+  SavedCommuteDTO,
+  TransferRouteDTO,
+  WeatherTag,
+};
 
 export class ApiError extends Error {
   status: number;
@@ -82,6 +95,7 @@ export function quickAuth(payload: {
 export interface UserProfileResponse {
   user: PublicUser;
   pins: PinDTO[];
+  recentPins?: PinDTO[];
 }
 
 export function fetchUserProfile(username: string): Promise<UserProfileResponse> {
@@ -209,6 +223,10 @@ export interface CreatePinPayload {
   timeWindows: TimeWindow[];
   wellLitNight: boolean;
   alertType?: LiveAlertType | null;
+  queueStatus?: QueueStatus;
+  weatherTag?: WeatherTag;
+  photoDataUrl?: string;
+  landmarkTags?: string[];
   clientRequestId: string;
 }
 
@@ -229,7 +247,11 @@ export function createPin(
 export function reactToPin(
   pinId: string,
   type: ReactionType,
-  token: string
+  token: string,
+  options?: {
+    queueStatus?: QueueStatus;
+    fareVerdict?: FareVerdict;
+  }
 ): Promise<{ pin: PinDTO }> {
   return requestJson<{ pin: PinDTO }>(
     `/api/pins/${encodeURIComponent(pinId)}/react`,
@@ -237,6 +259,8 @@ export function reactToPin(
       method: "POST",
       body: JSON.stringify({
         type,
+        ...(options?.queueStatus ? { queueStatus: options.queueStatus } : {}),
+        ...(options?.fareVerdict ? { fareVerdict: options.fareVerdict } : {}),
         clientRequestId:
           typeof crypto !== "undefined" && crypto.randomUUID
             ? crypto.randomUUID()
@@ -398,6 +422,58 @@ export function unsubscribePush(
     {
       method: "DELETE",
       body: JSON.stringify({ endpoint }),
+    },
+    token
+  );
+}
+
+export function fetchCommutes(
+  username: string
+): Promise<{ commutes: SavedCommuteDTO[] }> {
+  const qs = new URLSearchParams({ username: username.trim() });
+  return requestJson<{ commutes: SavedCommuteDTO[] }>(
+    `/api/commutes?${qs.toString()}`
+  );
+}
+
+export function saveCommute(
+  payload: {
+    username: string;
+    deviceToken?: string;
+    label: string;
+    fromPlace: string;
+    toPlace: string;
+    city: string;
+  },
+  token?: string | null
+): Promise<{ commute: SavedCommuteDTO }> {
+  return requestJson<{ commute: SavedCommuteDTO }>(
+    "/api/commutes",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        ...payload,
+        ...(token && !payload.deviceToken ? { deviceToken: token } : {}),
+      }),
+    },
+    token
+  );
+}
+
+export function deleteCommute(
+  id: string,
+  username: string,
+  token: string
+): Promise<{ ok: boolean; id: string }> {
+  const qs = new URLSearchParams({
+    id,
+    username: username.trim(),
+    deviceToken: token,
+  });
+  return requestJson<{ ok: boolean; id: string }>(
+    `/api/commutes?${qs.toString()}`,
+    {
+      method: "DELETE",
     },
     token
   );

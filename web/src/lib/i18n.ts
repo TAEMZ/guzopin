@@ -1,4 +1,11 @@
-import type { AppLang, LiveAlertType, TransportType, UserTier } from "./types";
+import type {
+  AppLang,
+  LiveAlertType,
+  QueueStatus,
+  TransportType,
+  UserTier,
+  WeatherTag,
+} from "./types";
 import { toEthiopianDateTime } from "./ethiopian-calendar";
 
 export type { AppLang };
@@ -170,6 +177,31 @@ export interface UiStrings {
   confirmedActive: string;
   signInToConfirm: string;
   signInToPin: string;
+  // Phase 3: Queue, Fare Check, Weather, Photo, Landmarks, Commutes, History
+  queueLabel: string;
+  updateQueueLabel: string;
+  queueStatuses: Record<QueueStatus, string>;
+  fareCheckLabel: string;
+  fairLabel: string;
+  overpricedLabel: string;
+  communityMedianLabel: string;
+  weatherLabel: string;
+  weatherTags: Record<WeatherTag, string>;
+  photoLabel: string;
+  addPhotoLabel: string;
+  removePhotoLabel: string;
+  photoCompressing: string;
+  landmarkTagsLabel: string;
+  customTagPlaceholder: string;
+  addTagLabel: string;
+  presetLandmarkTags: string[];
+  savedCommutesLabel: string;
+  saveCommuteLabel: string;
+  commuteLabelPlaceholder: string;
+  homeLabel: string;
+  workLabel: string;
+  recentPostsLabel: string;
+  noRecentPosts: string;
 }
 
 const EN_STRINGS: UiStrings = {
@@ -350,6 +382,44 @@ const EN_STRINGS: UiStrings = {
   confirmedActive: "Confirmed spot is active",
   signInToConfirm: "Pick a @username to confirm spots.",
   signInToPin: "Pick a @username to pin a spot.",
+  queueLabel: "Queue",
+  updateQueueLabel: "Update live queue",
+  queueStatuses: {
+    no_line: "No line",
+    moving: "Moving",
+    long_queue: "Long queue",
+    no_taxis: "No taxis",
+  },
+  fareCheckLabel: "Fare check",
+  fairLabel: "Fair",
+  overpricedLabel: "Overpriced",
+  communityMedianLabel: "Community median",
+  weatherLabel: "Conditions",
+  weatherTags: {
+    normal: "Normal",
+    night: "Night",
+    rain: "Rain",
+  },
+  photoLabel: "Pickup spot photo (optional)",
+  addPhotoLabel: "Add photo",
+  removePhotoLabel: "Remove",
+  photoCompressing: "Optimizing...",
+  landmarkTagsLabel: "Landmark tags (up to 4)",
+  customTagPlaceholder: "Custom tag...",
+  addTagLabel: "Add",
+  presetLandmarkTags: [
+    "Under bridge",
+    "Blue kiosk",
+    "Gas station",
+    "Roundabout",
+  ],
+  savedCommutesLabel: "Saved commutes",
+  saveCommuteLabel: "Save route",
+  commuteLabelPlaceholder: "Label (e.g. Home)",
+  homeLabel: "Home",
+  workLabel: "Work",
+  recentPostsLabel: "Recent spots",
+  noRecentPosts: "No spots posted yet.",
 };
 
 const AM_STRINGS: UiStrings = {
@@ -530,6 +600,44 @@ const AM_STRINGS: UiStrings = {
   confirmedActive: "ቦታው ንቁ መሆኑ ተረጋግጧል",
   signInToConfirm: "ለማረጋገጥ @username ይምረጡ።",
   signInToPin: "ቦታ ለማስቀመጥ @username ይምረጡ።",
+  queueLabel: "ሰልፍ",
+  updateQueueLabel: "የሰልፍ ሁኔታ አዘምን",
+  queueStatuses: {
+    no_line: "ሰልፍ የለም",
+    moving: "እየሄደ ነው",
+    long_queue: "ረጅም ሰልፍ",
+    no_taxis: "ታክሲ የለም",
+  },
+  fareCheckLabel: "የታሪፍ ግምገማ",
+  fairLabel: "ተመጣጣኝ",
+  overpricedLabel: "ውድ ነው",
+  communityMedianLabel: "የማህበረሰብ አማካይ",
+  weatherLabel: "ሁኔታ",
+  weatherTags: {
+    normal: "መደበኛ",
+    night: "ሌሊት",
+    rain: "ዝናብ",
+  },
+  photoLabel: "የመሳፈሪያ ቦታ ፎቶ (አማራጭ)",
+  addPhotoLabel: "ፎቶ አክል",
+  removePhotoLabel: "አስወግድ",
+  photoCompressing: "በማስተካከል ላይ...",
+  landmarkTagsLabel: "የምልክት መለያዎች (እስከ 4)",
+  customTagPlaceholder: "ሌላ መለያ...",
+  addTagLabel: "አክል",
+  presetLandmarkTags: [
+    "ከድልድይ ስር",
+    "ሰማያዊ ኪዮስክ",
+    "ነዳጅ ማደያ",
+    "አደባባይ",
+  ],
+  savedCommutesLabel: "የተቀመጡ ጉዞዎች",
+  saveCommuteLabel: "መስመር አስቀምጥ",
+  commuteLabelPlaceholder: "ስም (ለምሳሌ ቤት)",
+  homeLabel: "ቤት",
+  workLabel: "ስራ",
+  recentPostsLabel: "የቅርብ ጊዜ ቦታዎች",
+  noRecentPosts: "እስካሁን የተለጠፈ ቦታ የለም።",
 };
 
 export function getStrings(lang: AppLang): UiStrings {

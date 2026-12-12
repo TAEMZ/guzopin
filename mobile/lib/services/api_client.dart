@@ -97,14 +97,19 @@ class GuzoPinApiClient {
     return (user: user, deviceToken: returnedToken);
   }
 
-  /// GET /api/users/[username]
-  Future<PublicUser> getUserProfile(String username) async {
+  /// GET /api/users/[username] (returns user + recentPins)
+  Future<UserProfileResponse> fetchUserProfile(String username) async {
     final clean = Uri.encodeComponent(username.trim().replaceFirst('@', ''));
     final uri = Uri.parse('$baseUrl/api/users/$clean');
     final res = await _http.get(uri, headers: _headers()).timeout(timeout);
     final data = _decodeResponse(res) as Map<String, dynamic>;
-    final userJson = (data['user'] as Map<String, dynamic>?) ?? data;
-    return PublicUser.fromJson(userJson);
+    return UserProfileResponse.fromJson(data);
+  }
+
+  /// GET /api/users/[username]
+  Future<PublicUser> getUserProfile(String username) async {
+    final profile = await fetchUserProfile(username);
+    return profile.user;
   }
 
   /// GET /api/pins/nearby
@@ -171,6 +176,8 @@ class GuzoPinApiClient {
     required String pinId,
     required ReactionType type,
     required String clientRequestId,
+    QueueStatus? queueStatus,
+    FareVerdict? fareVerdict,
   }) async {
     final uri = Uri.parse('$baseUrl/api/pins/${Uri.encodeComponent(pinId)}/react');
     final res = await _http
@@ -180,6 +187,8 @@ class GuzoPinApiClient {
           body: jsonEncode({
             'type': type.apiValue,
             'clientRequestId': clientRequestId,
+            if (queueStatus != null) 'queueStatus': queueStatus.apiValue,
+            if (fareVerdict != null) 'fareVerdict': fareVerdict.apiValue,
           }),
         )
         .timeout(timeout);
@@ -431,6 +440,78 @@ class GuzoPinApiClient {
     return FareEstimateModel.fromJson(estJson);
   }
 
+  /// GET /api/commutes?username=
+  Future<List<SavedCommuteModel>> fetchCommutes(String username) async {
+    final clean = username.trim().replaceFirst('@', '');
+    if (clean.isEmpty) return const [];
+    final uri = Uri.parse('$baseUrl/api/commutes').replace(
+      queryParameters: {'username': clean},
+    );
+    final res = await _http.get(uri, headers: _headers()).timeout(timeout);
+    final data = _decodeResponse(res);
+    final List<dynamic> rawList;
+    if (data is List<dynamic>) {
+      rawList = data;
+    } else if (data is Map<String, dynamic>) {
+      rawList = (data['commutes'] as List<dynamic>?) ?? const [];
+    } else {
+      rawList = const [];
+    }
+    return rawList
+        .map((e) => SavedCommuteModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// POST /api/commutes
+  Future<SavedCommuteModel> saveCommute({
+    required String label,
+    required String fromPlace,
+    required String toPlace,
+    String? city,
+  }) async {
+    final creds = cache.getAuthCredentials();
+    final uri = Uri.parse('$baseUrl/api/commutes');
+    final res = await _http
+        .post(
+          uri,
+          headers: _headers(authenticated: true),
+          body: jsonEncode({
+            if (creds.username != null && creds.username!.isNotEmpty)
+              'username': creds.username,
+            if (creds.deviceToken != null && creds.deviceToken!.isNotEmpty)
+              'deviceToken': creds.deviceToken,
+            'label': label.trim(),
+            'fromPlace': fromPlace.trim(),
+            'toPlace': toPlace.trim(),
+            if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
+          }),
+        )
+        .timeout(timeout);
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    final commuteJson = (data['commute'] as Map<String, dynamic>?) ?? data;
+    return SavedCommuteModel.fromJson(commuteJson);
+  }
+
+  /// DELETE /api/commutes?id=...
+  Future<bool> deleteCommute(String id) async {
+    final creds = cache.getAuthCredentials();
+    final uri = Uri.parse('$baseUrl/api/commutes').replace(
+      queryParameters: {
+        'id': id,
+        if (creds.username != null && creds.username!.isNotEmpty)
+          'username': creds.username!,
+      },
+    );
+    final res = await _http
+        .delete(uri, headers: _headers(authenticated: true))
+        .timeout(timeout);
+    final data = _decodeResponse(res);
+    if (data is Map<String, dynamic>) {
+      return (data['deleted'] as bool?) ?? true;
+    }
+    return true;
+  }
+
   /// GET /api/app/latest
   Future<AppReleaseInfo> getLatestAppRelease() async {
     final uri = Uri.parse('$baseUrl/api/app/latest');
@@ -455,11 +536,17 @@ class GuzoPinApiClient {
         } else if (action.actionType == 'react') {
           final pinId = action.payload['pinId'] as String? ?? '';
           final type = ReactionType.fromJson(action.payload['type'] as String?);
+          final queueStatus =
+              QueueStatus.fromJson(action.payload['queueStatus'] as String?);
+          final fareVerdict =
+              FareVerdict.fromJson(action.payload['fareVerdict'] as String?);
           if (pinId.isNotEmpty && type != null) {
             await reactToPin(
               pinId: pinId,
               type: type,
               clientRequestId: action.clientRequestId,
+              queueStatus: queueStatus,
+              fareVerdict: fareVerdict,
             );
           }
         }

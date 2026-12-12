@@ -131,6 +131,61 @@ enum ReactionType {
   }
 }
 
+enum QueueStatus {
+  noLine('no_line', 'No Line', GuzoPinColors.confirmPine),
+  moving('moving', 'Moving', GuzoPinColors.minibusCobalt),
+  longQueue('long_queue', 'Long Queue', GuzoPinColors.anbessaAmber),
+  noTaxis('no_taxis', 'No Taxis', GuzoPinColors.signalCrimson);
+
+  const QueueStatus(this.apiValue, this.label, this.color);
+  final String apiValue;
+  final String label;
+  final Color color;
+
+  static QueueStatus? fromJson(String? value) {
+    if (value == null) return null;
+    for (final v in QueueStatus.values) {
+      if (v.apiValue == value) return v;
+    }
+    return null;
+  }
+}
+
+enum FareVerdict {
+  fair('fair', 'Fair'),
+  overpriced('overpriced', 'Overpriced');
+
+  const FareVerdict(this.apiValue, this.label);
+  final String apiValue;
+  final String label;
+
+  static FareVerdict? fromJson(String? value) {
+    if (value == null) return null;
+    for (final v in FareVerdict.values) {
+      if (v.apiValue == value) return v;
+    }
+    return null;
+  }
+}
+
+enum WeatherTag {
+  normal('normal', 'Normal'),
+  night('night', 'Night'),
+  rain('rain', 'Rain');
+
+  const WeatherTag(this.apiValue, this.label);
+  final String apiValue;
+  final String label;
+
+  static WeatherTag? fromJson(String? value) {
+    if (value == null) return null;
+    for (final v in WeatherTag.values) {
+      if (v.apiValue == value) return v;
+    }
+    return null;
+  }
+}
+
 enum NotificationType {
   followedUserPin('followed_user_pin'),
   followedRoutePin('followed_route_pin'),
@@ -277,6 +332,13 @@ class PinModel {
   final String? lastTaxiTime;
   final bool wellLitNight;
   final LiveAlertType? alertType;
+  final QueueStatus? queueStatus;
+  final DateTime? queueUpdatedAt;
+  final WeatherTag? weatherTag;
+  final int fairCount;
+  final int overpricedCount;
+  final String? photoDataUrl;
+  final List<String> landmarkTags;
   final int likesCount;
   final int dislikesCount;
   final int score;
@@ -307,6 +369,13 @@ class PinModel {
     this.lastTaxiTime,
     required this.wellLitNight,
     this.alertType,
+    this.queueStatus,
+    this.queueUpdatedAt,
+    this.weatherTag,
+    this.fairCount = 0,
+    this.overpricedCount = 0,
+    this.photoDataUrl,
+    this.landmarkTags = const [],
     required this.likesCount,
     required this.dislikesCount,
     required this.score,
@@ -363,6 +432,16 @@ class PinModel {
       lastTaxiTime: json['lastTaxiTime'] as String?,
       wellLitNight: json['wellLitNight'] as bool? ?? false,
       alertType: LiveAlertType.fromJson(json['alertType'] as String?),
+      queueStatus: QueueStatus.fromJson(json['queueStatus'] as String?),
+      queueUpdatedAt: _parseDate(json['queueUpdatedAt']),
+      weatherTag: WeatherTag.fromJson(json['weatherTag'] as String?),
+      fairCount: (json['fairCount'] as num?)?.toInt() ?? 0,
+      overpricedCount: (json['overpricedCount'] as num?)?.toInt() ?? 0,
+      photoDataUrl: json['photoDataUrl'] as String?,
+      landmarkTags: ((json['landmarkTags'] as List<dynamic>?) ?? const [])
+          .map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList(),
       likesCount: (json['likesCount'] as num?)?.toInt() ?? 0,
       dislikesCount: (json['dislikesCount'] as num?)?.toInt() ?? 0,
       score: (json['score'] as num?)?.toInt() ?? 0,
@@ -396,6 +475,14 @@ class PinModel {
         'lastTaxiTime': lastTaxiTime,
         'wellLitNight': wellLitNight,
         'alertType': alertType?.apiValue,
+        if (queueStatus != null) 'queueStatus': queueStatus!.apiValue,
+        if (queueUpdatedAt != null)
+          'queueUpdatedAt': queueUpdatedAt!.toUtc().toIso8601String(),
+        if (weatherTag != null) 'weatherTag': weatherTag!.apiValue,
+        'fairCount': fairCount,
+        'overpricedCount': overpricedCount,
+        if (photoDataUrl != null) 'photoDataUrl': photoDataUrl,
+        if (landmarkTags.isNotEmpty) 'landmarkTags': landmarkTags,
         'likesCount': likesCount,
         'dislikesCount': dislikesCount,
         'score': score,
@@ -515,17 +602,65 @@ class TransferHub {
   }
 }
 
+class TransferRouteModel {
+  final String transferHub;
+  final PinModel leg1;
+  final PinModel leg2;
+  final int? combinedFareMinEtb;
+  final int? combinedFareMaxEtb;
+
+  const TransferRouteModel({
+    required this.transferHub,
+    required this.leg1,
+    required this.leg2,
+    this.combinedFareMinEtb,
+    this.combinedFareMaxEtb,
+  });
+
+  String get combinedFareLabel {
+    if (combinedFareMinEtb == null && combinedFareMaxEtb == null) {
+      return 'Fare N/A';
+    }
+    if (combinedFareMinEtb != null &&
+        combinedFareMaxEtb != null &&
+        combinedFareMinEtb != combinedFareMaxEtb) {
+      return '$combinedFareMinEtb–$combinedFareMaxEtb ETB';
+    }
+    return '${combinedFareMinEtb ?? combinedFareMaxEtb} ETB';
+  }
+
+  factory TransferRouteModel.fromJson(Map<String, dynamic> json) {
+    return TransferRouteModel(
+      transferHub: json['transferHub'] as String? ?? '',
+      leg1: PinModel.fromJson((json['leg1'] as Map<String, dynamic>?) ?? const {}),
+      leg2: PinModel.fromJson((json['leg2'] as Map<String, dynamic>?) ?? const {}),
+      combinedFareMinEtb: (json['combinedFareMinEtb'] as num?)?.toInt(),
+      combinedFareMaxEtb: (json['combinedFareMaxEtb'] as num?)?.toInt(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'transferHub': transferHub,
+        'leg1': leg1.toJson(),
+        'leg2': leg2.toJson(),
+        'combinedFareMinEtb': combinedFareMinEtb,
+        'combinedFareMaxEtb': combinedFareMaxEtb,
+      };
+}
+
 class RouteSuggestionResult {
   final String from;
   final String to;
   final List<PinModel> directPins;
   final List<TransferHub> transferHubs;
+  final List<TransferRouteModel> transferRoutes;
 
   const RouteSuggestionResult({
     required this.from,
     required this.to,
     required this.directPins,
     required this.transferHubs,
+    this.transferRoutes = const [],
   });
 
   factory RouteSuggestionResult.fromJson(Map<String, dynamic> json) {
@@ -537,6 +672,74 @@ class RouteSuggestionResult {
           .toList(),
       transferHubs: ((json['transferHubs'] as List<dynamic>?) ?? const [])
           .map((e) => TransferHub.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      transferRoutes: ((json['transferRoutes'] as List<dynamic>?) ?? const [])
+          .map((e) => TransferRouteModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+class SavedCommuteModel {
+  final String id;
+  final String username;
+  final String label;
+  final String fromPlace;
+  final String toPlace;
+  final String city;
+  final DateTime createdAt;
+
+  const SavedCommuteModel({
+    required this.id,
+    required this.username,
+    required this.label,
+    required this.fromPlace,
+    required this.toPlace,
+    required this.city,
+    required this.createdAt,
+  });
+
+  factory SavedCommuteModel.fromJson(Map<String, dynamic> json) {
+    return SavedCommuteModel(
+      id: (json['id'] ?? json['_id'] ?? '') as String,
+      username: json['username'] as String? ?? '',
+      label: json['label'] as String? ?? '',
+      fromPlace: json['fromPlace'] as String? ?? '',
+      toPlace: json['toPlace'] as String? ?? '',
+      city: json['city'] as String? ?? 'Addis Ababa',
+      createdAt: _parseDate(json['createdAt']) ?? DateTime.now().toUtc(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'username': username,
+        'label': label,
+        'fromPlace': fromPlace,
+        'toPlace': toPlace,
+        'city': city,
+        'createdAt': createdAt.toUtc().toIso8601String(),
+      };
+}
+
+class UserProfileResponse {
+  final PublicUser user;
+  final List<PinModel> recentPins;
+
+  const UserProfileResponse({
+    required this.user,
+    required this.recentPins,
+  });
+
+  factory UserProfileResponse.fromJson(Map<String, dynamic> json) {
+    final userJson = (json['user'] as Map<String, dynamic>?) ?? json;
+    final rawPins = (json['recentPins'] as List<dynamic>?) ??
+        (json['pins'] as List<dynamic>?) ??
+        const [];
+    return UserProfileResponse(
+      user: PublicUser.fromJson(userJson),
+      recentPins: rawPins
+          .map((e) => PinModel.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
   }
@@ -633,6 +836,8 @@ class FareEstimateModel {
   final int sampleCount;
   final int? typicalMinEtb;
   final int? typicalMaxEtb;
+  final int? medianMinEtb;
+  final int? medianMaxEtb;
   final double? avgFareEtb;
   final bool surgeDetected;
 
@@ -644,6 +849,8 @@ class FareEstimateModel {
     required this.sampleCount,
     this.typicalMinEtb,
     this.typicalMaxEtb,
+    this.medianMinEtb,
+    this.medianMaxEtb,
     this.avgFareEtb,
     required this.surgeDetected,
   });
@@ -658,6 +865,16 @@ class FareEstimateModel {
     return '${typicalMinEtb ?? typicalMaxEtb} ETB';
   }
 
+  String? get medianRangeLabel {
+    if (medianMinEtb == null && medianMaxEtb == null) return null;
+    if (medianMinEtb != null &&
+        medianMaxEtb != null &&
+        medianMinEtb != medianMaxEtb) {
+      return '$medianMinEtb–$medianMaxEtb ETB';
+    }
+    return '${medianMinEtb ?? medianMaxEtb} ETB';
+  }
+
   factory FareEstimateModel.fromJson(Map<String, dynamic> json) {
     return FareEstimateModel(
       citySlug: json['citySlug'] as String? ?? 'addis-ababa',
@@ -667,6 +884,8 @@ class FareEstimateModel {
       sampleCount: (json['sampleCount'] as num?)?.toInt() ?? 0,
       typicalMinEtb: (json['typicalMinEtb'] as num?)?.toInt(),
       typicalMaxEtb: (json['typicalMaxEtb'] as num?)?.toInt(),
+      medianMinEtb: (json['medianMinEtb'] as num?)?.toInt(),
+      medianMaxEtb: (json['medianMaxEtb'] as num?)?.toInt(),
       avgFareEtb: (json['avgFareEtb'] as num?)?.toDouble(),
       surgeDetected: json['surgeDetected'] as bool? ?? false,
     );
@@ -680,6 +899,8 @@ class FareEstimateModel {
         'sampleCount': sampleCount,
         'typicalMinEtb': typicalMinEtb,
         'typicalMaxEtb': typicalMaxEtb,
+        'medianMinEtb': medianMinEtb,
+        'medianMaxEtb': medianMaxEtb,
         'avgFareEtb': avgFareEtb,
         'surgeDetected': surgeDetected,
       };

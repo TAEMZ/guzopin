@@ -1,19 +1,37 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Crosshair, MapPin, Moon, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Camera,
+  CloudRain,
+  Crosshair,
+  MapPin,
+  Moon,
+  Plus,
+  Sun,
+  Trash2,
+  X,
+} from "lucide-react";
 import type {
   AppLang,
   CityDTO,
+  FareEstimateDTO,
   LiveAlertType,
   PinDTO,
   PinKind,
+  QueueStatus,
   TransportType,
+  WeatherTag,
 } from "@/lib/types";
-import type { CreatePinPayload } from "@/lib/api";
+import { fetchFareEstimate, type CreatePinPayload } from "@/lib/api";
 import { findNearestCity } from "@/lib/cities";
 import { getStrings } from "@/lib/i18n";
-import { LIVE_ALERT_META, TRANSPORT_META } from "@/lib/ui-helpers";
+import {
+  formatFareEtb,
+  LIVE_ALERT_META,
+  QUEUE_STATUS_META,
+  QUEUE_STATUS_ORDER,
+} from "@/lib/ui-helpers";
 
 interface QuickPostModalProps {
   open: boolean;
@@ -45,6 +63,50 @@ const ALERT_OPTIONS: LiveAlertType[] = [
   "fare_surge",
 ];
 
+const WEATHER_OPTIONS: WeatherTag[] = ["normal", "night", "rain"];
+
+async function compressSpotPhoto(file: File): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("Failed to read image"));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Invalid image"));
+    image.src = dataUrl;
+  });
+
+  const maxDim = 720;
+  let width = img.width;
+  let height = img.height;
+  if (width > maxDim || height > maxDim) {
+    if (width >= height) {
+      height = Math.round((height * maxDim) / width);
+      width = maxDim;
+    } else {
+      width = Math.round((width * maxDim) / height);
+      height = maxDim;
+    }
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable");
+  ctx.drawImage(img, 0, 0, width, height);
+
+  let compressed = canvas.toDataURL("image/jpeg", 0.72);
+  if (compressed.length > 195_000) {
+    compressed = canvas.toDataURL("image/jpeg", 0.52);
+  }
+  return compressed;
+}
+
 export function QuickPostModal({
   open,
   initialCoords,
@@ -68,6 +130,14 @@ export function QuickPostModal({
   const [fareMin, setFareMin] = useState("");
   const [fareMax, setFareMax] = useState("");
   const [wellLitNight, setWellLitNight] = useState(false);
+  const [queueStatus, setQueueStatus] = useState<QueueStatus>("moving");
+  const [weatherTag, setWeatherTag] = useState<WeatherTag>("normal");
+  const [photoDataUrl, setPhotoDataUrl] = useState<string>("");
+  const [compressingPhoto, setCompressingPhoto] = useState(false);
+  const [landmarkTags, setLandmarkTags] = useState<string[]>([]);
+  const [customTag, setCustomTag] = useState("");
+  const [fareEstimate, setFareEstimate] = useState<FareEstimateDTO | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,10 +166,46 @@ export function QuickPostModal({
         prefillPin.fareMaxEtb != null ? String(prefillPin.fareMaxEtb) : ""
       );
       setWellLitNight(prefillPin.wellLitNight);
+      if (prefillPin.queueStatus) setQueueStatus(prefillPin.queueStatus);
+      if (prefillPin.weatherTag) setWeatherTag(prefillPin.weatherTag);
+      setLandmarkTags(prefillPin.landmarkTags ?? []);
+      setPhotoDataUrl("");
+    } else {
+      setQueueStatus("moving");
+      setWeatherTag("normal");
+      setLandmarkTags([]);
+      setPhotoDataUrl("");
+      setCustomTag("");
     }
   }, [open, prefillPin]);
 
   const detectedCity = useMemo(() => findNearestCity(lat, lng), [lat, lng]);
+
+  useEffect(() => {
+    if (!open || !fromPlace.trim() || !toPlace.trim()) {
+      setFareEstimate(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      fetchFareEstimate(
+        detectedCity.slug,
+        fromPlace.trim(),
+        toPlace.trim(),
+        transportType
+      )
+        .then((res) => {
+          if (!cancelled) setFareEstimate(res);
+        })
+        .catch(() => {
+          if (!cancelled) setFareEstimate(null);
+        });
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [open, detectedCity.slug, fromPlace, toPlace, transportType]);
 
   if (!open) return null;
 
@@ -157,6 +263,10 @@ export function QuickPostModal({
         timeWindows: ["morning", "daytime", "evening"],
         wellLitNight,
         alertType: kind === "live_alert" ? alertType : null,
+        queueStatus,
+        weatherTag,
+        ...(photoDataUrl ? { photoDataUrl } : {}),
+        ...(landmarkTags.length > 0 ? { landmarkTags } : {}),
         clientRequestId:
           typeof crypto !== "undefined" && crypto.randomUUID
             ? crypto.randomUUID()
@@ -167,12 +277,48 @@ export function QuickPostModal({
       setLandmark("");
       setFareMin("");
       setFareMax("");
+      setPhotoDataUrl("");
+      setLandmarkTags([]);
+      setCustomTag("");
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : t.errPostFailed);
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCompressingPhoto(true);
+    setError(null);
+    try {
+      const compressed = await compressSpotPhoto(file);
+      setPhotoDataUrl(compressed);
+    } catch {
+      setError("Could not process photo.");
+    } finally {
+      setCompressingPhoto(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const toggleLandmarkTag = (tag: string) => {
+    setLandmarkTags((curr) => {
+      if (curr.includes(tag)) return curr.filter((item) => item !== tag);
+      if (curr.length >= 4) return curr;
+      return [...curr, tag];
+    });
+  };
+
+  const handleAddCustomTag = () => {
+    const cleaned = customTag.trim();
+    if (!cleaned || landmarkTags.length >= 4 || landmarkTags.includes(cleaned)) {
+      return;
+    }
+    setLandmarkTags((curr) => [...curr, cleaned]);
+    setCustomTag("");
   };
 
   return (
@@ -235,7 +381,40 @@ export function QuickPostModal({
                 {ALERT_OPTIONS.map((opt) => {
                   const meta = LIVE_ALERT_META[opt];
                   const active = alertType === opt;
-                  return (
+                  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCompressingPhoto(true);
+    setError(null);
+    try {
+      const compressed = await compressSpotPhoto(file);
+      setPhotoDataUrl(compressed);
+    } catch {
+      setError("Could not process photo.");
+    } finally {
+      setCompressingPhoto(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const toggleLandmarkTag = (tag: string) => {
+    setLandmarkTags((curr) => {
+      if (curr.includes(tag)) return curr.filter((item) => item !== tag);
+      if (curr.length >= 4) return curr;
+      return [...curr, tag];
+    });
+  };
+
+  const handleAddCustomTag = () => {
+    const cleaned = customTag.trim();
+    if (!cleaned || landmarkTags.length >= 4 || landmarkTags.includes(cleaned)) {
+      return;
+    }
+    setLandmarkTags((curr) => [...curr, cleaned]);
+    setCustomTag("");
+  };
+
+  return (
                     <button
                       key={opt}
                       type="button"
@@ -294,7 +473,40 @@ export function QuickPostModal({
             <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-0.5">
               {activeCity.hubs.map((hub) => {
                 const label = lang === "am" ? hub.nameAm : hub.name;
-                return (
+                const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCompressingPhoto(true);
+    setError(null);
+    try {
+      const compressed = await compressSpotPhoto(file);
+      setPhotoDataUrl(compressed);
+    } catch {
+      setError("Could not process photo.");
+    } finally {
+      setCompressingPhoto(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const toggleLandmarkTag = (tag: string) => {
+    setLandmarkTags((curr) => {
+      if (curr.includes(tag)) return curr.filter((item) => item !== tag);
+      if (curr.length >= 4) return curr;
+      return [...curr, tag];
+    });
+  };
+
+  const handleAddCustomTag = () => {
+    const cleaned = customTag.trim();
+    if (!cleaned || landmarkTags.length >= 4 || landmarkTags.includes(cleaned)) {
+      return;
+    }
+    setLandmarkTags((curr) => [...curr, cleaned]);
+    setCustomTag("");
+  };
+
+  return (
                   <button
                     key={hub.name}
                     type="button"
@@ -374,7 +586,40 @@ export function QuickPostModal({
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {TRANSPORT_OPTIONS.map((opt) => {
                 const active = transportType === opt;
-                return (
+                const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCompressingPhoto(true);
+    setError(null);
+    try {
+      const compressed = await compressSpotPhoto(file);
+      setPhotoDataUrl(compressed);
+    } catch {
+      setError("Could not process photo.");
+    } finally {
+      setCompressingPhoto(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const toggleLandmarkTag = (tag: string) => {
+    setLandmarkTags((curr) => {
+      if (curr.includes(tag)) return curr.filter((item) => item !== tag);
+      if (curr.length >= 4) return curr;
+      return [...curr, tag];
+    });
+  };
+
+  const handleAddCustomTag = () => {
+    const cleaned = customTag.trim();
+    if (!cleaned || landmarkTags.length >= 4 || landmarkTags.includes(cleaned)) {
+      return;
+    }
+    setLandmarkTags((curr) => [...curr, cleaned]);
+    setCustomTag("");
+  };
+
+  return (
                   <button
                     key={opt}
                     type="button"
@@ -392,34 +637,217 @@ export function QuickPostModal({
             </div>
           </div>
 
-          {/* Fare + Well-lit toggle */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                {t.minFareEtb}
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={fareMin}
-                onChange={(e) => setFareMin(e.target.value)}
-                placeholder="15"
-                className="tabular-nums mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
-              />
+          {/* Fare + Community Median + Well-lit toggle */}
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                  {t.minFareEtb}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={fareMin}
+                  onChange={(e) => setFareMin(e.target.value)}
+                  placeholder="15"
+                  className="tabular-nums mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                  {t.maxFareEtb}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={fareMax}
+                  onChange={(e) => setFareMax(e.target.value)}
+                  placeholder="25"
+                  className="tabular-nums mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                {t.maxFareEtb}
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={fareMax}
-                onChange={(e) => setFareMax(e.target.value)}
-                placeholder="25"
-                className="tabular-nums mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
-              />
+            {fareEstimate && fareEstimate.sampleCount > 0 && (
+              <p className="tabular-nums text-[11px] font-medium text-[var(--text-secondary)]">
+                {t.communityMedianLabel}:{" "}
+                <span className="bg-gradient-to-r from-[#2563EB] to-[#64748B] bg-clip-text font-bold text-transparent">
+                  {formatFareEtb(
+                    fareEstimate.medianMinEtb ?? fareEstimate.typicalMinEtb,
+                    fareEstimate.medianMaxEtb ?? fareEstimate.typicalMaxEtb
+                  ) ?? `${fareEstimate.avgFareEtb ?? "-"} ETB`}
+                </span>{" "}
+                ({t.samplesLabel(fareEstimate.sampleCount)})
+              </p>
+            )}
+          </div>
+
+          {/* Live Queue Status */}
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-primary)]">
+              {t.queueLabel}
+            </label>
+            <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+              {QUEUE_STATUS_ORDER.map((qs) => {
+                const active = queueStatus === qs;
+                const color = QUEUE_STATUS_META[qs].color;
+                return (
+                  <button
+                    key={qs}
+                    type="button"
+                    onClick={() => setQueueStatus(qs)}
+                    style={{
+                      borderColor: active ? color : "var(--border-hairline)",
+                      backgroundColor: active ? color : "var(--bg-card)",
+                      color: active ? "#FFFFFF" : color,
+                    }}
+                    className="rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors"
+                  >
+                    {t.queueStatuses[qs]}
+                  </button>
+                );
+              })}
             </div>
+          </div>
+
+          {/* Weather / Conditions */}
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-primary)]">
+              {t.weatherLabel}
+            </label>
+            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+              {WEATHER_OPTIONS.map((wt) => {
+                const active = weatherTag === wt;
+                return (
+                  <button
+                    key={wt}
+                    type="button"
+                    onClick={() => setWeatherTag(wt)}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                      active
+                        ? "border-[#2563EB] bg-[#2563EB] text-white"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                    }`}
+                  >
+                    {wt === "normal" ? (
+                      <Sun className="h-3.5 w-3.5" />
+                    ) : wt === "night" ? (
+                      <Moon className="h-3.5 w-3.5" />
+                    ) : (
+                      <CloudRain className="h-3.5 w-3.5" />
+                    )}
+                    <span>{t.weatherTags[wt]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Landmark Tags (up to 4) */}
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-primary)]">
+              {t.landmarkTagsLabel}
+            </label>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {t.presetLandmarkTags.map((tag) => {
+                const active = landmarkTags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => toggleLandmarkTag(tag)}
+                    className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      active
+                        ? "border-[#2563EB] bg-[#2563EB] text-white"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {tag}
+                  </button>
+                );
+              })}
+              {landmarkTags
+                .filter((tag) => !t.presetLandmarkTags.includes(tag))
+                .map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => toggleLandmarkTag(tag)}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#2563EB] bg-[#2563EB] px-2.5 py-1 text-xs font-semibold text-white"
+                  >
+                    <span>{tag}</span>
+                    <X className="h-3 w-3" />
+                  </button>
+                ))}
+            </div>
+            {landmarkTags.length < 4 && (
+              <div className="mt-2 flex gap-1.5">
+                <input
+                  type="text"
+                  value={customTag}
+                  onChange={(e) => setCustomTag(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddCustomTag();
+                    }
+                  }}
+                  placeholder={t.customTagPlaceholder}
+                  maxLength={28}
+                  className="min-w-0 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#2563EB] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddCustomTag}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {t.addTagLabel}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Pickup Spot Photo */}
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-primary)]">
+              {t.photoLabel}
+            </label>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoSelect}
+              className="hidden"
+            />
+            {photoDataUrl ? (
+              <div className="mt-1.5 overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)]">
+                <img
+                  src={photoDataUrl}
+                  alt="Pickup spot preview"
+                  className="max-h-40 w-full object-cover"
+                />
+                <div className="flex items-center justify-end border-t border-[var(--border-hairline)] px-3 py-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPhotoDataUrl("")}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--signal-crimson)] hover:underline"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {t.removePhotoLabel}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={compressingPhoto}
+                onClick={() => fileInputRef.current?.click()}
+                className="mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2.5 text-xs font-semibold text-[var(--text-secondary)] hover:border-[#2563EB] hover:text-[var(--text-primary)] disabled:opacity-50"
+              >
+                <Camera className="h-4 w-4 text-[#3B82F6]" />
+                {compressingPhoto ? t.photoCompressing : t.addPhotoLabel}
+              </button>
+            )}
           </div>
 
           <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2.5">

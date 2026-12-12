@@ -65,6 +65,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   TransportType? _selectedTransport;
   List<PinModel> _pins = const [];
   List<TransferHub> _transferHubs = const [];
+  List<TransferRouteModel> _transferRoutes = const [];
+  List<SavedCommuteModel> _savedCommutes = const [];
   List<NotificationModel> _notifications = const [];
 
   bool _isOffline = false;
@@ -122,6 +124,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     await _centerOnGps(moveMap: true, autoSelectCity: true);
     await _loadCities();
     await _loadFollows();
+    await _loadSavedCommutes();
     _loadGebetaVectorStyles();
     await _refreshNearby();
     await widget.notificationService.pollNow(showLocalAlerts: false);
@@ -266,6 +269,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       );
 
       List<TransferHub> hubs = const [];
+      List<TransferRouteModel> transferRoutes = const [];
       if (from.isNotEmpty && to.isNotEmpty) {
         try {
           final suggestion = await widget.apiClient.suggestRoutes(
@@ -273,6 +277,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             to: to,
           );
           hubs = suggestion.transferHubs;
+          transferRoutes = suggestion.transferRoutes;
         } catch (_) {}
       }
 
@@ -280,6 +285,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         setState(() {
           _pins = pins;
           _transferHubs = hubs;
+          _transferRoutes = transferRoutes;
           _isOffline = false;
           _cachedAt = DateTime.now().toUtc();
           _pendingQueueCount = widget.apiClient.cache.getPendingQueue().length;
@@ -328,7 +334,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     return updated.deviceToken != null && updated.deviceToken!.isNotEmpty;
   }
 
-  Future<void> _openOnboarding() async {
+  Future<void> _openOnboarding({String? inspectUsername}) async {
     await showDialog<void>(
       context: context,
       builder: (_) => ProfileOnboardingDialog(
@@ -339,6 +345,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         themeMode: widget.themeMode,
         ethCalendarEnabled: widget.ethCalendarEnabled,
         currentCityName: _activeCity.name,
+        inspectUsername: inspectUsername,
+        onSelectPin: _focusPinOnMap,
         onCityChanged: (cityName) {
           final target = _cities.firstWhere(
             (c) => c.name.toLowerCase() == cityName.trim().toLowerCase(),
@@ -357,10 +365,101 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                 widget.apiClient.cache.getAuthCredentials().username;
           });
           _loadFollows();
+          _loadSavedCommutes();
           _refreshNearby();
         },
       ),
     );
+  }
+
+  void _focusPinOnMap(PinModel pin) {
+    final target = LatLng(pin.location.lat, pin.location.lng);
+    _center = target;
+    _mapController.move(target, 15.5);
+    if (mounted) {
+      setState(() => _selectedPinId = pin.id);
+    }
+    _openPinDetail(pin);
+  }
+
+  Future<void> _loadSavedCommutes() async {
+    final user = _username?.trim() ?? '';
+    if (user.isEmpty) {
+      if (mounted) setState(() => _savedCommutes = const []);
+      return;
+    }
+    try {
+      final list = await widget.apiClient.fetchCommutes(user);
+      if (mounted) {
+        setState(() => _savedCommutes = list);
+      }
+    } catch (_) {
+      // Ignore offline errors
+    }
+  }
+
+  Future<void> _saveCurrentCommute() async {
+    final authed = await _ensureAuthenticated();
+    if (!authed || !mounted) return;
+    final from = _fromCtrl.text.trim();
+    final to = _toCtrl.text.trim();
+    if (from.isEmpty || to.isEmpty) return;
+
+    final strings = AppStrings.of(widget.lang);
+    final labelCtrl = TextEditingController(text: '$from ↔ $to');
+    final label = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(strings.saveCommuteAction),
+        content: TextField(
+          controller: labelCtrl,
+          decoration: InputDecoration(hintText: strings.commuteLabelHint),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(labelCtrl.text.trim()),
+            child: Text(strings.saveCommuteAction),
+          ),
+        ],
+      ),
+    );
+    labelCtrl.dispose();
+    if (label == null || label.isEmpty) return;
+
+    try {
+      final saved = await widget.apiClient.saveCommute(
+        label: label,
+        fromPlace: from,
+        toPlace: to,
+        city: _activeCity.name,
+      );
+      if (mounted) {
+        setState(() {
+          _savedCommutes = [saved, ..._savedCommutes];
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save commute: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteSavedCommute(String id) async {
+    try {
+      await widget.apiClient.deleteCommute(id);
+      if (mounted) {
+        setState(() {
+          _savedCommutes = _savedCommutes.where((c) => c.id != id).toList();
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _openQuickPost({double? overrideLat, double? overrideLng}) async {
@@ -526,6 +625,23 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               setSheetState(() => currentPin = updated);
             }
           },
+          onReactWithOptions: (
+            reaction, {
+            QueueStatus? queueStatus,
+            FareVerdict? fareVerdict,
+          }) async {
+            final updated = await _handleReaction(
+              currentPin,
+              reaction,
+              queueStatus: queueStatus,
+              fareVerdict: fareVerdict,
+            );
+            if (updated != null && sheetCtx.mounted) {
+              setSheetState(() => currentPin = updated);
+            }
+          },
+          onInspectUser: (username) =>
+              _openOnboarding(inspectUsername: username),
           onFollowUser: () async {
             final authed = await _ensureAuthenticated();
             if (!authed) return;
@@ -633,7 +749,12 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     );
   }
 
-  Future<PinModel?> _handleReaction(PinModel pin, ReactionType reaction) async {
+  Future<PinModel?> _handleReaction(
+    PinModel pin,
+    ReactionType reaction, {
+    QueueStatus? queueStatus,
+    FareVerdict? fareVerdict,
+  }) async {
     final authed = await _ensureAuthenticated();
     if (!authed) return null;
 
@@ -643,6 +764,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         pinId: pin.id,
         type: reaction,
         clientRequestId: reqId,
+        queueStatus: queueStatus,
+        fareVerdict: fareVerdict,
       );
       if (mounted) {
         setState(() {
@@ -651,7 +774,13 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       }
       return updated;
     } on SocketException {
-      await _queueReactionOffline(pin.id, reaction, reqId);
+      await _queueReactionOffline(
+        pin.id,
+        reaction,
+        reqId,
+        queueStatus: queueStatus,
+        fareVerdict: fareVerdict,
+      );
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -659,7 +788,13 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         );
       }
     } catch (_) {
-      await _queueReactionOffline(pin.id, reaction, reqId);
+      await _queueReactionOffline(
+        pin.id,
+        reaction,
+        reqId,
+        queueStatus: queueStatus,
+        fareVerdict: fareVerdict,
+      );
     }
     return null;
   }
@@ -667,8 +802,10 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   Future<void> _queueReactionOffline(
     String pinId,
     ReactionType reaction,
-    String reqId,
-  ) async {
+    String reqId, {
+    QueueStatus? queueStatus,
+    FareVerdict? fareVerdict,
+  }) async {
     await widget.apiClient.cache.enqueueAction(
       QueuedAction(
         clientRequestId: reqId,
@@ -676,6 +813,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         payload: {
           'pinId': pinId,
           'type': reaction.apiValue,
+          if (queueStatus != null) 'queueStatus': queueStatus.apiValue,
+          if (fareVerdict != null) 'fareVerdict': fareVerdict.apiValue,
         },
         createdAt: DateTime.now().toUtc(),
       ),
@@ -1410,9 +1549,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                 decoration: BoxDecoration(
                   color: panelBg,
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-                  border: Border(
-                    top: BorderSide(color: borderColor, width: 1),
-                  ),
+                  border: Border.all(color: borderColor, width: 1),
                 ),
                 child: ListView(
                   controller: scrollController,
@@ -1442,17 +1579,169 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                           ),
                         ),
                         if (_fromCtrl.text.isNotEmpty || _toCtrl.text.isNotEmpty)
-                          TextButton(
-                            onPressed: () {
-                              _fromCtrl.clear();
-                              _toCtrl.clear();
-                              _refreshNearby();
-                            },
-                            child: Text(strings.clearRoute),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_fromCtrl.text.trim().isNotEmpty &&
+                                  _toCtrl.text.trim().isNotEmpty)
+                                TextButton.icon(
+                                  onPressed: _saveCurrentCommute,
+                                  icon: const Icon(
+                                    Icons.bookmark_add_outlined,
+                                    size: 16,
+                                  ),
+                                  label: Text(strings.saveCommuteAction),
+                                ),
+                              TextButton(
+                                onPressed: () {
+                                  _fromCtrl.clear();
+                                  _toCtrl.clear();
+                                  _transferRoutes = const [];
+                                  _refreshNearby();
+                                },
+                                child: Text(strings.clearRoute),
+                              ),
+                            ],
                           ),
                       ],
                     ),
-                    if (_transferHubs.isNotEmpty) ...[
+                    if (_savedCommutes.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        height: 34,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _savedCommutes.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 6),
+                          itemBuilder: (_, idx) {
+                            final commute = _savedCommutes[idx];
+                            return InputChip(
+                              label: Text(
+                                commute.label.isNotEmpty
+                                    ? commute.label
+                                    : '${commute.fromPlace} → ${commute.toPlace}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              avatar: const Icon(
+                                Icons.bookmark_outline,
+                                size: 15,
+                                color: Color(0xFF2563EB),
+                              ),
+                              onPressed: () {
+                                _fromCtrl.text = commute.fromPlace;
+                                _toCtrl.text = commute.toPlace;
+                                _refreshNearby();
+                              },
+                              onDeleted: () => _deleteSavedCommute(commute.id),
+                              deleteIconColor: mutedColor,
+                              side: BorderSide(color: borderColor),
+                              backgroundColor: cardBg,
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                    if (_transferRoutes.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        strings.transferRoutesTitle,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      ..._transferRoutes.map((route) => Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: cardBg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFF3B82F6).withOpacity(0.45),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${strings.viaHub} ${route.transferHub}',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF2563EB),
+                                        ),
+                                      ),
+                                    ),
+                                    ShaderMask(
+                                      shaderCallback: (bounds) => LinearGradient(
+                                        colors: Theme.of(context).brightness ==
+                                                Brightness.dark
+                                            ? const [
+                                                Color(0xFF60A5FA),
+                                                Color(0xFF94A3B8),
+                                              ]
+                                            : const [
+                                                Color(0xFF2563EB),
+                                                Color(0xFF64748B),
+                                              ],
+                                      ).createShader(bounds),
+                                      child: Text(
+                                        route.combinedFareLabel,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w900,
+                                          color: Colors.white,
+                                          fontFeatures: GuzoPinTheme.tabularNums,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                InkWell(
+                                  onTap: () => _focusPinOnMap(route.leg1),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 3),
+                                    child: Text(
+                                      '${strings.leg1Label}: ${route.leg1.fromPlace} → ${route.leg1.toPlace}  |  ${strings.transportLabel(route.leg1.transportType)}  |  ${route.leg1.fareLabel}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: textColor,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => _focusPinOnMap(route.leg2),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 3),
+                                    child: Text(
+                                      '${strings.leg2Label}: ${route.leg2.fromPlace} → ${route.leg2.toPlace}  |  ${strings.transportLabel(route.leg2.transportType)}  |  ${route.leg2.fareLabel}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: textColor,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )),
+                    ] else if (_transferHubs.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       ..._transferHubs.map((hub) => Container(
                             margin: const EdgeInsets.only(bottom: 8),
@@ -1614,7 +1903,7 @@ class _CitySwitcherSheetState extends State<_CitySwitcherSheet> {
       decoration: BoxDecoration(
         color: sheetBg,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-        border: Border(top: BorderSide(color: borderColor, width: 1)),
+        border: Border.all(color: borderColor, width: 1),
       ),
       padding: EdgeInsets.fromLTRB(
         16,
@@ -1954,12 +2243,19 @@ class _PinListCard extends StatelessWidget {
                       ],
                       const SizedBox(height: 2),
                       Text(
-                        '$timestamp · @${pin.authorUsername}',
+                        pin.queueStatus != null
+                            ? '$timestamp · @${pin.authorUsername}  |  ${strings.queueStatusLabel(pin.queueStatus!)}'
+                            : '$timestamp · @${pin.authorUsername}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 10.5,
-                          color: mutedColor,
+                          color: pin.queueStatus != null
+                              ? pin.queueStatus!.color
+                              : mutedColor,
+                          fontWeight: pin.queueStatus != null
+                              ? FontWeight.w700
+                              : FontWeight.w400,
                           fontFeatures: GuzoPinTheme.tabularNums,
                         ),
                       ),

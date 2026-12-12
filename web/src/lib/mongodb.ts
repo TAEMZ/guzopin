@@ -88,6 +88,10 @@ export async function ensureIndexes(db: Db): Promise<void> {
         db
           .collection("api_quotas")
           .createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
+
+        db
+          .collection("saved_commutes")
+          .createIndex({ username: 1, createdAt: -1 }),
       ]);
     })().catch((err) => {
       g._guzopinIndexesPromise = undefined;

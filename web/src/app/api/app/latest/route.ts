@@ -26,14 +26,14 @@ export async function GET() {
   }
 
   const info: AppReleaseInfo = {
-    version: process.env.GUZOPIN_APP_VERSION || "2.0.17",
-    versionCode: Number(process.env.GUZOPIN_APP_VERSION_CODE || "19"),
+    version: process.env.GUZOPIN_APP_VERSION || "2.0.18",
+    versionCode: Number(process.env.GUZOPIN_APP_VERSION_CODE || "20"),
     buildDate,
     sizeBytes,
     downloadUrl: "/api/app/apk",
     githubReleaseUrl: GITHUB_RELEASE_URL,
     releaseNotes:
-      "Phase 2: 21 Ethiopian cities, Ethiopian calendar & 12h clock, intercity bus support, and offline packs.",
+      "Phase 3: Animated splash screen, 2-leg transfer finder, live queue meter, fare check, saved commutes, pickup tags & post history.",
     available,
   };
 

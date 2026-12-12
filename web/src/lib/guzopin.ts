@@ -7,16 +7,21 @@ import { findNearestCity, getCityByNameOrSlug, getCityBySlug } from "./cities";
 import {
   ChatMessageDTO,
   FareEstimateDTO,
+  FareVerdict,
   LiveAlertType,
   NotificationDTO,
   PinDTO,
   PinKind,
   PublicUser,
+  QueueStatus,
   ReactionType,
   RouteSuggestionResult,
+  SavedCommuteDTO,
   TimeWindow,
+  TransferRouteDTO,
   TransportType,
   UserTier,
+  WeatherTag,
   computeUserTier,
   normalizePlaceKey,
 } from "./types";
@@ -49,6 +54,22 @@ const VALID_ALERT_TYPES: LiveAlertType[] = [
 
 const VALID_REACTION_TYPES: ReactionType[] = ["like", "dislike", "still_here"];
 
+const VALID_QUEUE_STATUSES: QueueStatus[] = [
+  "no_line",
+  "moving",
+  "long_queue",
+  "no_taxis",
+];
+
+const VALID_FARE_VERDICTS: FareVerdict[] = ["fair", "overpriced"];
+
+const VALID_WEATHER_TAGS: WeatherTag[] = ["normal", "night", "rain"];
+
+const MAX_PHOTO_DATA_URL_LENGTH = 260000;
+const PHOTO_DATA_URL_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
+const MAX_LANDMARK_TAGS = 4;
+const MAX_LANDMARK_TAG_LEN = 32;
+
 const STALE_PIN_MS = 14 * 24 * 60 * 60 * 1000;
 const CHAT_TTL_MS = 24 * 60 * 60 * 1000;
 const CHAT_COOLDOWN_MS = 3000;
@@ -77,6 +98,13 @@ interface PinDoc {
   lastTaxiTime?: string | null;
   wellLitNight: boolean;
   alertType?: LiveAlertType | null;
+  queueStatus?: QueueStatus | null;
+  queueUpdatedAt?: Date | null;
+  weatherTag?: WeatherTag | null;
+  fairCount?: number;
+  overpricedCount?: number;
+  photoDataUrl?: string | null;
+  landmarkTags?: string[];
   likesCount: number;
   dislikesCount: number;
   score: number;
@@ -94,9 +122,20 @@ interface ReactionDoc {
   pinId: ObjectId;
   username: string;
   type: ReactionType;
+  fareVerdict?: FareVerdict | null;
   clientRequestId?: string | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+interface SavedCommuteDoc {
+  _id?: ObjectId;
+  username: string;
+  label: string;
+  fromPlace: string;
+  toPlace: string;
+  city: string;
+  createdAt: Date;
 }
 
 interface FollowDoc {
@@ -161,6 +200,10 @@ export interface CreatePinInput {
   lastTaxiTime?: string | null;
   wellLitNight?: boolean;
   alertType?: LiveAlertType | null;
+  queueStatus?: QueueStatus;
+  weatherTag?: WeatherTag;
+  photoDataUrl?: string;
+  landmarkTags?: string[];
   clientRequestId?: string;
 }
 
@@ -252,6 +295,17 @@ function toPinDTO(
     lastTaxiTime: doc.lastTaxiTime ?? null,
     wellLitNight: Boolean(doc.wellLitNight),
     alertType: doc.alertType ?? null,
+    ...(doc.queueStatus ? { queueStatus: doc.queueStatus } : {}),
+    ...(doc.queueUpdatedAt
+      ? { queueUpdatedAt: doc.queueUpdatedAt.toISOString() }
+      : {}),
+    ...(doc.weatherTag ? { weatherTag: doc.weatherTag } : {}),
+    fairCount: doc.fairCount ?? 0,
+    overpricedCount: doc.overpricedCount ?? 0,
+    ...(doc.photoDataUrl ? { photoDataUrl: doc.photoDataUrl } : {}),
+    ...(doc.landmarkTags && doc.landmarkTags.length > 0
+      ? { landmarkTags: doc.landmarkTags }
+      : {}),
     likesCount: doc.likesCount,
     dislikesCount: doc.dislikesCount,
     score: doc.score,
@@ -332,6 +386,13 @@ interface SeedPinInput {
   lastTaxiTime: string | null;
   wellLitNight: boolean;
   alertType?: LiveAlertType | null;
+  queueStatus?: QueueStatus | null;
+  queueUpdatedAt?: Date | null;
+  weatherTag?: WeatherTag | null;
+  fairCount?: number;
+  overpricedCount?: number;
+  photoDataUrl?: string | null;
+  landmarkTags?: string[];
   likesCount: number;
   dislikesCount: number;
   extraTokens: string[];
@@ -1569,6 +1630,76 @@ export async function createPin(
         ? "long_queue"
         : null;
 
+  let queueStatus: QueueStatus | undefined;
+  if (input.queueStatus !== undefined && input.queueStatus !== null) {
+    if (!VALID_QUEUE_STATUSES.includes(input.queueStatus)) {
+      throw new HttpError(400, "Invalid queueStatus");
+    }
+    queueStatus = input.queueStatus;
+  }
+
+  let weatherTag: WeatherTag | undefined;
+  if (input.weatherTag !== undefined && input.weatherTag !== null) {
+    if (!VALID_WEATHER_TAGS.includes(input.weatherTag)) {
+      throw new HttpError(400, "Invalid weatherTag");
+    }
+    weatherTag = input.weatherTag;
+  }
+
+  let photoDataUrl: string | undefined;
+  if (input.photoDataUrl !== undefined && input.photoDataUrl !== null) {
+    const trimmedPhoto =
+      typeof input.photoDataUrl === "string" ? input.photoDataUrl.trim() : "";
+    if (trimmedPhoto.length > 0) {
+      if (trimmedPhoto.length > MAX_PHOTO_DATA_URL_LENGTH) {
+        throw new HttpError(
+          400,
+          `photoDataUrl exceeds maximum length of ${MAX_PHOTO_DATA_URL_LENGTH} characters`
+        );
+      }
+      if (!PHOTO_DATA_URL_RE.test(trimmedPhoto)) {
+        throw new HttpError(
+          400,
+          "photoDataUrl must be a base64-encoded jpeg, jpg, png, or webp data URL"
+        );
+      }
+      photoDataUrl = trimmedPhoto;
+    }
+  }
+
+  let landmarkTags: string[] | undefined;
+  if (input.landmarkTags !== undefined && input.landmarkTags !== null) {
+    if (!Array.isArray(input.landmarkTags)) {
+      throw new HttpError(400, "landmarkTags must be an array");
+    }
+    const cleanedTags: string[] = [];
+    for (const rawTag of input.landmarkTags) {
+      if (typeof rawTag !== "string") {
+        throw new HttpError(400, "Each landmark tag must be a string");
+      }
+      const trimmedTag = rawTag.trim();
+      if (!trimmedTag) continue;
+      if (trimmedTag.length > MAX_LANDMARK_TAG_LEN) {
+        throw new HttpError(
+          400,
+          `Each landmark tag must be at most ${MAX_LANDMARK_TAG_LEN} characters`
+        );
+      }
+      if (!cleanedTags.includes(trimmedTag)) {
+        cleanedTags.push(trimmedTag);
+      }
+    }
+    if (cleanedTags.length > MAX_LANDMARK_TAGS) {
+      throw new HttpError(
+        400,
+        `Maximum ${MAX_LANDMARK_TAGS} landmarkTags allowed`
+      );
+    }
+    if (cleanedTags.length > 0) {
+      landmarkTags = cleanedTags;
+    }
+  }
+
   const clientRequestId = input.clientRequestId?.trim() || undefined;
   const db = await getDb();
   const pinsCol = db.collection<PinDoc>("pins");
@@ -1619,6 +1750,12 @@ export async function createPin(
     lastTaxiTime: input.lastTaxiTime?.trim() || null,
     wellLitNight: Boolean(input.wellLitNight),
     alertType,
+    ...(queueStatus ? { queueStatus, queueUpdatedAt: now } : {}),
+    ...(weatherTag ? { weatherTag } : {}),
+    fairCount: 0,
+    overpricedCount: 0,
+    ...(photoDataUrl ? { photoDataUrl } : {}),
+    ...(landmarkTags ? { landmarkTags } : {}),
     likesCount: 0,
     dislikesCount: 0,
     score: 0,
@@ -1730,17 +1867,45 @@ function reactionContrib(type: ReactionType | null | undefined): {
   return { likes: 0, dislikes: 0, score: 0, trust: 0 };
 }
 
+export interface ReactToPinOptions {
+  clientRequestId?: string;
+  queueStatus?: QueueStatus;
+  fareVerdict?: FareVerdict;
+}
+
 export async function reactToPin(
   pinId: string,
   user: UserDoc,
   type: ReactionType,
-  clientRequestId?: string
+  clientRequestIdOrOptions?: string | ReactToPinOptions
 ): Promise<PinDTO> {
   if (!ObjectId.isValid(pinId)) {
     throw new HttpError(400, "Invalid pin ID");
   }
   if (!VALID_REACTION_TYPES.includes(type)) {
     throw new HttpError(400, "Invalid reaction type");
+  }
+
+  const opts: ReactToPinOptions =
+    typeof clientRequestIdOrOptions === "string"
+      ? { clientRequestId: clientRequestIdOrOptions }
+      : clientRequestIdOrOptions ?? {};
+  const clientRequestId = opts.clientRequestId;
+
+  let validQueueStatus: QueueStatus | undefined;
+  if (opts.queueStatus !== undefined && opts.queueStatus !== null) {
+    if (!VALID_QUEUE_STATUSES.includes(opts.queueStatus)) {
+      throw new HttpError(400, "Invalid queueStatus");
+    }
+    validQueueStatus = opts.queueStatus;
+  }
+
+  let validFareVerdict: FareVerdict | undefined;
+  if (opts.fareVerdict !== undefined && opts.fareVerdict !== null) {
+    if (!VALID_FARE_VERDICTS.includes(opts.fareVerdict)) {
+      throw new HttpError(400, "Invalid fareVerdict");
+    }
+    validFareVerdict = opts.fareVerdict;
   }
 
   const db = await getDb();
@@ -1760,16 +1925,21 @@ export async function reactToPin(
     throw new HttpError(403, "Cannot react to your own pin");
   }
 
+  const reactionSet: Record<string, unknown> = {
+    type,
+    clientRequestId: clientRequestId ?? null,
+    updatedAt: now,
+  };
+  if (validFareVerdict) {
+    reactionSet.fareVerdict = validFareVerdict;
+  }
+
   let prior: ReactionDoc | null = null;
   try {
     prior = await reactionsCol.findOneAndUpdate(
       { pinId: pinObjId, username: user.username },
       {
-        $set: {
-          type,
-          clientRequestId: clientRequestId ?? null,
-          updatedAt: now,
-        },
+        $set: reactionSet,
         $setOnInsert: {
           pinId: pinObjId,
           username: user.username,
@@ -1784,11 +1954,7 @@ export async function reactToPin(
       prior = await reactionsCol.findOneAndUpdate(
         { pinId: pinObjId, username: user.username },
         {
-          $set: {
-            type,
-            clientRequestId: clientRequestId ?? null,
-            updatedAt: now,
-          },
+          $set: reactionSet,
         },
         { returnDocument: "before" }
       );
@@ -1805,6 +1971,15 @@ export async function reactToPin(
   const scoreDelta = nextContrib.score - prevContrib.score;
   const trustDelta = nextContrib.trust - prevContrib.trust;
 
+  const fairDelta = validFareVerdict
+    ? (validFareVerdict === "fair" ? 1 : 0) -
+      (prior?.fareVerdict === "fair" ? 1 : 0)
+    : 0;
+  const overpricedDelta = validFareVerdict
+    ? (validFareVerdict === "overpriced" ? 1 : 0) -
+      (prior?.fareVerdict === "overpriced" ? 1 : 0)
+    : 0;
+
   const isConfirm = type === "like" || type === "still_here";
   const isStaleConfirm =
     type === "still_here" &&
@@ -1814,21 +1989,28 @@ export async function reactToPin(
   if (isConfirm) {
     pinUpdateSet.lastConfirmedAt = now;
   }
+  if (validQueueStatus) {
+    pinUpdateSet.queueStatus = validQueueStatus;
+    pinUpdateSet.queueUpdatedAt = now;
+  }
+
+  const incPayload: Record<string, number> = {};
+  if (likesDelta !== 0) incPayload.likesCount = likesDelta;
+  if (dislikesDelta !== 0) incPayload.dislikesCount = dislikesDelta;
+  if (scoreDelta !== 0) incPayload.score = scoreDelta;
+  if (fairDelta !== 0) incPayload.fairCount = fairDelta;
+  if (overpricedDelta !== 0) incPayload.overpricedCount = overpricedDelta;
 
   let updatedPin: PinDoc | null = pin;
-  if (likesDelta !== 0 || dislikesDelta !== 0 || scoreDelta !== 0 || isConfirm) {
+  if (
+    Object.keys(incPayload).length > 0 ||
+    isConfirm ||
+    Boolean(validQueueStatus)
+  ) {
     updatedPin = await pinsCol.findOneAndUpdate(
       { _id: pinObjId },
       {
-        ...(likesDelta !== 0 || dislikesDelta !== 0 || scoreDelta !== 0
-          ? {
-              $inc: {
-                likesCount: likesDelta,
-                dislikesCount: dislikesDelta,
-                score: scoreDelta,
-              },
-            }
-          : {}),
+        ...(Object.keys(incPayload).length > 0 ? { $inc: incPayload } : {}),
         $set: pinUpdateSet,
       },
       { returnDocument: "after" }
@@ -1970,7 +2152,7 @@ export async function suggestRoutes(
     rx: new RegExp(escapeRegex(normalizePlaceKey(hub)), "i"),
   }));
 
-  const [directDocs, firstLegAll, secondLegAll] = await Promise.all([
+  const [directDocs, firstLegAll, secondLegAll, leg1Raw, leg2Raw] = await Promise.all([
     pinsCol
       .find({
         $and: [
@@ -2020,11 +2202,37 @@ export async function suggestRoutes(
           .limit(30)
           .toArray()
       : Promise.resolve([] as PinDoc[]),
+    pinsCol
+      .find({
+        $and: [
+          baseFilter,
+          ...(citySlug ? [{ citySlug: activeCity.slug }] : []),
+          { $or: [{ fromKey: fromRx }, { fromPlace: fromRx }] },
+        ],
+      })
+      .sort({ score: -1, likesCount: -1 })
+      .limit(50)
+      .toArray(),
+    pinsCol
+      .find({
+        $and: [
+          baseFilter,
+          ...(citySlug ? [{ citySlug: activeCity.slug }] : []),
+          { $or: [{ toKey: toRx }, { toPlace: toRx }] },
+        ],
+      })
+      .sort({ score: -1, likesCount: -1 })
+      .limit(50)
+      .toArray(),
   ]);
 
   const transferHubs: RouteSuggestionResult["transferHubs"] = [];
   const docToDtoMap = new Map<string, PinDTO>();
-  const allLegDocs = [...firstLegAll, ...secondLegAll];
+  const uniqueLegDocsMap = new Map<string, PinDoc>();
+  for (const d of [...firstLegAll, ...secondLegAll, ...leg1Raw, ...leg2Raw]) {
+    uniqueLegDocsMap.set(String(d._id), d);
+  }
+  const allLegDocs = Array.from(uniqueLegDocsMap.values());
   if (allLegDocs.length > 0) {
     const hydratedLegs = await hydratePins(allLegDocs, viewerUsername);
     for (const dto of hydratedLegs) {
@@ -2054,12 +2262,82 @@ export async function suggestRoutes(
     }
   }
 
+  interface CandidatePair {
+    hubKey: string;
+    transferHub: string;
+    leg1: PinDTO;
+    leg2: PinDTO;
+    exactBonus: number;
+    pairScore: number;
+    pairLikes: number;
+  }
+
+  const candidatePairs: CandidatePair[] = [];
+  for (const d1 of leg1Raw) {
+    const d1From = normalizePlaceKey(d1.fromPlace);
+    const d1To = normalizePlaceKey(d1.toPlace);
+    if (!d1To || d1To === fromKey || d1To === toKey) continue;
+    const leg1Dto = docToDtoMap.get(String(d1._id));
+    if (!leg1Dto) continue;
+
+    for (const d2 of leg2Raw) {
+      if (String(d1._id) === String(d2._id)) continue;
+      const d2From = normalizePlaceKey(d2.fromPlace);
+      if (d1To !== d2From) continue;
+      const d2To = normalizePlaceKey(d2.toPlace);
+      const leg2Dto = docToDtoMap.get(String(d2._id));
+      if (!leg2Dto) continue;
+
+      candidatePairs.push({
+        hubKey: d1To,
+        transferHub: d1.toPlace,
+        leg1: leg1Dto,
+        leg2: leg2Dto,
+        exactBonus: (d1From === fromKey ? 2 : 0) + (d2To === toKey ? 2 : 0),
+        pairScore: d1.score + d2.score,
+        pairLikes: d1.likesCount + d2.likesCount,
+      });
+    }
+  }
+
+  candidatePairs.sort((a, b) => {
+    if (b.exactBonus !== a.exactBonus) return b.exactBonus - a.exactBonus;
+    if (b.pairScore !== a.pairScore) return b.pairScore - a.pairScore;
+    return b.pairLikes - a.pairLikes;
+  });
+
+  const transferRoutes: TransferRouteDTO[] = [];
+  const seenHubKeys = new Set<string>();
+  for (const pair of candidatePairs) {
+    if (seenHubKeys.has(pair.hubKey)) continue;
+    seenHubKeys.add(pair.hubKey);
+
+    const combinedFareMinEtb =
+      pair.leg1.fareMinEtb !== null && pair.leg2.fareMinEtb !== null
+        ? pair.leg1.fareMinEtb + pair.leg2.fareMinEtb
+        : null;
+    const combinedFareMaxEtb =
+      pair.leg1.fareMaxEtb !== null && pair.leg2.fareMaxEtb !== null
+        ? pair.leg1.fareMaxEtb + pair.leg2.fareMaxEtb
+        : null;
+
+    transferRoutes.push({
+      transferHub: pair.transferHub,
+      leg1: pair.leg1,
+      leg2: pair.leg2,
+      combinedFareMinEtb,
+      combinedFareMaxEtb,
+    });
+    if (transferRoutes.length >= 3) break;
+  }
+
   const directPins = await hydratePins(directDocs, viewerUsername);
   return {
     from: fromTrim,
     to: toTrim,
     directPins,
     transferHubs,
+    transferRoutes,
   };
 }
 
@@ -2217,7 +2495,7 @@ export async function markNotificationsRead(
 export async function getUserProfile(
   username: string,
   viewerUsername?: string
-): Promise<{ user: PublicUser; pins: PinDTO[] }> {
+): Promise<{ user: PublicUser; pins: PinDTO[]; recentPins: PinDTO[] }> {
   await ensureSeeded();
 
   const normalized = username.trim().toLowerCase();
@@ -2240,13 +2518,14 @@ export async function getUserProfile(
       $and: [activePinFilter(), { authorUsername: normalized }],
     })
     .sort({ createdAt: -1 })
-    .limit(20)
+    .limit(25)
     .toArray();
 
-  const pins = await hydratePins(pinDocs, viewerUsername);
+  const recentPins = await hydratePins(pinDocs, viewerUsername);
   return {
     user: toPublicUser(userDoc, followersCount),
-    pins,
+    pins: recentPins,
+    recentPins,
   };
 }
 
@@ -2429,8 +2708,20 @@ export async function estimateCorridorFare(
     ? permStats
     : collectFareStats(docs);
 
+  const computeMedian = (values: number[]): number | null => {
+    if (values.length === 0) return null;
+    const sorted = [...values].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    if (sorted.length % 2 === 1) {
+      return sorted[mid];
+    }
+    return Math.round(((sorted[mid - 1] + sorted[mid]) / 2) * 10) / 10;
+  };
+
   const typicalMinEtb = mins.length > 0 ? Math.min(...mins) : null;
   const typicalMaxEtb = maxs.length > 0 ? Math.max(...maxs) : null;
+  const medianMinEtb = computeMedian(mins);
+  const medianMaxEtb = computeMedian(maxs);
   const avgFareEtb =
     mids.length > 0
       ? Math.round((mids.reduce((a, b) => a + b, 0) / mids.length) * 10) / 10
@@ -2461,6 +2752,8 @@ export async function estimateCorridorFare(
     sampleCount: docs.length,
     typicalMinEtb,
     typicalMaxEtb,
+    medianMinEtb,
+    medianMaxEtb,
     avgFareEtb,
     surgeDetected,
   };
@@ -2515,4 +2808,97 @@ export async function deletePushSubscription(
     .collection<PushSubscriptionDoc>("push_subscriptions")
     .deleteOne({ username, endpoint: cleanEndpoint });
   return { deletedCount: res.deletedCount };
+}
+
+const MAX_SAVED_COMMUTES = 5;
+
+function toSavedCommuteDTO(doc: SavedCommuteDoc): SavedCommuteDTO {
+  return {
+    id: String(doc._id),
+    username: doc.username,
+    label: doc.label,
+    fromPlace: doc.fromPlace,
+    toPlace: doc.toPlace,
+    city: doc.city,
+    createdAt: doc.createdAt.toISOString(),
+  };
+}
+
+export async function listSavedCommutes(
+  username: string
+): Promise<SavedCommuteDTO[]> {
+  const normalized = username?.trim().toLowerCase();
+  if (!normalized) {
+    throw new HttpError(400, "username is required");
+  }
+  const db = await getDb();
+  const docs = await db
+    .collection<SavedCommuteDoc>("saved_commutes")
+    .find({ username: normalized })
+    .sort({ createdAt: -1 })
+    .limit(MAX_SAVED_COMMUTES)
+    .toArray();
+  return docs.map(toSavedCommuteDTO);
+}
+
+export async function createSavedCommute(
+  user: UserDoc,
+  input: { label: string; fromPlace: string; toPlace: string; city?: string }
+): Promise<SavedCommuteDTO> {
+  const label = input.label?.trim();
+  const fromPlace = input.fromPlace?.trim();
+  const toPlace = input.toPlace?.trim();
+  const city = input.city?.trim() || user.city || "Addis Ababa";
+
+  if (!label || label.length > 50) {
+    throw new HttpError(400, "label is required (1-50 characters)");
+  }
+  if (!fromPlace || fromPlace.length > 80) {
+    throw new HttpError(400, "fromPlace is required (1-80 characters)");
+  }
+  if (!toPlace || toPlace.length > 80) {
+    throw new HttpError(400, "toPlace is required (1-80 characters)");
+  }
+  if (city.length > 50) {
+    throw new HttpError(400, "city must be at most 50 characters");
+  }
+
+  const db = await getDb();
+  const col = db.collection<SavedCommuteDoc>("saved_commutes");
+  const existingCount = await col.countDocuments({ username: user.username });
+  if (existingCount >= MAX_SAVED_COMMUTES) {
+    throw new HttpError(
+      400,
+      `Maximum ${MAX_SAVED_COMMUTES} saved commutes allowed per user`
+    );
+  }
+
+  const now = new Date();
+  const doc: Omit<SavedCommuteDoc, "_id"> = {
+    username: user.username,
+    label,
+    fromPlace,
+    toPlace,
+    city,
+    createdAt: now,
+  };
+  const res = await col.insertOne(doc);
+  return toSavedCommuteDTO({ ...doc, _id: res.insertedId });
+}
+
+export async function deleteSavedCommute(
+  user: UserDoc,
+  commuteId: string
+): Promise<{ ok: boolean; id: string }> {
+  if (!ObjectId.isValid(commuteId)) {
+    throw new HttpError(400, "Invalid commute id");
+  }
+  const db = await getDb();
+  const res = await db
+    .collection<SavedCommuteDoc>("saved_commutes")
+    .deleteOne({ _id: new ObjectId(commuteId), username: user.username });
+  if (res.deletedCount === 0) {
+    throw new HttpError(404, "Saved commute not found");
+  }
+  return { ok: true, id: commuteId };
 }

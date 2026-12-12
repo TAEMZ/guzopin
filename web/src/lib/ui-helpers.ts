@@ -2,6 +2,7 @@ import type {
   AppLang,
   LiveAlertType,
   PinDTO,
+  QueueStatus,
   ThemeMode,
   TransportType,
   UserTier,
@@ -98,6 +99,23 @@ export const LIVE_ALERT_META: Record<
     bg: "var(--bg-subtle)",
   },
 };
+
+export const QUEUE_STATUS_META: Record<
+  QueueStatus,
+  { color: string }
+> = {
+  no_line: { color: "var(--confirm-pine)" },
+  moving: { color: "#2563EB" },
+  long_queue: { color: "var(--anbessa-amber)" },
+  no_taxis: { color: "var(--signal-crimson)" },
+};
+
+export const QUEUE_STATUS_ORDER: QueueStatus[] = [
+  "no_line",
+  "moving",
+  "long_queue",
+  "no_taxis",
+];
 
 export function formatRelativeTime(isoDate: string | undefined | null): string {
   if (!isoDate) return "Just now";

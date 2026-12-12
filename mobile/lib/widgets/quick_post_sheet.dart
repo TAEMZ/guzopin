@@ -35,13 +35,26 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
   final _fromCtrl = TextEditingController();
   final _toCtrl = TextEditingController();
   final _landmarkCtrl = TextEditingController();
+  final _customTagCtrl = TextEditingController();
   final _fareMinCtrl = TextEditingController();
   final _fareMaxCtrl = TextEditingController();
+
+  static const List<String> _presetLandmarkTags = [
+    'Gas Station',
+    'CBE Bank',
+    'Roundabout',
+    'Traffic Light',
+    'Overpass',
+    'Market',
+  ];
 
   late EthiopianCity _detectedCity;
   PinKind _kind = PinKind.permanent;
   TransportType _transportType = TransportType.minibus;
   LiveAlertType _alertType = LiveAlertType.longQueue;
+  QueueStatus? _queueStatus;
+  WeatherTag _weatherTag = WeatherTag.normal;
+  final List<String> _selectedLandmarkTags = [];
   bool _wellLitNight = false;
   bool _submitting = false;
   String? _error;
@@ -59,9 +72,23 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
     _fromCtrl.dispose();
     _toCtrl.dispose();
     _landmarkCtrl.dispose();
+    _customTagCtrl.dispose();
     _fareMinCtrl.dispose();
     _fareMaxCtrl.dispose();
     super.dispose();
+  }
+
+  void _addCustomTag() {
+    final tag = _customTagCtrl.text.trim();
+    if (tag.isEmpty) return;
+    if (!_selectedLandmarkTags.contains(tag)) {
+      setState(() {
+        _selectedLandmarkTags.add(tag);
+        _customTagCtrl.clear();
+      });
+    } else {
+      _customTagCtrl.clear();
+    }
   }
 
   Future<void> _submit() async {
@@ -99,6 +126,10 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
       'fareMaxEtb': fareMax ?? fareMin,
       'timeWindows': ['morning', 'daytime', 'evening'],
       'wellLitNight': _wellLitNight,
+      'weatherTag': _weatherTag.apiValue,
+      if (_queueStatus != null) 'queueStatus': _queueStatus!.apiValue,
+      if (_selectedLandmarkTags.isNotEmpty)
+        'landmarkTags': List<String>.from(_selectedLandmarkTags),
       if (_kind == PinKind.liveAlert) 'alertType': _alertType.apiValue,
       'clientRequestId': clientRequestId,
     };
@@ -160,9 +191,7 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
         decoration: BoxDecoration(
           color: sheetBg,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-          border: Border(
-            top: BorderSide(color: borderColor, width: 1),
-          ),
+          border: Border.all(color: borderColor, width: 1),
         ),
         padding: EdgeInsets.fromLTRB(18, 12, 18, 18 + bottomPadding),
       child: SingleChildScrollView(
@@ -338,6 +367,136 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                       hintText: '25',
                     ),
                   ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              strings.queueMeterTitle,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: mutedColor,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: QueueStatus.values.map((status) {
+                final selected = _queueStatus == status;
+                return ChoiceChip(
+                  label: Text(strings.queueStatusLabel(status)),
+                  selected: selected,
+                  selectedColor: status.color.withOpacity(0.15),
+                  labelStyle: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? status.color : textColor,
+                  ),
+                  side: BorderSide(
+                    color: selected ? status.color : borderColor,
+                  ),
+                  onSelected: (_) => setState(() {
+                    _queueStatus = selected ? null : status;
+                  }),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              strings.weatherConditionLabel,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: mutedColor,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: WeatherTag.values.map((tag) {
+                final selected = _weatherTag == tag;
+                return ChoiceChip(
+                  label: Text(strings.weatherTagLabel(tag)),
+                  selected: selected,
+                  selectedColor: const Color(0xFF3B82F6).withOpacity(0.15),
+                  labelStyle: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? const Color(0xFF2563EB) : textColor,
+                  ),
+                  side: BorderSide(
+                    color: selected ? const Color(0xFF3B82F6) : borderColor,
+                  ),
+                  onSelected: (_) => setState(() => _weatherTag = tag),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              strings.landmarkTagsLabel,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: mutedColor,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: {
+                ..._presetLandmarkTags,
+                ..._selectedLandmarkTags,
+              }.map((tag) {
+                final selected = _selectedLandmarkTags.contains(tag);
+                return FilterChip(
+                  label: Text(tag),
+                  selected: selected,
+                  selectedColor: const Color(0xFF60A5FA).withOpacity(0.18),
+                  labelStyle: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? const Color(0xFF2563EB) : textColor,
+                  ),
+                  side: BorderSide(
+                    color: selected ? const Color(0xFF3B82F6) : borderColor,
+                  ),
+                  onSelected: (on) {
+                    setState(() {
+                      if (on) {
+                        if (!_selectedLandmarkTags.contains(tag)) {
+                          _selectedLandmarkTags.add(tag);
+                        }
+                      } else {
+                        _selectedLandmarkTags.remove(tag);
+                      }
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _customTagCtrl,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _addCustomTag(),
+                    decoration: InputDecoration(
+                      hintText: strings.landmarkTagHint,
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                IconButton(
+                  onPressed: _addCustomTag,
+                  icon: const Icon(Icons.add_circle_outline),
+                  color: const Color(0xFF2563EB),
                 ),
               ],
             ),

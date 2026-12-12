@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  Award,
   BellRing,
   Calendar,
   Download,
@@ -10,19 +9,32 @@ import {
   EyeOff,
   Globe,
   LogOut,
+  MapPin,
   Moon,
   Smartphone,
+  Star,
   Sun,
   User,
   UserCheck,
   UserPlus,
   X,
 } from "lucide-react";
-import type { AppLang, CityDTO, PublicUser, ThemeMode } from "@/lib/types";
+import type {
+  AppLang,
+  CityDTO,
+  PinDTO,
+  PublicUser,
+  ThemeMode,
+} from "@/lib/types";
 import { ETHIOPIAN_CITIES } from "@/lib/cities";
 import { fetchUserProfile, quickAuth } from "@/lib/api";
-import { getStrings } from "@/lib/i18n";
-import { getTierColor, type StoredAuth } from "@/lib/ui-helpers";
+import { formatPinTimestamp, getStrings } from "@/lib/i18n";
+import {
+  formatFareEtb,
+  getTierColor,
+  TRANSPORT_META,
+  type StoredAuth,
+} from "@/lib/ui-helpers";
 
 interface AuthAndProfileModalProps {
   open: boolean;
@@ -45,6 +57,7 @@ interface AuthAndProfileModalProps {
   onInstallPwa: () => Promise<void>;
   onDownloadApk: () => Promise<void>;
   onToggleFollowUser?: (username: string) => Promise<void>;
+  onSelectPin?: (pin: PinDTO) => void;
   onClose: () => void;
   onAuthSuccess: (auth: StoredAuth) => void;
   onSignOut: () => void;
@@ -71,6 +84,7 @@ export function AuthAndProfileModal({
   onInstallPwa,
   onDownloadApk,
   onToggleFollowUser,
+  onSelectPin,
   onClose,
   onAuthSuccess,
   onSignOut,
@@ -85,6 +99,7 @@ export function AuthAndProfileModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [profile, setProfile] = useState<PublicUser | null>(null);
+  const [recentPins, setRecentPins] = useState<PinDTO[]>([]);
   const [inspectLoading, setInspectLoading] = useState(false);
   const [inspectError, setInspectError] = useState<string | null>(null);
   const [followBusy, setFollowBusy] = useState(false);
@@ -103,11 +118,16 @@ export function AuthAndProfileModal({
 
     if (inspectUsername) {
       setProfile(null);
+      setRecentPins([]);
       setInspectLoading(true);
       fetchUserProfile(inspectUsername)
-        .then((res) => setProfile(res.user))
+        .then((res) => {
+          setProfile(res.user);
+          setRecentPins(res.recentPins ?? res.pins ?? []);
+        })
         .catch((err) => {
           setProfile(null);
+          setRecentPins([]);
           setInspectError(
             err instanceof Error
               ? err.message
@@ -120,10 +140,17 @@ export function AuthAndProfileModal({
 
     if (auth) {
       fetchUserProfile(auth.username)
-        .then((res) => setProfile(res.user))
-        .catch(() => setProfile(null));
+        .then((res) => {
+          setProfile(res.user);
+          setRecentPins(res.recentPins ?? res.pins ?? []);
+        })
+        .catch(() => {
+          setProfile(null);
+          setRecentPins([]);
+        });
     } else {
       setProfile(null);
+      setRecentPins([]);
     }
   }, [open, auth, inspectUsername]);
 
@@ -200,6 +227,141 @@ export function AuthAndProfileModal({
     }
   };
 
+  const renderHeroAndStats = (
+    display: string,
+    handle: string,
+    userCity: string,
+    tier: PublicUser["tier"],
+    trustScore: number,
+    stats?: PublicUser["stats"],
+    followersCount?: number
+  ) => (
+    <div className="overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)]">
+      {/* Curved lighter-blue hero header */}
+      <div className="relative rounded-b-[22px] bg-gradient-to-br from-[#60A5FA] via-[#3B82F6] to-[#2563EB] px-4 pb-5 pt-4 text-white">
+        <div className="flex items-center gap-3.5">
+          <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-white/35 bg-white/20 backdrop-blur-sm">
+            <User className="h-7 w-7 text-white" />
+            <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#2563EB] bg-[#FBBF24] text-[#0F172A]">
+              <Star className="h-2.5 w-2.5 fill-current" />
+            </span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-base font-extrabold tracking-tight">
+              {display}
+            </div>
+            <div className="truncate text-xs font-medium text-white/85">
+              @{handle} | {userCity}
+            </div>
+            <div className="mt-1 tabular-nums text-[11px] font-bold text-white/95">
+              {t.trustLabel(trustScore)}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Inline stats strip with clean | dividers (no SaaS 3-card grid) */}
+      <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 px-4 py-2.5 text-xs">
+        <span
+          className="font-bold"
+          style={{ color: getTierColor(tier) }}
+        >
+          {t.tiers[tier] ?? tier}
+        </span>
+        {stats && (
+          <>
+            <span className="text-[var(--border-hairline)]">|</span>
+            <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+              {stats.pinsCreated}{" "}
+              <span className="font-normal text-[var(--text-muted)]">
+                {t.spotsStat}
+              </span>
+            </span>
+            <span className="text-[var(--border-hairline)]">|</span>
+            <span className="tabular-nums font-semibold text-[var(--confirm-pine)]">
+              {stats.likesReceived}{" "}
+              <span className="font-normal text-[var(--text-muted)]">
+                {t.confirmedStat}
+              </span>
+            </span>
+            <span className="text-[var(--border-hairline)]">|</span>
+            <span className="tabular-nums font-semibold text-[#2563EB]">
+              {followersCount ?? 0}{" "}
+              <span className="font-normal text-[var(--text-muted)]">
+                {t.followersStat}
+              </span>
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
+  const renderRecentPins = () => (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-bold text-[var(--text-primary)]">
+          {t.recentPostsLabel}
+        </span>
+        <span className="tabular-nums text-[11px] font-medium text-[var(--text-muted)]">
+          {recentPins.length}
+        </span>
+      </div>
+      {recentPins.length === 0 ? (
+        <p className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2.5 text-xs text-[var(--text-muted)]">
+          {t.noRecentPosts}
+        </p>
+      ) : (
+        <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)]">
+          {recentPins.slice(0, 8).map((pin) => {
+            const fare = formatFareEtb(pin.fareMinEtb, pin.fareMaxEtb);
+            const tMeta = TRANSPORT_META[pin.transportType];
+            return (
+              <li key={pin.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectPin?.(pin);
+                    onClose();
+                  }}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-bold text-[var(--text-primary)]">
+                      {pin.fromPlace} → {pin.toPlace}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                      <span style={{ color: tMeta.color }} className="font-semibold">
+                        {t.transport[pin.transportType].shortLabel}
+                      </span>
+                      {fare && (
+                        <>
+                          <span>|</span>
+                          <span className="tabular-nums bg-gradient-to-r from-[#2563EB] to-[#64748B] bg-clip-text font-bold text-transparent">
+                            {fare}
+                          </span>
+                        </>
+                      )}
+                      <span>|</span>
+                      <span className="tabular-nums">
+                        {formatPinTimestamp(
+                          pin.lastConfirmedAt,
+                          lang,
+                          useEthCalendar
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#3B82F6]" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+
   return (
     <div
       role="dialog"
@@ -236,12 +398,8 @@ export function AuthAndProfileModal({
           <div className="space-y-4 p-4">
             {inspectLoading && (
               <div className="space-y-3">
-                <div className="h-16 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)]" />
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="h-14 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)]" />
-                  <div className="h-14 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)]" />
-                  <div className="h-14 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)]" />
-                </div>
+                <div className="h-24 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)]" />
+                <div className="h-20 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)]" />
               </div>
             )}
 
@@ -253,60 +411,15 @@ export function AuthAndProfileModal({
 
             {!inspectLoading && profile && (
               <>
-                <div className="flex items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3.5">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]">
-                      <User className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <div className="text-sm font-bold text-[var(--text-primary)]">
-                        {profile.displayName}
-                      </div>
-                      <div className="text-xs text-[var(--text-muted)]">
-                        @{profile.username}, {profile.city}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div
-                      className="inline-flex items-center gap-1 text-xs font-bold"
-                      style={{ color: getTierColor(profile.tier) }}
-                    >
-                      <Award className="h-3.5 w-3.5" />
-                      {t.tiers[profile.tier] ?? profile.tier}
-                    </div>
-                    <div className="tabular-nums text-xs text-[var(--text-muted)]">
-                      {t.trustLabel(profile.trustScore)}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5 text-center">
-                    <div className="tabular-nums text-base font-bold text-[var(--text-primary)]">
-                      {profile.stats.pinsCreated}
-                    </div>
-                    <div className="text-[11px] text-[var(--text-muted)]">
-                      {t.spotsStat}
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5 text-center">
-                    <div className="tabular-nums text-base font-bold text-[var(--confirm-pine)]">
-                      {profile.stats.likesReceived}
-                    </div>
-                    <div className="text-[11px] text-[var(--text-muted)]">
-                      {t.confirmedStat}
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5 text-center">
-                    <div className="tabular-nums text-base font-bold text-[var(--minibus-cobalt)]">
-                      {profile.followersCount ?? 0}
-                    </div>
-                    <div className="text-[11px] text-[var(--text-muted)]">
-                      {t.followersStat}
-                    </div>
-                  </div>
-                </div>
+                {renderHeroAndStats(
+                  profile.displayName,
+                  profile.username,
+                  profile.city,
+                  profile.tier,
+                  profile.trustScore,
+                  profile.stats,
+                  profile.followersCount
+                )}
 
                 {currentUsername !== profile.username && onToggleFollowUser && (
                   <button
@@ -316,7 +429,7 @@ export function AuthAndProfileModal({
                     className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-4 py-2.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
                       isFollowingInspected
                         ? "border-[var(--border-active)] bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                        : "border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)] text-white hover:opacity-90"
+                        : "border-[#2563EB] bg-[#2563EB] text-white hover:opacity-90"
                     }`}
                   >
                     {isFollowingInspected ? (
@@ -332,6 +445,8 @@ export function AuthAndProfileModal({
                     )}
                   </button>
                 )}
+
+                {renderRecentPins()}
               </>
             )}
           </div>
@@ -339,65 +454,17 @@ export function AuthAndProfileModal({
           <div className="space-y-4 p-4">
             {auth ? (
               <div className="space-y-4">
-                <div className="flex items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3.5">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]">
-                      <User className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <div className="text-sm font-bold text-[var(--text-primary)]">
-                        {profile?.displayName ?? auth.displayName}
-                      </div>
-                      <div className="text-xs text-[var(--text-muted)]">
-                        @{auth.username}, {profile?.city ?? auth.city}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div
-                      className="inline-flex items-center gap-1 text-xs font-bold"
-                      style={{
-                        color: getTierColor(profile?.tier ?? auth.tier),
-                      }}
-                    >
-                      <Award className="h-3.5 w-3.5" />
-                      {t.tiers[profile?.tier ?? auth.tier] ??
-                        (profile?.tier ?? auth.tier)}
-                    </div>
-                    <div className="tabular-nums text-xs text-[var(--text-muted)]">
-                      {t.trustLabel(profile?.trustScore ?? auth.trustScore)}
-                    </div>
-                  </div>
-                </div>
-
-                {profile && (
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5 text-center">
-                      <div className="tabular-nums text-base font-bold text-[var(--text-primary)]">
-                        {profile.stats.pinsCreated}
-                      </div>
-                      <div className="text-[11px] text-[var(--text-muted)]">
-                        {t.spotsStat}
-                      </div>
-                    </div>
-                    <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5 text-center">
-                      <div className="tabular-nums text-base font-bold text-[var(--confirm-pine)]">
-                        {profile.stats.likesReceived}
-                      </div>
-                      <div className="text-[11px] text-[var(--text-muted)]">
-                        {t.confirmedStat}
-                      </div>
-                    </div>
-                    <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5 text-center">
-                      <div className="tabular-nums text-base font-bold text-[var(--minibus-cobalt)]">
-                        {profile.followersCount ?? 0}
-                      </div>
-                      <div className="text-[11px] text-[var(--text-muted)]">
-                        {t.followersStat}
-                      </div>
-                    </div>
-                  </div>
+                {renderHeroAndStats(
+                  profile?.displayName ?? auth.displayName,
+                  auth.username,
+                  profile?.city ?? auth.city,
+                  profile?.tier ?? auth.tier,
+                  profile?.trustScore ?? auth.trustScore,
+                  profile?.stats,
+                  profile?.followersCount
                 )}
+
+                {renderRecentPins()}
 
                 <button
                   type="button"
@@ -532,109 +599,122 @@ export function AuthAndProfileModal({
               </form>
             )}
 
-            {/* Preferences & App Utilities */}
+            {/* Preferences & App Utilities (Grouped Card) */}
             <div className="space-y-2.5 border-t border-[var(--border-hairline)] pt-4">
               <div className="text-xs font-bold text-[var(--text-primary)]">
                 {t.settingsTitle}
               </div>
 
-              {/* Language Toggle */}
-              <div className="flex items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2">
-                <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
-                  <Globe className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                  {t.languageLabel}
-                </span>
-                <div className="flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => onChangeLang("en")}
-                    className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
-                      lang === "en"
-                        ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                        : "text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    EN
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChangeLang("am")}
-                    className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
-                      lang === "am"
-                        ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                        : "text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    አማ
-                  </button>
+              <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)]">
+                {/* City */}
+                <div className="flex items-center justify-between px-3 py-2.5">
+                  <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                    <MapPin className="h-3.5 w-3.5 text-[#3B82F6]" />
+                    {t.cityLabel}
+                  </span>
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                    {lang === "am" ? activeCity.nameAm : activeCity.name}
+                  </span>
                 </div>
-              </div>
 
-              {/* Theme Toggle */}
-              <div className="flex items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2">
-                <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
-                  {theme === "dark" ? (
-                    <Moon className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                  ) : (
-                    <Sun className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                  )}
-                  {t.themeLabel}
-                </span>
-                <div className="flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => onChangeTheme("light")}
-                    className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
-                      theme === "light"
-                        ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                        : "text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    {t.themeLight}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChangeTheme("dark")}
-                    className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
-                      theme === "dark"
-                        ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                        : "text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    {t.themeDark}
-                  </button>
+                {/* Language Toggle */}
+                <div className="flex items-center justify-between px-3 py-2">
+                  <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                    <Globe className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    {t.languageLabel}
+                  </span>
+                  <div className="flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => onChangeLang("en")}
+                      className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
+                        lang === "en"
+                          ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
+                          : "text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      EN
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangeLang("am")}
+                      className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
+                        lang === "am"
+                          ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
+                          : "text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      አማ
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              {/* Ethiopian Calendar Toggle */}
-              <div className="flex items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2">
-                <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
-                  <Calendar className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                  {t.ethCalendarLabel}
-                </span>
-                <div className="flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => onChangeEthCalendar(true)}
-                    className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
-                      useEthCalendar
-                        ? "bg-[var(--confirm-pine)] text-white"
-                        : "text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    {t.onLabel}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChangeEthCalendar(false)}
-                    className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
-                      !useEthCalendar
-                        ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                        : "text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    {t.offLabel}
-                  </button>
+                {/* Ethiopian Calendar Toggle */}
+                <div className="flex items-center justify-between px-3 py-2">
+                  <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                    <Calendar className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    {t.ethCalendarLabel}
+                  </span>
+                  <div className="flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => onChangeEthCalendar(true)}
+                      className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
+                        useEthCalendar
+                          ? "bg-[var(--confirm-pine)] text-white"
+                          : "text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      {t.onLabel}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangeEthCalendar(false)}
+                      className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
+                        !useEthCalendar
+                          ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
+                          : "text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      {t.offLabel}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Theme Toggle */}
+                <div className="flex items-center justify-between px-3 py-2">
+                  <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                    {theme === "dark" ? (
+                      <Moon className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    ) : (
+                      <Sun className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    )}
+                    {t.themeLabel}
+                  </span>
+                  <div className="flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => onChangeTheme("light")}
+                      className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
+                        theme === "light"
+                          ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
+                          : "text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      {t.themeLight}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangeTheme("dark")}
+                      className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
+                        theme === "dark"
+                          ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
+                          : "text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      {t.themeDark}
+                    </button>
+                  </div>
                 </div>
               </div>
 

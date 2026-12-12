@@ -419,7 +419,7 @@ export function TransitMap({
 
       {/* Map Provider (Gebeta / OpenStreetMap) + Layer (Vector / Satellite) switcher — follows retractable sheet on mobile */}
       <div
-        className={`pointer-events-auto fixed left-3 z-20 transition-[bottom] duration-200 md:bottom-auto md:left-auto md:right-4 md:top-[68px] ${sheetControlBottom}`}
+        className={`pointer-events-auto fixed left-3 z-20 transition-[bottom] duration-200 md:bottom-auto md:left-auto md:right-4 md:top-[64px] ${sheetControlBottom}`}
       >
         <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1 shadow-lg backdrop-blur-md">
           <button
@@ -499,7 +499,7 @@ export function TransitMap({
       </div>
 
       {mapUnavailable && (
-        <div className="pointer-events-auto absolute inset-x-4 top-48 z-20 mx-auto max-w-md rounded-lg border border-[var(--anbessa-amber)] bg-[var(--bg-card)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] md:left-[404px] md:right-auto md:top-36">
+        <div className="pointer-events-auto absolute inset-x-4 top-48 z-20 mx-auto max-w-md rounded-lg border border-[var(--anbessa-amber)] bg-[var(--bg-card)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] md:left-[416px] md:right-4 md:top-[158px]">
           <p className="font-semibold text-[var(--anbessa-amber)]">
             {t.mapUnavailableTitle}
           </p>
@@ -510,7 +510,7 @@ export function TransitMap({
       )}
 
       {pickMode && (
-        <div className="pointer-events-none absolute inset-x-0 top-48 z-30 flex justify-center px-4 md:top-36">
+        <div className="pointer-events-none absolute inset-x-0 top-48 z-30 flex justify-center px-4 md:left-[404px] md:right-4 md:top-[158px]">
           <div className="pointer-events-auto flex items-center gap-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-active)] px-3.5 py-2 text-xs font-medium text-[var(--text-on-active)]">
             <span>{t.tapMapHint}</span>
             {onCancelPick && (

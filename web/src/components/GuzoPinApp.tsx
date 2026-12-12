@@ -20,10 +20,13 @@ import {
   toRouteFollowKey,
   type AppLang,
   type CityDTO,
+  type FareVerdict,
   type NotificationDTO,
   type PinDTO,
+  type QueueStatus,
   type ReactionType,
   type RouteSuggestionResult,
+  type SavedCommuteDTO,
   type ThemeMode,
 } from "@/lib/types";
 import {
@@ -34,7 +37,9 @@ import {
 } from "@/lib/cities";
 import {
   createPin,
+  deleteCommute,
   fetchCities,
+  fetchCommutes,
   fetchFollows,
   fetchLatestApk,
   fetchNearbyPins,
@@ -45,6 +50,7 @@ import {
   followTarget,
   markNotificationsRead,
   reactToPin,
+  saveCommute,
   subscribePush,
   unfollowTarget,
   type CreatePinPayload,
@@ -172,11 +178,12 @@ export function GuzoPinApp() {
   const [pushSupported, setPushSupported] = useState(false);
   const [pushPermission, setPushPermission] = useState<string>("default");
 
-  // Social & notifications
+  // Social, commutes & notifications
   const [notifications, setNotifications] = useState<NotificationDTO[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [followedUsers, setFollowedUsers] = useState<Set<string>>(new Set());
   const [followedRoutes, setFollowedRoutes] = useState<Set<string>>(new Set());
+  const [commutes, setCommutes] = useState<SavedCommuteDTO[]>([]);
 
   // Lightweight status toast
   const [toast, setToast] = useState<{
@@ -452,6 +459,23 @@ export function GuzoPinApp() {
     refreshFollows();
   }, [refreshFollows]);
 
+  const refreshCommutes = useCallback(async () => {
+    if (!auth?.username) {
+      setCommutes([]);
+      return;
+    }
+    try {
+      const res = await fetchCommutes(auth.username);
+      setCommutes(res.commutes ?? []);
+    } catch {
+      // Ignore silent background fetch errors
+    }
+  }, [auth?.username]);
+
+  useEffect(() => {
+    refreshCommutes();
+  }, [refreshCommutes]);
+
   const visiblePins = useMemo(() => {
     if (activeFilter === "minibus") {
       return pins.filter((p) => p.transportType === "minibus");
@@ -637,7 +661,11 @@ export function GuzoPinApp() {
     }
   };
 
-  const handleReact = async (pinId: string, type: ReactionType) => {
+  const handleReact = async (
+    pinId: string,
+    type: ReactionType,
+    options?: { queueStatus?: QueueStatus; fareVerdict?: FareVerdict }
+  ) => {
     if (!auth?.deviceToken) {
       setAuthModalOpen(true);
       showToast(t.signInToConfirm);
@@ -661,6 +689,18 @@ export function GuzoPinApp() {
         likesCount: likes,
         dislikesCount: dislikes,
         myReaction: type,
+        queueStatus: options?.queueStatus ?? p.queueStatus,
+        queueUpdatedAt: options?.queueStatus
+          ? new Date().toISOString()
+          : p.queueUpdatedAt,
+        fairCount:
+          options?.fareVerdict === "fair"
+            ? (p.fairCount ?? 0) + 1
+            : p.fairCount,
+        overpricedCount:
+          options?.fareVerdict === "overpriced"
+            ? (p.overpricedCount ?? 0) + 1
+            : p.overpricedCount,
         lastConfirmedAt:
           type === "still_here" ? new Date().toISOString() : p.lastConfirmedAt,
       };
@@ -672,7 +712,7 @@ export function GuzoPinApp() {
     }
 
     try {
-      const res = await reactToPin(pinId, type, auth.deviceToken);
+      const res = await reactToPin(pinId, type, auth.deviceToken, options);
       setPins((curr) => curr.map((p) => (p.id === pinId ? res.pin : p)));
       if (selectedPin?.id === pinId) {
         setSelectedPin(res.pin);
@@ -687,6 +727,63 @@ export function GuzoPinApp() {
         err instanceof Error ? err.message : t.errReactFailed,
         "error"
       );
+    }
+  };
+
+  const handleApplyCommute = (fromPlace: string, toPlace: string) => {
+    setFromQuery(fromPlace);
+    setToQuery(toPlace);
+    setSelectedPin(null);
+    loadPins(
+      center[0],
+      center[1],
+      fromPlace,
+      toPlace,
+      activeFilter,
+      activeCity.slug,
+      auth?.deviceToken
+    );
+  };
+
+  const handleSaveCommute = async (
+    label: string,
+    fromPlace: string,
+    toPlace: string
+  ) => {
+    if (!auth?.deviceToken) {
+      setAuthModalOpen(true);
+      return;
+    }
+    try {
+      const res = await saveCommute(
+        {
+          username: auth.username,
+          deviceToken: auth.deviceToken,
+          label,
+          fromPlace,
+          toPlace,
+          city: activeCity.slug,
+        },
+        auth.deviceToken
+      );
+      setCommutes((curr) => [res.commute, ...curr]);
+      showToast(`${label}: ${fromPlace} → ${toPlace}`);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Could not save commute",
+        "error"
+      );
+    }
+  };
+
+  const handleDeleteCommute = async (id: string) => {
+    if (!auth?.deviceToken) return;
+    const prev = commutes;
+    setCommutes((curr) => curr.filter((c) => c.id !== id));
+    try {
+      await deleteCommute(id, auth.username, auth.deviceToken);
+    } catch {
+      setCommutes(prev);
     }
   };
 
@@ -916,7 +1013,7 @@ export function GuzoPinApp() {
       {/* Top floating bar */}
       <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex flex-col gap-1.5 p-2.5 md:flex-row md:items-start md:justify-between md:p-3">
         {/* Left: City Switcher + Corridor search capsule + Filter chips + Dynamic Hub chips */}
-        <div className="pointer-events-auto flex w-full flex-col gap-1.5 md:max-w-[540px]">
+        <div className="pointer-events-auto flex w-full flex-col gap-1.5 md:max-w-[520px] lg:max-w-[580px]">
           <form
             onSubmit={handleSearchSubmit}
             className="flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1 backdrop-blur-md"
@@ -1137,12 +1234,18 @@ export function GuzoPinApp() {
         currentUsername={auth?.username ?? null}
         followedUsers={followedUsers}
         followedRoutes={followedRoutes}
+        commutes={commutes}
+        activeFromQuery={fromQuery}
+        activeToQuery={toQuery}
         mobileState={mobileSheetState}
         onMobileStateChange={setMobileSheetState}
         onSelectPin={handleSelectPin}
         onReact={handleReact}
         onToggleFollowUser={handleToggleFollowUser}
         onToggleFollowRoute={handleToggleFollowRoute}
+        onApplyCommute={handleApplyCommute}
+        onSaveCommute={handleSaveCommute}
+        onDeleteCommute={handleDeleteCommute}
         onOpenQuickPost={handleOpenQuickPost}
         onInspectUser={(username) => setInspectUsername(username)}
         onNotify={(msg) => showToast(msg)}
@@ -1153,7 +1256,7 @@ export function GuzoPinApp() {
         <button
           type="button"
           onClick={handleSearchThisArea}
-          className="fixed left-1/2 top-[154px] z-30 -translate-x-1/2 rounded-full border border-[var(--border-active)] bg-[var(--bg-active)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-on-active)] hover:opacity-90 md:top-[116px]"
+          className="fixed left-1/2 top-[154px] z-30 -translate-x-1/2 rounded-full border border-[var(--border-active)] bg-[var(--bg-active)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-on-active)] hover:opacity-90 md:left-[calc(50%+190px)] md:top-[158px]"
         >
           {t.searchThisArea}
         </button>
@@ -1279,6 +1382,11 @@ export function GuzoPinApp() {
         onInstallPwa={handleInstallPwa}
         onDownloadApk={handleDownloadApk}
         onToggleFollowUser={handleToggleFollowUser}
+        onSelectPin={(pin) => {
+          setInspectUsername(null);
+          setAuthModalOpen(false);
+          handleSelectPin(pin);
+        }}
         onClose={() => {
           setAuthModalOpen(false);
           setInspectUsername(null);

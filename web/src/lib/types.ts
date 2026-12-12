@@ -27,6 +27,12 @@ export type LiveAlertType =
 
 export type ReactionType = "like" | "dislike" | "still_here";
 
+export type QueueStatus = "no_line" | "moving" | "long_queue" | "no_taxis";
+
+export type FareVerdict = "fair" | "overpriced";
+
+export type WeatherTag = "normal" | "night" | "rain";
+
 export type AppLang = "en" | "am";
 export type ThemeMode = "light" | "dark";
 
@@ -91,6 +97,13 @@ export interface PinDTO {
   lastTaxiTime?: string | null;
   wellLitNight: boolean;
   alertType?: LiveAlertType | null;
+  queueStatus?: QueueStatus;
+  queueUpdatedAt?: string;
+  weatherTag?: WeatherTag;
+  fairCount?: number;
+  overpricedCount?: number;
+  photoDataUrl?: string;
+  landmarkTags?: string[];
   likesCount: number;
   dislikesCount: number;
   score: number;
@@ -133,6 +146,8 @@ export interface FareEstimateDTO {
   sampleCount: number;
   typicalMinEtb: number | null;
   typicalMaxEtb: number | null;
+  medianMinEtb: number | null;
+  medianMaxEtb: number | null;
   avgFareEtb: number | null;
   surgeDetected: boolean;
 }
@@ -156,6 +171,14 @@ export interface GeocodeResult {
   provider: "gebeta" | "osm" | "local";
 }
 
+export interface TransferRouteDTO {
+  transferHub: string;
+  leg1: PinDTO;
+  leg2: PinDTO;
+  combinedFareMinEtb: number | null;
+  combinedFareMaxEtb: number | null;
+}
+
 export interface RouteSuggestionResult {
   from: string;
   to: string;
@@ -165,6 +188,17 @@ export interface RouteSuggestionResult {
     firstLegPins: PinDTO[];
     secondLegPins: PinDTO[];
   }[];
+  transferRoutes?: TransferRouteDTO[];
+}
+
+export interface SavedCommuteDTO {
+  id: string;
+  username: string;
+  label: string;
+  fromPlace: string;
+  toPlace: string;
+  city: string;
+  createdAt: string;
 }
 
 export function computeUserTier(trustScore: number): UserTier {

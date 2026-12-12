@@ -184,7 +184,7 @@ export async function quickAuth(
   }
 }
 
-function extractBearerToken(req: Request): string | null {
+export function extractBearerToken(req: Request): string | null {
   const authHeader = req.headers.get("authorization");
   if (!authHeader) return null;
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
@@ -205,19 +205,33 @@ export async function optionalAuthUser(req: Request): Promise<UserDoc | null> {
   return user ?? null;
 }
 
-export async function requireAuthUser(req: Request): Promise<UserDoc> {
-  const token = extractBearerToken(req);
-  if (!token) {
+export async function authenticateByDeviceToken(
+  token: string | null | undefined,
+  expectedUsername?: string
+): Promise<UserDoc> {
+  const cleanToken = typeof token === "string" ? token.trim() : "";
+  if (!cleanToken) {
     throw new HttpError(401, "Authentication required");
   }
 
   const db = await getDb();
-  const tokenHash = hashDeviceToken(token);
+  const tokenHash = hashDeviceToken(cleanToken);
   const user = await db
     .collection<UserDoc>("users")
     .findOne({ deviceTokenHash: tokenHash });
   if (!user) {
     throw new HttpError(401, "Invalid or expired device token");
   }
+  if (
+    expectedUsername &&
+    user.username !== expectedUsername.trim().toLowerCase()
+  ) {
+    throw new HttpError(403, "Token does not match username");
+  }
   return user;
+}
+
+export async function requireAuthUser(req: Request): Promise<UserDoc> {
+  const token = extractBearerToken(req);
+  return authenticateByDeviceToken(token);
 }

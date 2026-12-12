@@ -24,6 +24,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
   final ValueChanged<bool>? onEthCalendarChanged;
   final ValueChanged<String>? onCityChanged;
   final String? currentCityName;
+  final String? inspectUsername;
+  final ValueChanged<PinModel>? onSelectPin;
   final ApkUpdater? apkUpdater;
 
   const ProfileOnboardingDialog({
@@ -40,6 +42,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
     this.onEthCalendarChanged,
     this.onCityChanged,
     this.currentCityName,
+    this.inspectUsername,
+    this.onSelectPin,
     this.apkUpdater,
   });
 
@@ -49,8 +53,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 19;
-  static const String currentVersionName = '2.0.17';
+  static const int currentVersionCode = 20;
+  static const String currentVersionName = '2.0.18';
 
   // Lighter blue palette tokens
   static const Color _skyBlue = Color(0xFF60A5FA);
@@ -73,6 +77,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
   String? _downloadLabel;
   String? _error;
   PublicUser? _profile;
+  List<PinModel> _recentPins = const [];
   bool _updateCheckFailed = false;
   String? _updateStatus;
   AppReleaseInfo? _latestRelease;
@@ -103,16 +108,22 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
     _baseUrlCtrl = TextEditingController(
       text: widget.apiClient.cache.getApiBaseUrl(),
     );
-    if (creds.username != null && creds.username!.isNotEmpty) {
-      _loadProfile(creds.username!);
+    final targetUser = widget.inspectUsername?.trim().isNotEmpty == true
+        ? widget.inspectUsername!.trim()
+        : creds.username;
+    if (targetUser != null && targetUser.isNotEmpty) {
+      _loadProfile(targetUser);
     }
   }
 
   Future<void> _loadProfile(String username) async {
     try {
-      final profile = await widget.apiClient.getUserProfile(username);
+      final profileResp = await widget.apiClient.fetchUserProfile(username);
       if (mounted) {
-        setState(() => _profile = profile);
+        setState(() {
+          _profile = profileResp.user;
+          _recentPins = profileResp.recentPins;
+        });
       }
     } catch (_) {
       // Offline or profile not yet synced
@@ -561,7 +572,12 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
   Widget build(BuildContext context) {
     final strings = AppStrings.of(_lang);
     final creds = widget.apiClient.cache.getAuthCredentials();
-    final isSignedIn = creds.username != null && creds.username!.isNotEmpty;
+    final isInspecting =
+        widget.inspectUsername != null && widget.inspectUsername!.trim().isNotEmpty;
+    final displayHandle =
+        isInspecting ? widget.inspectUsername!.trim() : creds.username;
+    final isSignedIn =
+        isInspecting || (creds.username != null && creds.username!.isNotEmpty);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final dialogBg =
@@ -690,7 +706,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          isSignedIn ? '@${creds.username}' : strings.claimUser,
+                          isSignedIn ? '@$displayHandle' : strings.claimUser,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -754,6 +770,92 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                       mutedColor: mutedColor,
                     ),
                   ],
+                ),
+              ),
+              // Post History (recentPins)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${AppStrings.of(_lang).recentPostsTitle} (${_recentPins.length})',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: mutedColor,
+                          fontFeatures: GuzoPinTheme.tabularNums,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (_recentPins.isEmpty)
+                        Text(
+                          AppStrings.of(_lang).noRecentPosts,
+                          style: TextStyle(fontSize: 12, color: mutedColor),
+                        )
+                      else
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 165),
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: _recentPins.length,
+                            separatorBuilder: (_, __) => Divider(
+                              color: borderColor,
+                              height: 10,
+                            ),
+                            itemBuilder: (ctx, idx) {
+                              final p = _recentPins[idx];
+                              return InkWell(
+                                onTap: widget.onSelectPin == null
+                                    ? null
+                                    : () {
+                                        Navigator.of(context).pop();
+                                        widget.onSelectPin!(p);
+                                      },
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 4),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${p.fromPlace} → ${p.toPlace}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: textColor,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        '${AppStrings.of(_lang).transportLabel(p.transportType)} | ${p.fareLabel}',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: _brightBlue,
+                                          fontFeatures:
+                                              GuzoPinTheme.tabularNums,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ] else ...[
@@ -1059,7 +1161,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (isSignedIn) ...[
+                  if (isSignedIn && !isInspecting) ...[
                     OutlinedButton.icon(
                       onPressed: _loading ? null : _signOut,
                       icon: const Icon(Icons.logout_rounded, size: 18),

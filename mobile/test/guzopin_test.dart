@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:guzopin_mobile/l10n/app_strings.dart';
 import 'package:guzopin_mobile/models/ethiopian_cities.dart';
 import 'package:guzopin_mobile/models/guzopin_models.dart';
+import 'package:guzopin_mobile/screens/splash_screen.dart';
 import 'package:guzopin_mobile/services/api_client.dart';
 import 'package:guzopin_mobile/services/apk_updater.dart';
 import 'package:guzopin_mobile/storage/local_cache.dart';
@@ -890,6 +891,248 @@ void main() {
       final downloaded = File('${tempDir.path}/guzopin-update.apk');
       expect(await downloaded.exists(), isTrue);
       expect(await downloaded.readAsBytes(), [1, 2, 3, 4, 5, 6, 7]);
+    });
+  });
+
+  group('Phase 3 Models, API Client & Splash Screen', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    test('parses Phase 3 PinModel, FareEstimateModel, TransferRouteModel, SavedCommuteModel & UserProfileResponse', () {
+      final pin = PinModel.fromJson({
+        'id': 'pin-p3',
+        'kind': 'permanent',
+        'authorUsername': 'abebe',
+        'authorTrustScore': 110,
+        'location': {'type': 'Point', 'coordinates': [38.79, 9.02]},
+        'fromPlace': 'Megenagna',
+        'toPlace': 'Bole',
+        'landmark': 'Behind Total',
+        'transportType': 'minibus',
+        'fareMinEtb': 15,
+        'fareMaxEtb': 25,
+        'timeWindows': ['morning'],
+        'wellLitNight': true,
+        'queueStatus': 'long_queue',
+        'queueUpdatedAt': '2026-12-12T10:00:00.000Z',
+        'weatherTag': 'rain',
+        'fairCount': 7,
+        'overpricedCount': 2,
+        'photoDataUrl': 'data:image/png;base64,iVBORw0KGgo=',
+        'landmarkTags': ['Gas Station', 'CBE Bank'],
+        'likesCount': 5,
+        'dislikesCount': 0,
+        'score': 5,
+        'lastConfirmedAt': '2026-12-12T10:00:00.000Z',
+        'createdAt': '2026-12-12T09:00:00.000Z',
+        'updatedAt': '2026-12-12T10:00:00.000Z',
+      });
+
+      expect(pin.queueStatus, QueueStatus.longQueue);
+      expect(pin.weatherTag, WeatherTag.rain);
+      expect(pin.fairCount, 7);
+      expect(pin.overpricedCount, 2);
+      expect(pin.photoDataUrl, 'data:image/png;base64,iVBORw0KGgo=');
+      expect(pin.landmarkTags, ['Gas Station', 'CBE Bank']);
+
+      final roundTrip = PinModel.fromJson(pin.toJson());
+      expect(roundTrip.queueStatus, QueueStatus.longQueue);
+      expect(roundTrip.weatherTag, WeatherTag.rain);
+      expect(roundTrip.fairCount, 7);
+      expect(roundTrip.landmarkTags, ['Gas Station', 'CBE Bank']);
+
+      final fare = FareEstimateModel.fromJson({
+        'citySlug': 'addis-ababa',
+        'fromPlace': 'Megenagna',
+        'toPlace': 'Bole',
+        'transportType': 'minibus',
+        'sampleCount': 12,
+        'typicalMinEtb': 15,
+        'typicalMaxEtb': 25,
+        'medianMinEtb': 18,
+        'medianMaxEtb': 22,
+        'avgFareEtb': 20.0,
+        'surgeDetected': false,
+      });
+      expect(fare.medianMinEtb, 18);
+      expect(fare.medianMaxEtb, 22);
+      expect(fare.medianRangeLabel, '18–22 ETB');
+
+      final routeSuggestion = RouteSuggestionResult.fromJson({
+        'from': 'Piassa',
+        'to': 'Bole',
+        'directPins': [],
+        'transferHubs': [],
+        'transferRoutes': [
+          {
+            'transferHub': 'Mexico',
+            'leg1': pin.toJson(),
+            'leg2': pin.toJson(),
+            'combinedFareMinEtb': 30,
+            'combinedFareMaxEtb': 45,
+          },
+        ],
+      });
+      expect(routeSuggestion.transferRoutes.length, 1);
+      expect(routeSuggestion.transferRoutes.first.transferHub, 'Mexico');
+      expect(routeSuggestion.transferRoutes.first.combinedFareLabel, '30–45 ETB');
+
+      final commute = SavedCommuteModel.fromJson({
+        'id': 'commute-1',
+        'username': 'abebe',
+        'label': 'Home ↔ Work',
+        'fromPlace': 'Megenagna',
+        'toPlace': 'Bole',
+        'city': 'Addis Ababa',
+        'createdAt': '2026-12-12T08:00:00.000Z',
+      });
+      expect(commute.label, 'Home ↔ Work');
+
+      final profileResp = UserProfileResponse.fromJson({
+        'user': {
+          'username': 'abebe',
+          'displayName': 'Abebe',
+          'city': 'Addis Ababa',
+          'trustScore': 110,
+          'tier': 'Trusted Guide',
+          'stats': {'pinsCreated': 1, 'likesReceived': 5, 'dislikesReceived': 0},
+          'createdAt': '2026-12-12T08:00:00.000Z',
+        },
+        'recentPins': [pin.toJson()],
+      });
+      expect(profileResp.user.username, 'abebe');
+      expect(profileResp.recentPins.length, 1);
+      expect(profileResp.recentPins.first.id, 'pin-p3');
+    });
+
+    test('GuzoPinApiClient supports commutes, fetchUserProfile, and reactToPin Phase 3 options', () async {
+      final cache = await LocalCache.create();
+      await cache.saveAuthCredentials(
+        username: 'abebe',
+        deviceToken: 'tok-abc',
+        city: 'Addis Ababa',
+      );
+
+      final client = GuzoPinApiClient(
+        cache: cache,
+        httpClient: MockClient((req) async {
+          if (req.url.path == '/api/commutes' && req.method == 'GET') {
+            return http.Response(
+              jsonEncode({
+                'commutes': [
+                  {
+                    'id': 'c1',
+                    'username': 'abebe',
+                    'label': 'Morning',
+                    'fromPlace': 'Piassa',
+                    'toPlace': 'Bole',
+                    'city': 'Addis Ababa',
+                    'createdAt': '2026-12-12T08:00:00.000Z',
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          if (req.url.path == '/api/commutes' && req.method == 'POST') {
+            final body = jsonDecode(req.body) as Map<String, dynamic>;
+            expect(body['label'], 'Work');
+            return http.Response(
+              jsonEncode({
+                'commute': {
+                  'id': 'c2',
+                  'username': 'abebe',
+                  'label': body['label'],
+                  'fromPlace': body['fromPlace'],
+                  'toPlace': body['toPlace'],
+                  'city': 'Addis Ababa',
+                  'createdAt': '2026-12-12T08:00:00.000Z',
+                },
+              }),
+              201,
+            );
+          }
+          if (req.url.path == '/api/commutes' && req.method == 'DELETE') {
+            return http.Response(jsonEncode({'deleted': true}), 200);
+          }
+          if (req.url.path == '/api/pins/p1/react' && req.method == 'POST') {
+            final body = jsonDecode(req.body) as Map<String, dynamic>;
+            expect(body['queueStatus'], 'moving');
+            expect(body['fareVerdict'], 'fair');
+            return http.Response(
+              jsonEncode({
+                'pin': {
+                  'id': 'p1',
+                  'kind': 'permanent',
+                  'authorUsername': 'selam',
+                  'authorTrustScore': 80,
+                  'location': {'type': 'Point', 'coordinates': [38.75, 9.02]},
+                  'fromPlace': 'Piassa',
+                  'toPlace': 'Bole',
+                  'landmark': 'Main square',
+                  'transportType': 'minibus',
+                  'timeWindows': ['morning'],
+                  'wellLitNight': true,
+                  'queueStatus': 'moving',
+                  'fairCount': 1,
+                  'overpricedCount': 0,
+                  'likesCount': 1,
+                  'dislikesCount': 0,
+                  'score': 1,
+                  'lastConfirmedAt': '2026-12-12T10:00:00.000Z',
+                  'createdAt': '2026-12-12T09:00:00.000Z',
+                  'updatedAt': '2026-12-12T10:00:00.000Z',
+                },
+              }),
+              200,
+            );
+          }
+          return http.Response('Not found', 404);
+        }),
+      );
+
+      final list = await client.fetchCommutes('abebe');
+      expect(list.length, 1);
+      expect(list.first.label, 'Morning');
+
+      final created = await client.saveCommute(
+        label: 'Work',
+        fromPlace: 'Megenagna',
+        toPlace: 'Bole',
+      );
+      expect(created.id, 'c2');
+
+      final deleted = await client.deleteCommute('c2');
+      expect(deleted, isTrue);
+
+      final updatedPin = await client.reactToPin(
+        pinId: 'p1',
+        type: ReactionType.stillHere,
+        clientRequestId: 'req-123',
+        queueStatus: QueueStatus.moving,
+        fareVerdict: FareVerdict.fair,
+      );
+      expect(updatedPin.queueStatus, QueueStatus.moving);
+      expect(updatedPin.fairCount, 1);
+    });
+
+    testWidgets('SplashScreen renders GuzoPin wordmark and transitions to nextScreen', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SplashScreen(
+            displayDuration: const Duration(milliseconds: 200),
+            nextScreenBuilder: (_) => const Scaffold(
+              body: Text('HOME_SCREEN'),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('GuzoPin'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.text('HOME_SCREEN'), findsOneWidget);
     });
   });
 }

@@ -98,6 +98,63 @@ class AppStrings {
       ? 'የይለፍ ሐረግ ቢያንስ 4 ቁምፊዎች መሆን አለበት።'
       : 'Passphrase must be at least 4 characters.';
 
+  // Phase 3 strings
+  String get splashTagline => isAm
+      ? 'የኢትዮጵያ የትራንስፖርት መረጃ'
+      : 'Crowdsourced Transit, Live';
+  String get queueMeterTitle => isAm ? 'የሰልፍ ሁኔታ' : 'Queue Status';
+  String get updateQueueLabel => isAm ? 'የሰልፍ ሁኔታ አዘምን' : 'Update Queue';
+  String get realFareCheck => isAm ? 'የታሪፍ ትክክለኛነት' : 'Real Fare Check';
+  String get medianFareLabel => isAm ? 'የማህበረሰብ መካከለኛ' : 'Community median';
+  String get transferRoutesTitle => isAm ? 'ባለ 2-ደረጃ መንገዶች' : '2-Leg Transfer Routes';
+  String get leg1Label => isAm ? 'መጀመሪያ' : 'Leg 1';
+  String get leg2Label => isAm ? 'ሁለተኛ' : 'Leg 2';
+  String get viaHub => isAm ? 'በ' : 'via';
+  String get savedCommutesTitle => isAm ? 'የተቀመጡ ጉዞዎች' : 'Saved Commutes';
+  String get saveCommuteAction => isAm ? 'ጉዞ አስቀምጥ' : 'Save Route';
+  String get commuteLabelHint => isAm ? 'ስም (ለምሳሌ ቤት → ሥራ)' : 'Label (e.g. Home ↔ Work)';
+  String get recentPostsTitle => isAm ? 'የቅርብ ጊዜ ልጥፎች' : 'Post History';
+  String get noRecentPosts => isAm ? 'ገና ምንም ልጥፍ የለም' : 'No posts yet';
+  String get landmarkTagsLabel => isAm ? 'የመለያ ምልክቶች' : 'Landmark Tags';
+  String get landmarkTagHint => isAm ? 'ተጨማሪ መለያ ያክሉ...' : 'Add custom tag...';
+  String get weatherConditionLabel => isAm ? 'የአየር/ጊዜ ሁኔታ' : 'Condition';
+
+  String queueStatusLabel(QueueStatus status) {
+    if (!isAm) return status.label;
+    switch (status) {
+      case QueueStatus.noLine:
+        return 'ሰልፍ የለም';
+      case QueueStatus.moving:
+        return 'እየተንቀሳቀሰ ነው';
+      case QueueStatus.longQueue:
+        return 'ረጅም ሰልፍ';
+      case QueueStatus.noTaxis:
+        return 'ታክሲ የለም';
+    }
+  }
+
+  String fareVerdictLabel(FareVerdict verdict) {
+    if (!isAm) return verdict.label;
+    switch (verdict) {
+      case FareVerdict.fair:
+        return 'ተመጣጣኝ';
+      case FareVerdict.overpriced:
+        return 'ውድ ነው';
+    }
+  }
+
+  String weatherTagLabel(WeatherTag tag) {
+    if (!isAm) return tag.label;
+    switch (tag) {
+      case WeatherTag.normal:
+        return 'መደበኛ';
+      case WeatherTag.night:
+        return 'ማታ';
+      case WeatherTag.rain:
+        return 'ዝናብ';
+    }
+  }
+
   String transportLabel(TransportType type) {
     if (!isAm) return type.label;
     switch (type) {

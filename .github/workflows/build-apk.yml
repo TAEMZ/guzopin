@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "mobile/**"
+      - ".github/workflows/build-apk.yml"
   workflow_dispatch:
 
 jobs:
@@ -35,6 +36,7 @@ jobs:
             rm -f test/widget_test.dart
           fi
           MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's|android:label="[^"]*"|android:label="GuzoPin"|g' "$MANIFEST"
           if ! grep -q "ACCESS_FINE_LOCATION" "$MANIFEST"; then
             sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application|' "$MANIFEST"
           elif ! grep -q "REQUEST_INSTALL_PACKAGES" "$MANIFEST"; then
