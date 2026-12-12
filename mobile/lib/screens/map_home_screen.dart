@@ -1832,51 +1832,73 @@ class _PinListCard extends StatelessWidget {
 
     final modeColor = pin.alertType?.color ??
         pin.transportType.adaptiveBadgeColor(Theme.of(context).brightness);
+    final gradEnd = Color.lerp(modeColor, GuzoPinColors.anbessaAmber, 0.45) ??
+        GuzoPinColors.anbessaAmber;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            cardBg,
-            Color.lerp(cardBg, modeColor, isDark ? 0.12 : 0.05) ?? cardBg,
-          ],
+          colors: isDark
+              ? [
+                  const Color(0xFF17223B),
+                  const Color(0xFF0E1629),
+                  Color.lerp(const Color(0xFF0E1629), modeColor, 0.22) ??
+                      const Color(0xFF111C33),
+                ]
+              : [
+                  const Color(0xFFFFFFFF),
+                  Color.lerp(const Color(0xFFF8FAFC), modeColor, 0.08) ??
+                      const Color(0xFFF1F5F9),
+                  Color.lerp(const Color(0xFFEFF6FF), modeColor, 0.14) ??
+                      const Color(0xFFE2E8F0),
+                ],
         ),
         border: Border.all(
-          color: modeColor.withOpacity(isDark ? 0.35 : 0.22),
-          width: 1.2,
+          color: modeColor.withOpacity(isDark ? 0.45 : 0.30),
+          width: 1.4,
         ),
         boxShadow: [
+          // Deep 3D drop shadow
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.42 : 0.10),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+            color: Colors.black.withOpacity(isDark ? 0.62 : 0.18),
+            blurRadius: 18,
+            spreadRadius: 1,
+            offset: const Offset(0, 10),
           ),
+          // 3D bottom lip / bevel shadow
           BoxShadow(
-            color: modeColor.withOpacity(isDark ? 0.18 : 0.12),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: modeColor.withOpacity(isDark ? 0.28 : 0.18),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         child: InkWell(
           onTap: () {
             HapticFeedback.selectionClick();
             onTap();
           },
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           child: Container(
-            padding: const EdgeInsets.all(11),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(20),
               border: Border(
-                top: BorderSide(color: borderColor, width: 1),
+                top: BorderSide(
+                  color: Colors.white.withOpacity(isDark ? 0.18 : 0.95),
+                  width: 1.5,
+                ),
+                bottom: BorderSide(
+                  color: Colors.black.withOpacity(isDark ? 0.45 : 0.08),
+                  width: 2.0,
+                ),
               ),
             ),
             child: Row(
@@ -1888,89 +1910,73 @@ class _PinListCard extends StatelessWidget {
                   accentColor: modeColor,
                 ),
                 const SizedBox(width: 12),
-                // Right route details
+                // Right route details (zero pills — stylish gradient typography)
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: modeColor.withOpacity(0.18),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              strings.transportLabel(pin.transportType),
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: modeColor,
+                          Expanded(
+                            child: ShaderMask(
+                              shaderCallback: (bounds) => LinearGradient(
+                                colors: [
+                                  isDark ? Colors.white : modeColor,
+                                  gradEnd,
+                                ],
+                              ).createShader(bounds),
+                              child: Text(
+                                strings.transportLabel(pin.transportType),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.4,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           ),
-                          if (pin.alertType != null) ...[
-                            const SizedBox(width: 5),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: pin.alertType!.color.withOpacity(0.18),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                strings.alertLabel(pin.alertType!),
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: pin.alertType!.color,
-                                ),
+                          if (pin.distanceMeters != null) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              '${pin.distanceMeters!.round()} m',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: modeColor,
+                                fontFeatures: GuzoPinTheme.tabularNums,
                               ),
                             ),
                           ],
-                          const Spacer(),
-                          if (pin.distanceMeters != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? Colors.white.withOpacity(0.08)
-                                    : Colors.black.withOpacity(0.05),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                '${pin.distanceMeters!.round()} m',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: textColor,
-                                  fontFeatures: GuzoPinTheme.tabularNums,
-                                ),
-                              ),
-                            ),
                         ],
                       ),
-                      const SizedBox(height: 5),
+                      if (pin.alertType != null) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          strings.alertLabel(pin.alertType!),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: pin.alertType!.color,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 2),
                       Text(
                         '$timestamp · @${pin.authorUsername}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 10.5,
                           color: mutedColor,
                           fontFeatures: GuzoPinTheme.tabularNums,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 5),
                       Text(
                         '${pin.fromPlace} → ${pin.toPlace}',
                         maxLines: 1,
@@ -1979,31 +1985,25 @@ class _PinListCard extends StatelessWidget {
                           fontSize: 14.5,
                           fontWeight: FontWeight.w800,
                           color: textColor,
+                          letterSpacing: -0.2,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 5),
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF0B1220).withOpacity(0.75)
-                                  : modeColor.withOpacity(0.10),
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: modeColor.withOpacity(0.35),
-                              ),
-                            ),
+                          ShaderMask(
+                            shaderCallback: (bounds) => const LinearGradient(
+                              colors: [
+                                Color(0xFFF59E0B),
+                                Color(0xFF38BDF8),
+                              ],
+                            ).createShader(bounds),
                             child: Text(
                               pin.fareLabel,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: textColor,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
                                 fontFeatures: GuzoPinTheme.tabularNums,
                               ),
                             ),
@@ -2011,7 +2011,7 @@ class _PinListCard extends StatelessWidget {
                           if (pin.landmark.isNotEmpty) ...[
                             const SizedBox(width: 8),
                             Icon(Icons.place_outlined, size: 13, color: modeColor),
-                            const SizedBox(width: 3),
+                            const SizedBox(width: 2),
                             Expanded(
                               child: Text(
                                 pin.landmark,

@@ -831,10 +831,11 @@ export function PinDetailSheet({
                         type="button"
                         onClick={() => onSelectPin(pin)}
                         style={{
-                          borderColor: `color-mix(in srgb, ${tMeta.color} 28%, var(--border-hairline))`,
-                          boxShadow: `0 8px 18px -6px rgba(15, 23, 42, 0.16), 0 3px 8px -2px color-mix(in srgb, ${tMeta.color} 18%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.14)`,
+                          background: `linear-gradient(135deg, var(--bg-card) 0%, color-mix(in srgb, ${tMeta.color} 12%, var(--bg-card)) 100%)`,
+                          borderColor: `color-mix(in srgb, ${tMeta.color} 38%, var(--border-hairline))`,
+                          boxShadow: `0 12px 24px -8px rgba(15, 23, 42, 0.28), 0 4px 10px -2px color-mix(in srgb, ${tMeta.color} 22%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -2px 0 rgba(0, 0, 0, 0.12)`,
                         }}
-                        className="group block w-full rounded-2xl border bg-[var(--bg-card)] p-3 text-left transition-all duration-200 hover:-translate-y-0.5 focus:outline-none"
+                        className="group block w-full rounded-2xl border p-3 text-left transition-all duration-200 hover:-translate-y-0.5 focus:outline-none"
                       >
                         <div className="flex items-center gap-3">
                           {/* Left scenic highway backdrop + floating transparent vehicle cutout */}
@@ -858,39 +859,37 @@ export function PinDetailSheet({
                             />
                           </div>
 
-                          {/* Right route details */}
+                          {/* Right route details (zero pills — stylish gradient typography) */}
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-1.5">
-                              <div className="flex min-w-0 flex-wrap items-center gap-1">
-                                <span
-                                  className="inline-block rounded-full px-2 py-0.5 text-[11px] font-bold"
-                                  style={{
-                                    color: tMeta.color,
-                                    backgroundColor: `color-mix(in srgb, ${tMeta.color} 16%, transparent)`,
-                                  }}
-                                >
-                                  {t.transport[pin.transportType].shortLabel}
-                                </span>
-                                {alertMeta && pin.alertType && (
-                                  <span
-                                    className="inline-block rounded-full px-2 py-0.5 text-[10px] font-bold"
-                                    style={{
-                                      color: alertMeta.color,
-                                      backgroundColor: `color-mix(in srgb, ${alertMeta.color} 16%, transparent)`,
-                                    }}
-                                  >
-                                    {t.alerts[pin.alertType].label}
-                                  </span>
-                                )}
-                              </div>
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span
+                                style={{
+                                  backgroundImage: `linear-gradient(90deg, ${tMeta.color}, var(--anbessa-amber))`,
+                                }}
+                                className="truncate bg-clip-text text-[15px] font-black tracking-wide text-transparent"
+                              >
+                                {t.transport[pin.transportType].shortLabel}
+                              </span>
                               {dist && (
-                                <span className="tabular-nums shrink-0 rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--text-primary)]">
+                                <span
+                                  style={{ color: tMeta.color }}
+                                  className="tabular-nums shrink-0 text-[11.5px] font-extrabold"
+                                >
                                   {dist}
                                 </span>
                               )}
                             </div>
 
-                            <p className="mt-1 truncate text-[11px] text-[var(--text-muted)] tabular-nums">
+                            {alertMeta && pin.alertType && (
+                              <p
+                                style={{ color: alertMeta.color }}
+                                className="mt-0.5 text-[11px] font-extrabold"
+                              >
+                                {t.alerts[pin.alertType].label}
+                              </p>
+                            )}
+
+                            <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)] tabular-nums">
                               {t.confirmedAgo(
                                 formatPinTimestamp(
                                   pin.lastConfirmedAt,
@@ -901,18 +900,13 @@ export function PinDetailSheet({
                               {` · @${pin.authorUsername}`}
                             </p>
 
-                            <p className="mt-0.5 truncate text-sm font-extrabold text-[var(--text-primary)]">
+                            <p className="mt-1 truncate text-sm font-extrabold tracking-tight text-[var(--text-primary)]">
                               {pin.fromPlace} → {pin.toPlace}
                             </p>
 
-                            <div className="mt-1.5 flex items-center gap-2">
+                            <div className="mt-1 flex items-center gap-2.5">
                               {fare && (
-                                <span
-                                  style={{
-                                    borderColor: `color-mix(in srgb, ${tMeta.color} 35%, transparent)`,
-                                  }}
-                                  className="tabular-nums shrink-0 rounded-full border bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-bold text-[var(--text-primary)]"
-                                >
+                                <span className="tabular-nums shrink-0 bg-gradient-to-r from-[#F59E0B] to-[#38BDF8] bg-clip-text text-[12.5px] font-black text-transparent">
                                   {fare}
                                 </span>
                               )}
