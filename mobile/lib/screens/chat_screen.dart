@@ -152,7 +152,7 @@ class _ChatScreenState extends State<ChatScreen> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              color: GuzoPinColors.anbessaAmber.withValues(alpha: 0.14),
+              color: GuzoPinColors.anbessaAmber.withOpacity(0.14),
               child: Text(
                 _error!,
                 style: TextStyle(
@@ -255,7 +255,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: GuzoPinColors.anbessaAmber
-                                            .withValues(alpha: 0.12),
+                                            .withOpacity(0.12),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(

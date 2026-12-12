@@ -927,7 +927,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: GuzoPinColors.anbessaAmber.withValues(alpha: 0.14),
+                        color: GuzoPinColors.anbessaAmber.withOpacity(0.14),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: GuzoPinColors.anbessaAmber),
                       ),
@@ -1029,11 +1029,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
                               color: GuzoPinColors.anbessaAmber
-                                  .withValues(alpha: 0.08),
+                                  .withOpacity(0.08),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: GuzoPinColors.anbessaAmber
-                                    .withValues(alpha: 0.4),
+                                    .withOpacity(0.4),
                               ),
                             ),
                             child: Text(

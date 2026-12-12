@@ -150,12 +150,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     decoration: BoxDecoration(
                       color: n.read
                           ? colorScheme.surface
-                          : colorScheme.primary.withValues(alpha: 0.06),
+                          : colorScheme.primary.withOpacity(0.06),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: n.read
                             ? theme.dividerColor
-                            : colorScheme.primary.withValues(alpha: 0.4),
+                            : colorScheme.primary.withOpacity(0.4),
                       ),
                     ),
                     child: Column(

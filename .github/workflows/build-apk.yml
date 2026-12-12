@@ -32,6 +32,7 @@ jobs:
         run: |
           if [ ! -d "android" ]; then
             flutter create --platforms=android --org=com.guzopin.app .
+            rm -f test/widget_test.dart
           fi
           flutter pub get
 

@@ -42,7 +42,7 @@ class GuzoPinTheme {
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
       ),
-      cardTheme: CardThemeData(
+      cardTheme: CardTheme(
         color: GuzoPinColors.pureWhite,
         elevation: 0,
         margin: EdgeInsets.zero,
@@ -95,7 +95,7 @@ class GuzoPinTheme {
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
       ),
-      cardTheme: CardThemeData(
+      cardTheme: CardTheme(
         color: GuzoPinColors.nightSurface,
         elevation: 0,
         margin: EdgeInsets.zero,

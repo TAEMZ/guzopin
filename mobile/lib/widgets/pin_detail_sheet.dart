@@ -465,9 +465,9 @@ class _Badge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withOpacity(0.1),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(color: color.withOpacity(0.35)),
       ),
       child: Text(
         label,
@@ -507,7 +507,7 @@ class _ReactionButton extends StatelessWidget {
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
         backgroundColor:
-            active ? activeColor.withValues(alpha: 0.12) : cardBg,
+            active ? activeColor.withOpacity(0.12) : cardBg,
         foregroundColor: active ? activeColor : textColor,
         side: BorderSide(
           color: active ? activeColor : borderColor,

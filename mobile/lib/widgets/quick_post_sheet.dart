@@ -232,7 +232,7 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                   return ChoiceChip(
                     label: Text(strings.alertLabel(alert)),
                     selected: selected,
-                    selectedColor: alert.color.withValues(alpha: 0.16),
+                    selectedColor: alert.color.withOpacity(0.16),
                     labelStyle: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -290,7 +290,7 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                       label: Text(strings.transportLabel(type)),
                       selected: selected,
                       selectedColor:
-                          GuzoPinColors.minibusCobalt.withValues(alpha: 0.14),
+                          GuzoPinColors.minibusCobalt.withOpacity(0.14),
                       labelStyle: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
