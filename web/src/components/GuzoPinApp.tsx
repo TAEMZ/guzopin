@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeftRight,
   Bell,
   ChevronDown,
@@ -896,6 +897,7 @@ export function GuzoPinApp() {
         zoom={mapZoom}
         lang={lang}
         theme={theme}
+        mobileSheetState={mobileSheetState}
         pickMode={pickMode}
         pickedCoords={pickedCoords}
         onSelectPin={handleSelectPin}
@@ -1000,14 +1002,20 @@ export function GuzoPinApp() {
                       : "border-[var(--border-hairline)] bg-[var(--bg-glass)] text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
                   }`}
                 >
-                  {fid !== "all" ? (
+                  {fid === "all" ? (
+                    <span className="mb-0.5 text-sm leading-none">⊞</span>
+                  ) : fid === "live_alert" ? (
+                    <span className="mb-0.5 flex h-7 w-10 items-center justify-center">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-[#F59E0B] to-[#DC2626] text-white shadow-sm">
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                      </span>
+                    </span>
+                  ) : (
                     <img
-                      src={`/icons/transport/${fid}.png`}
+                      src={`/icons/transport/${fid === "bus" ? "anbessa_bus" : fid}.png`}
                       alt=""
                       className="mb-0.5 h-7 w-10 object-contain drop-shadow"
                     />
-                  ) : (
-                    <span className="mb-0.5 text-sm leading-none">⊞</span>
                   )}
                   <span className="max-w-[74px] truncate">{t.filters[fid]}</span>
                 </button>
@@ -1156,7 +1164,13 @@ export function GuzoPinApp() {
         <div
           role="region"
           aria-label={t.pinHereQuestion}
-          className="fixed bottom-24 left-3 right-3 z-30 mx-auto flex max-w-md items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-2.5 md:bottom-6 md:left-[404px] md:right-auto"
+          className={`fixed left-3 right-3 z-30 mx-auto flex max-w-md items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-2.5 shadow-lg transition-[bottom] duration-200 md:bottom-6 md:left-[404px] md:right-auto ${
+            mobileSheetState === "collapsed"
+              ? "bottom-[132px]"
+              : mobileSheetState === "half"
+                ? "bottom-[calc(48dvh+68px)]"
+                : "hidden md:flex"
+          }`}
         >
           <span className="text-xs font-semibold text-[var(--text-primary)]">
             {t.pinHereQuestion}
@@ -1189,13 +1203,17 @@ export function GuzoPinApp() {
         </div>
       )}
 
-      {/* Single thumb-zone + Pin Spot button */}
+      {/* Single thumb-zone + Pin Spot button (follows retractable sheet on mobile) */}
       {!pickMode && (
         <button
           type="button"
           onClick={() => handleOpenQuickPost()}
-          className={`fixed bottom-24 right-4 z-30 items-center gap-1.5 rounded-xl border border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)] px-4 py-3 text-sm font-semibold text-white hover:opacity-90 md:bottom-6 md:right-6 md:inline-flex ${
-            mobileSheetState === "collapsed" ? "inline-flex" : "hidden"
+          className={`fixed right-3 z-30 items-center gap-1.5 rounded-xl border border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)] px-3.5 py-2.5 text-sm font-semibold text-white shadow-lg transition-[bottom] duration-200 hover:opacity-90 md:bottom-6 md:right-6 md:inline-flex md:px-4 md:py-3 ${
+            mobileSheetState === "collapsed"
+              ? "bottom-[76px] inline-flex"
+              : mobileSheetState === "half"
+                ? "bottom-[calc(48dvh+12px)] inline-flex"
+                : "hidden md:inline-flex"
           }`}
         >
           <Plus className="h-4 w-4" />

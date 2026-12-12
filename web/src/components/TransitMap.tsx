@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Layers } from "lucide-react";
+import { Layers, Minus, Plus } from "lucide-react";
 import type { AppLang, PinDTO, ThemeMode } from "@/lib/types";
+import type { MobileSheetState } from "./PinDetailSheet";
 import { getStrings } from "@/lib/i18n";
 import {
   ADDIS_CENTER,
@@ -13,6 +14,7 @@ import {
   TRANSPORT_META,
 } from "@/lib/ui-helpers";
 
+type MapProvider = "gebeta" | "osm";
 type MapLayerMode = "vector" | "satellite";
 
 interface TransitMapProps {
@@ -22,6 +24,7 @@ interface TransitMapProps {
   zoom?: number;
   lang?: AppLang;
   theme?: ThemeMode;
+  mobileSheetState?: MobileSheetState;
   pickMode: boolean;
   pickedCoords: [number, number] | null;
   onSelectPin: (pin: PinDTO) => void;
@@ -55,7 +58,11 @@ const OSM_RASTER_FALLBACK_STYLE: maplibregl.StyleSpecification = {
   ],
 };
 
-function getPrimaryStyle(layer: MapLayerMode): string {
+function getPrimaryStyle(
+  provider: MapProvider,
+  layer: MapLayerMode
+): string | maplibregl.StyleSpecification {
+  if (provider === "osm") return OSM_RASTER_FALLBACK_STYLE;
   return layer === "satellite"
     ? GEBETA_SATELLITE_STYLE_URL
     : GEBETA_VECTOR_STYLE_URL;
@@ -68,6 +75,7 @@ export function TransitMap({
   zoom = 12.6,
   lang = "en",
   theme = "light",
+  mobileSheetState = "collapsed",
   pickMode,
   pickedCoords,
   onSelectPin,
@@ -83,12 +91,15 @@ export function TransitMap({
   const centerMarkerRef = useRef<maplibregl.Marker | null>(null);
   const fallbackStageRef = useRef<number>(0);
 
+  const [mapProvider, setMapProvider] = useState<MapProvider>("gebeta");
   const [mapLayer, setMapLayer] = useState<MapLayerMode>("vector");
   const [mapUnavailable, setMapUnavailable] = useState(false);
 
+  const mapProviderRef = useRef(mapProvider);
+  mapProviderRef.current = mapProvider;
   const mapLayerRef = useRef(mapLayer);
   mapLayerRef.current = mapLayer;
-  const prevStyleKeyRef = useRef<string>(mapLayer);
+  const prevStyleKeyRef = useRef<string>(`${mapProvider}:${mapLayer}`);
 
   const pickModeRef = useRef(pickMode);
   pickModeRef.current = pickMode;
@@ -106,7 +117,7 @@ export function TransitMap({
     try {
       map = new maplibregl.Map({
         container: containerRef.current,
-        style: getPrimaryStyle(mapLayerRef.current),
+        style: getPrimaryStyle(mapProviderRef.current, mapLayerRef.current),
         center: center || ADDIS_CENTER,
         zoom,
         attributionControl: false,
@@ -119,10 +130,6 @@ export function TransitMap({
     map.addControl(
       new maplibregl.AttributionControl({ compact: true }),
       "bottom-left"
-    );
-    map.addControl(
-      new maplibregl.NavigationControl({ showCompass: false }),
-      "bottom-right"
     );
 
     map.on("error", (ev) => {
@@ -180,19 +187,42 @@ export function TransitMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Switch map style ONLY when Vector / Satellite toggle changes (never on theme change)
+  // Switch map style ONLY when Provider or Vector/Satellite toggle changes (never on theme change)
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || prevStyleKeyRef.current === mapLayer) return;
-    prevStyleKeyRef.current = mapLayer;
+    const styleKey = `${mapProvider}:${mapLayer}`;
+    if (!map || prevStyleKeyRef.current === styleKey) return;
+    prevStyleKeyRef.current = styleKey;
     fallbackStageRef.current = 0;
     setMapUnavailable(false);
     try {
-      map.setStyle(getPrimaryStyle(mapLayer));
+      map.setStyle(getPrimaryStyle(mapProvider, mapLayer));
     } catch {
       setMapUnavailable(true);
     }
-  }, [mapLayer]);
+  }, [mapProvider, mapLayer]);
+
+  // Keep map pins & center padded above the retractable Nearby spots drawer on mobile
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const applyPadding = () => {
+      if (window.innerWidth < 768) {
+        const bottomPx =
+          mobileSheetState === "collapsed"
+            ? 72
+            : mobileSheetState === "half"
+              ? Math.round(window.innerHeight * 0.48)
+              : Math.round(window.innerHeight * 0.76);
+        map.setPadding({ top: 155, bottom: bottomPx, left: 0, right: 0 });
+      } else {
+        map.setPadding({ top: 64, bottom: 0, left: 392, right: 0 });
+      }
+    };
+    applyPadding();
+    window.addEventListener("resize", applyPadding);
+    return () => window.removeEventListener("resize", applyPadding);
+  }, [mobileSheetState]);
 
   // Fly to center when updated externally (e.g. city switch, GPS lock, hub tap, pin select)
   useEffect(() => {
@@ -363,6 +393,22 @@ export function TransitMap({
 
   const vectorLabel = lang === "am" ? "ቬክተር" : "Vector";
   const satelliteLabel = lang === "am" ? "ሳተላይት" : "Satellite";
+  const gebetaLabel = lang === "am" ? "ገበታ" : "Gebeta";
+  const osmLabel = "OSM";
+
+  const sheetControlBottom =
+    mobileSheetState === "collapsed"
+      ? "bottom-[76px]"
+      : mobileSheetState === "half"
+        ? "bottom-[calc(48dvh+12px)]"
+        : "hidden md:block";
+
+  const zoomControlBottom =
+    mobileSheetState === "collapsed"
+      ? "bottom-[132px]"
+      : mobileSheetState === "half"
+        ? "bottom-[calc(48dvh+68px)]"
+        : "hidden md:flex";
 
   return (
     <div className="relative h-full w-full bg-[var(--bg-canvas)]">
@@ -371,33 +417,85 @@ export function TransitMap({
         className={`h-full w-full ${pickMode ? "cursor-crosshair" : ""}`}
       />
 
-      {/* Gebeta Vector / Satellite layer toggle */}
-      <div className="pointer-events-auto absolute right-3 top-[146px] z-20 md:right-4 md:top-[68px]">
-        <div className="inline-flex items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-0.5 backdrop-blur-md">
+      {/* Map Provider (Gebeta / OpenStreetMap) + Layer (Vector / Satellite) switcher — follows retractable sheet on mobile */}
+      <div
+        className={`pointer-events-auto fixed left-3 z-20 transition-[bottom] duration-200 md:bottom-auto md:left-auto md:right-4 md:top-[68px] ${sheetControlBottom}`}
+      >
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1 shadow-lg backdrop-blur-md">
           <button
             type="button"
-            onClick={() => setMapLayer("vector")}
-            className={`inline-flex items-center gap-1 rounded-[10px] px-2.5 py-1 text-xs font-semibold transition-colors ${
-              mapLayer === "vector"
+            onClick={() => setMapProvider("gebeta")}
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
+              mapProvider === "gebeta"
                 ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
                 : "text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
-            <span>{vectorLabel}</span>
+            <span>{gebetaLabel}</span>
           </button>
           <button
             type="button"
-            onClick={() => setMapLayer("satellite")}
-            className={`rounded-[10px] px-2.5 py-1 text-xs font-semibold transition-colors ${
-              mapLayer === "satellite"
+            onClick={() => setMapProvider("osm")}
+            className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
+              mapProvider === "osm"
                 ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
                 : "text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
             }`}
           >
-            {satelliteLabel}
+            {osmLabel}
           </button>
+
+          {mapProvider === "gebeta" && (
+            <>
+              <span className="mx-0.5 h-4 w-px bg-[var(--border-hairline)]" />
+              <button
+                type="button"
+                onClick={() => setMapLayer("vector")}
+                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+                  mapLayer === "vector"
+                    ? "bg-[var(--minibus-cobalt)] text-white"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {vectorLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMapLayer("satellite")}
+                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+                  mapLayer === "satellite"
+                    ? "bg-[var(--minibus-cobalt)] text-white"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {satelliteLabel}
+              </button>
+            </>
+          )}
         </div>
+      </div>
+
+      {/* Custom Zoom + / - buttons — follows retractable sheet + Pin Spot button on mobile */}
+      <div
+        className={`pointer-events-auto fixed right-3 z-20 flex-col overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] shadow-lg backdrop-blur-md transition-[bottom] duration-200 md:bottom-24 md:right-6 md:flex ${zoomControlBottom}`}
+      >
+        <button
+          type="button"
+          onClick={() => mapRef.current?.zoomIn({ duration: 220 })}
+          aria-label="Zoom in"
+          className="flex h-9 w-9 items-center justify-center border-b border-[var(--border-hairline)] text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-card)]"
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => mapRef.current?.zoomOut({ duration: 220 })}
+          aria-label="Zoom out"
+          className="flex h-9 w-9 items-center justify-center text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-card)]"
+        >
+          <Minus className="h-4 w-4" />
+        </button>
       </div>
 
       {mapUnavailable && (
