@@ -41,6 +41,10 @@ jobs:
             sed -i 's|<application|<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application|' "$MANIFEST"
           fi
           flutter pub get
+          if [ -f "assets/icon/guzopin_icon.jpg" ] && [ ! -f "assets/icon/guzopin_icon.png" ]; then
+            python3 -c "from PIL import Image; Image.open('assets/icon/guzopin_icon.jpg').convert('RGBA').resize((1024, 1024), Image.LANCZOS).save('assets/icon/guzopin_icon.png', 'PNG')" || convert assets/icon/guzopin_icon.jpg -resize 1024x1024 assets/icon/guzopin_icon.png
+          fi
+          dart run flutter_launcher_icons
 
       - name: Configure persistent release signing
         working-directory: mobile

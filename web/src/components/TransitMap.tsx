@@ -243,75 +243,64 @@ export function TransitMap({
         `${pin.fromPlace} to ${pin.toPlace} (${pin.transportType}${fareText ? `, ${fareText}` : ""})`
       );
 
-      el.style.display = "inline-flex";
+      el.style.display = "flex";
+      el.style.flexDirection = "column";
       el.style.alignItems = "center";
-      el.style.gap = "5px";
-      el.style.height = isSelected ? "28px" : "24px";
-      el.style.padding = isSelected ? "0 9px" : "0 7px";
-      el.style.borderRadius = "9999px";
       el.style.cursor = "pointer";
-      el.style.fontSize = "11px";
-      el.style.fontWeight = "700";
-      el.style.lineHeight = "1";
-      el.style.whiteSpace = "nowrap";
-      el.style.fontVariantNumeric = "tabular-nums";
+      el.style.background = "transparent";
+      el.style.border = "none";
+      el.style.padding = "0";
       el.style.zIndex = isSelected ? "30" : isAlert ? "20" : "10";
       el.style.transition = "transform 120ms ease";
 
-      if (isAlert) {
-        el.style.backgroundColor = isSelected ? "var(--bg-active)" : color;
-        el.style.color = isSelected ? "var(--text-on-active)" : "#FFFFFF";
-        el.style.border = isSelected
-          ? `2px solid ${color}`
-          : "1.5px solid #FFFFFF";
-        el.style.outline = isSelected ? `2px solid ${color}` : "none";
-        el.style.outlineOffset = "2px";
+      const badgeLabel = document.createElement("span");
+      badgeLabel.textContent = fareText ?? shortMode;
+      badgeLabel.style.marginBottom = "2px";
+      badgeLabel.style.padding = "2px 6px";
+      badgeLabel.style.borderRadius = "9999px";
+      badgeLabel.style.fontSize = "10.5px";
+      badgeLabel.style.fontWeight = "700";
+      badgeLabel.style.lineHeight = "1.1";
+      badgeLabel.style.whiteSpace = "nowrap";
+      badgeLabel.style.fontVariantNumeric = "tabular-nums";
+      badgeLabel.style.backgroundColor = isSelected
+        ? "#EA4335"
+        : "var(--bg-card)";
+      badgeLabel.style.color = isSelected ? "#FFFFFF" : "var(--text-primary)";
+      badgeLabel.style.border = `1.5px solid ${isSelected ? "#FFFFFF" : "#EA4335"}`;
+      badgeLabel.style.boxShadow = "0 2px 6px rgba(0,0,0,0.22)";
+      el.appendChild(badgeLabel);
 
-        const badge = document.createElement("span");
-        badge.textContent = "!";
-        badge.style.display = "inline-flex";
-        badge.style.alignItems = "center";
-        badge.style.justifyContent = "center";
-        badge.style.width = "14px";
-        badge.style.height = "14px";
-        badge.style.borderRadius = "9999px";
-        badge.style.backgroundColor = isSelected
-          ? color
-          : "rgba(255,255,255,0.22)";
-        badge.style.color = "#FFFFFF";
-        badge.style.fontSize = "10px";
-        badge.style.fontWeight = "800";
-        el.appendChild(badge);
+      const svgNS = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(svgNS, "svg");
+      const pinWidth = isSelected ? 30 : 24;
+      const pinHeight = isSelected ? 40 : 32;
+      svg.setAttribute("width", String(pinWidth));
+      svg.setAttribute("height", String(pinHeight));
+      svg.setAttribute("viewBox", "0 0 24 32");
+      svg.style.filter = "drop-shadow(0 2px 4px rgba(0,0,0,0.32))";
 
-        const label = document.createElement("span");
-        label.textContent = fareText ?? shortMode;
-        el.appendChild(label);
-      } else {
-        el.style.backgroundColor = isSelected
-          ? "var(--bg-active)"
-          : "var(--bg-card)";
-        el.style.color = isSelected
-          ? "var(--text-on-active)"
-          : "var(--text-primary)";
-        el.style.border = `2px solid ${color}`;
-        el.style.outline = isSelected ? `2px solid ${color}` : "none";
-        el.style.outlineOffset = "2px";
+      const drop = document.createElementNS(svgNS, "path");
+      drop.setAttribute(
+        "d",
+        "M12 0C5.373 0 0 5.373 0 12c0 8.25 12 20 12 20s12-11.75 12-20C24 5.373 18.627 0 12 0z"
+      );
+      drop.setAttribute("fill", isAlert ? "#D93025" : "#EA4335");
+      drop.setAttribute("stroke", "#FFFFFF");
+      drop.setAttribute("stroke-width", "1.5");
+      svg.appendChild(drop);
 
-        const modeDot = document.createElement("span");
-        modeDot.style.width = "7px";
-        modeDot.style.height = "7px";
-        modeDot.style.borderRadius = "9999px";
-        modeDot.style.backgroundColor = color;
-        modeDot.style.flexShrink = "0";
-        el.appendChild(modeDot);
+      const dot = document.createElementNS(svgNS, "circle");
+      dot.setAttribute("cx", "12");
+      dot.setAttribute("cy", "11");
+      dot.setAttribute("r", "4.2");
+      dot.setAttribute("fill", "#FFFFFF");
+      svg.appendChild(dot);
 
-        const label = document.createElement("span");
-        label.textContent = fareText ?? shortMode;
-        el.appendChild(label);
-      }
+      el.appendChild(svg);
 
       if (isSelected) {
-        el.style.transform = "scale(1.06)";
+        el.style.transform = "scale(1.08)";
       }
 
       el.addEventListener("click", (ev) => {
@@ -323,7 +312,7 @@ export function TransitMap({
         onSelectPinRef.current(pin);
       });
 
-      const marker = new maplibregl.Marker({ element: el })
+      const marker = new maplibregl.Marker({ element: el, anchor: "bottom" })
         .setLngLat([lng, lat])
         .addTo(map);
       markersRef.current.push(marker);

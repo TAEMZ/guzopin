@@ -25,13 +25,26 @@ class NotificationPollingService {
       const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
       const initSettings = InitializationSettings(android: androidSettings);
       await _plugin.initialize(initSettings);
+      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await androidPlugin?.requestNotificationsPermission();
+      await androidPlugin?.createNotificationChannel(
+        const AndroidNotificationChannel(
+          'guzopin_alerts',
+          'GuzoPin Transit Alerts',
+          description: 'Followed commuter and route notifications',
+          importance: Importance.max,
+          playSound: true,
+          enableVibration: true,
+        ),
+      );
       _initialized = true;
     } catch (_) {
       // Safe no-op in headless test environments without Android platform channels.
     }
   }
 
-  void startPolling({Duration interval = const Duration(seconds: 45)}) {
+  void startPolling({Duration interval = const Duration(seconds: 20)}) {
     _timer?.cancel();
     _timer = Timer.periodic(interval, (_) => pollNow());
   }
@@ -75,8 +88,11 @@ class NotificationPollingService {
         'guzopin_alerts',
         'GuzoPin Transit Alerts',
         channelDescription: 'Followed commuter and route notifications',
-        importance: Importance.high,
-        priority: Priority.high,
+        importance: Importance.max,
+        priority: Priority.max,
+        playSound: true,
+        enableVibration: true,
+        category: AndroidNotificationCategory.message,
       );
       const details = NotificationDetails(android: androidDetails);
       await _plugin.show(

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:vector_map_tiles/vector_map_tiles.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/ethiopian_cities.dart';
@@ -50,6 +51,8 @@ class MapHomeScreen extends StatefulWidget {
 
 class _MapHomeScreenState extends State<MapHomeScreen> {
   final MapController _mapController = MapController();
+  final DraggableScrollableController _sheetController =
+      DraggableScrollableController();
   final TextEditingController _fromCtrl = TextEditingController();
   final TextEditingController _toCtrl = TextEditingController();
 
@@ -66,7 +69,10 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   bool _isOffline = false;
   bool _loading = false;
-  bool _useSatelliteLayer = true;
+  bool _useSatelliteLayer = false;
+  Style? _gebetaVectorStyle;
+  Style? _gebetaSatelliteStyle;
+  double _sheetFraction = 0.28;
   String? _selectedPinId;
   DateTime? _cachedAt;
   int _pendingQueueCount = 0;
@@ -90,11 +96,22 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       }
     };
 
+    _sheetController.addListener(_onSheetChanged);
     _bootstrap();
+  }
+
+  void _onSheetChanged() {
+    if (!_sheetController.isAttached || !mounted) return;
+    final next = _sheetController.size.clamp(0.14, 0.72);
+    if ((next - _sheetFraction).abs() > 0.01) {
+      setState(() => _sheetFraction = next);
+    }
   }
 
   @override
   void dispose() {
+    _sheetController.removeListener(_onSheetChanged);
+    _sheetController.dispose();
     _fromCtrl.dispose();
     _toCtrl.dispose();
     super.dispose();
@@ -105,6 +122,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     await _centerOnGps(moveMap: true, autoSelectCity: true);
     await _loadCities();
     await _loadFollows();
+    _loadGebetaVectorStyles();
     await _refreshNearby();
     await widget.notificationService.pollNow(showLocalAlerts: false);
   }
@@ -431,6 +449,30 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   }
 
+  Future<void> _loadGebetaVectorStyles() async {
+    final base = widget.apiClient.baseUrl.replaceAll(RegExp(r'/+$'), '');
+    try {
+      final vectorStyle = await StyleReader(
+        uri: '$base/api/map/style?kind=standard&absolute=1',
+      ).read();
+      if (mounted) {
+        setState(() => _gebetaVectorStyle = vectorStyle);
+      }
+    } catch (_) {
+      // Fall back to OSM raster tiles if vector style cannot be loaded
+    }
+    try {
+      final satStyle = await StyleReader(
+        uri: '$base/api/map/style?kind=raster&absolute=1',
+      ).read();
+      if (mounted) {
+        setState(() => _gebetaSatelliteStyle = satStyle);
+      }
+    } catch (_) {
+      // Satellite raster imagery still renders without vector labels if offline
+    }
+  }
+
   Future<void> _loadFollows() async {
     final creds = widget.apiClient.cache.getAuthCredentials();
     if (creds.deviceToken == null || creds.deviceToken!.isEmpty) {
@@ -677,6 +719,13 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             options: MapOptions(
               initialCenter: _center,
               initialZoom: _activeCity.defaultZoom,
+              onTap: (_, latLng) {
+                HapticFeedback.selectionClick();
+                _openQuickPost(
+                  overrideLat: latLng.latitude,
+                  overrideLng: latLng.longitude,
+                );
+              },
               onPositionChanged: (camera, hasGesture) {
                 if (hasGesture) {
                   _center = camera.center;
@@ -684,7 +733,29 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               },
             ),
             children: [
-              if (isDark && !_useSatelliteLayer)
+              if (_useSatelliteLayer) ...[
+                TileLayer(
+                  key: ValueKey('sat-$tileUrl'),
+                  urlTemplate: tileUrl,
+                  userAgentPackageName: 'com.guzopin.app',
+                ),
+                if (_gebetaSatelliteStyle != null)
+                  VectorTileLayer(
+                    key: const ValueKey('gebeta-sat-labels'),
+                    theme: _gebetaSatelliteStyle!.theme,
+                    sprites: _gebetaSatelliteStyle!.sprites,
+                    tileProviders: _gebetaSatelliteStyle!.providers,
+                    maximumZoom: 18,
+                  ),
+              ] else if (_gebetaVectorStyle != null)
+                VectorTileLayer(
+                  key: const ValueKey('gebeta-vector'),
+                  theme: _gebetaVectorStyle!.theme,
+                  sprites: _gebetaVectorStyle!.sprites,
+                  tileProviders: _gebetaVectorStyle!.providers,
+                  maximumZoom: 18,
+                )
+              else if (isDark)
                 ColorFiltered(
                   colorFilter: const ColorFilter.matrix(<double>[
                     -0.9, 0, 0, 0, 235,
@@ -744,84 +815,87 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
                     return Marker(
                       point: LatLng(pin.location.lat, pin.location.lng),
-                      width: 128,
-                      height: 42,
-                      child: Center(
-                        child: GestureDetector(
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            _openPinDetail(pin);
-                          },
-                          child: AnimatedScale(
-                            scale: isSelected ? 1.08 : 1.0,
-                            duration: const Duration(milliseconds: 160),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: color,
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(
-                                  color: outlineColor,
-                                  width: isSelected ? 2.5 : 2,
+                      width: 120,
+                      height: 62,
+                      alignment: Alignment.bottomCenter,
+                      child: GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          _openPinDetail(pin);
+                        },
+                        child: AnimatedScale(
+                          scale: isSelected ? 1.12 : 1.0,
+                          duration: const Duration(milliseconds: 140),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
                                 ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(
-                                      isSelected ? 0.32 : 0.18,
-                                    ),
-                                    blurRadius: isSelected ? 8 : 4,
-                                    offset: Offset(0, isSelected ? 3 : 2),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? const Color(0xFFEA4335)
+                                      : cardBg,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? GuzoPinColors.pureWhite
+                                        : const Color(0xFFEA4335),
+                                    width: 1.4,
                                   ),
-                                ],
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.22),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 1.5),
+                                    ),
+                                  ],
+                                ),
+                                child: Text(
+                                  pillText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? GuzoPinColors.pureWhite
+                                        : textColor,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    fontFeatures: GuzoPinTheme.tabularNums,
+                                  ),
+                                ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+                              Stack(
+                                alignment: const Alignment(0, -0.22),
                                 children: [
-                                  if (isAlert)
-                                    Container(
-                                      width: 15,
-                                      height: 15,
-                                      alignment: Alignment.center,
-                                      decoration: const BoxDecoration(
-                                        color: GuzoPinColors.pureWhite,
-                                        shape: BoxShape.circle,
+                                  Icon(
+                                    Icons.location_on,
+                                    color: isAlert
+                                        ? const Color(0xFFD93025)
+                                        : const Color(0xFFEA4335),
+                                    size: isSelected ? 38 : 32,
+                                    shadows: [
+                                      Shadow(
+                                        color: Colors.black.withOpacity(0.35),
+                                        blurRadius: 4,
+                                        offset: const Offset(0, 2),
                                       ),
-                                      child: Text(
-                                        '!',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w900,
-                                          color: color,
-                                          height: 1.0,
-                                        ),
-                                      ),
-                                    )
-                                  else
-                                    Icon(
-                                      transportModeIcon(pin.transportType),
+                                    ],
+                                  ),
+                                  Container(
+                                    width: isSelected ? 10 : 8,
+                                    height: isSelected ? 10 : 8,
+                                    decoration: const BoxDecoration(
                                       color: GuzoPinColors.pureWhite,
-                                      size: 14,
-                                    ),
-                                  const SizedBox(width: 5),
-                                  Flexible(
-                                    child: Text(
-                                      pillText,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: GuzoPinColors.pureWhite,
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w800,
-                                        fontFeatures: GuzoPinTheme.tabularNums,
-                                      ),
+                                      shape: BoxShape.circle,
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
+                            ],
                           ),
                         ),
                       ),
@@ -1239,10 +1313,10 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             ),
           ),
 
-          // Frosted-glass GPS + Vector / Satellite (Gebeta) switcher
+          // Frosted-glass GPS + Gebeta Vector / Satellite switcher (moves up with Nearby Spots)
           Positioned(
             right: 12,
-            bottom: MediaQuery.of(context).size.height * 0.30,
+            bottom: MediaQuery.of(context).size.height * _sheetFraction + 12,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
@@ -1279,8 +1353,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                         children: [
                           _SegmentChip(
                             label: widget.lang == AppLang.am
-                                ? 'ኦፕንስትሪት'
-                                : 'OpenStreet',
+                                ? 'ቬክተር'
+                                : 'Vector',
                             selected: !_useSatelliteLayer,
                             textColor: textColor,
                             onTap: () {
@@ -1289,7 +1363,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                             },
                           ),
                           _SegmentChip(
-                            label: strings.gebetaLayer,
+                            label: widget.lang == AppLang.am
+                                ? 'ሳተላይት'
+                                : 'Satellite',
                             selected: _useSatelliteLayer,
                             textColor: textColor,
                             onTap: () {
@@ -1308,6 +1384,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
           // Bottom sheet list of nearby pins & transfer hubs
           DraggableScrollableSheet(
+            controller: _sheetController,
             initialChildSize: 0.28,
             minChildSize: 0.14,
             maxChildSize: 0.72,

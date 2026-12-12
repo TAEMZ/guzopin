@@ -62,7 +62,10 @@ function buildGebetaRasterStyle() {
   };
 }
 
-function rewriteGebetaTileUrls(style: Record<string, unknown>): Record<string, unknown> {
+function rewriteGebetaTileUrls(
+  style: Record<string, unknown>,
+  basePrefix = ""
+): Record<string, unknown> {
   const sources = style.sources;
   if (!sources || typeof sources !== "object") return style;
 
@@ -75,7 +78,7 @@ function rewriteGebetaTileUrls(style: Record<string, unknown>): Record<string, u
           typeof tileUrl === "string"
             ? tileUrl.replace(
                 /^https?:\/\/tiles\.gebeta\.app\/tiles\//,
-                "/api/map/tiles/"
+                `${basePrefix}/api/map/tiles/`
               )
             : tileUrl
         );
@@ -93,9 +96,14 @@ function rewriteGebetaTileUrls(style: Record<string, unknown>): Record<string, u
 }
 
 export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
+  const url = new URL(req.url);
+  const { searchParams } = url;
   const kind = searchParams.get("kind") === "raster" ? "raster" : "standard";
   const theme = searchParams.get("theme") === "dark" ? "dark" : "light";
+  const absolute = searchParams.get("absolute") === "1";
+  const proto = req.headers.get("x-forwarded-proto") || url.protocol.replace(":", "") || "https";
+  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || url.host;
+  const basePrefix = absolute && host ? `${proto}://${host}` : "";
 
   const apiKey = process.env.GEBETA_API_KEY?.trim();
   if (!apiKey) {
@@ -112,7 +120,7 @@ export async function GET(req: Request) {
 
     if (res.ok) {
       const styleJson = (await res.json()) as Record<string, unknown>;
-      return NextResponse.json(rewriteGebetaTileUrls(styleJson), {
+      return NextResponse.json(rewriteGebetaTileUrls(styleJson, basePrefix), {
         headers: { "Cache-Control": "public, max-age=3600" },
       });
     }
