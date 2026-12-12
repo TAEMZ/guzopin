@@ -343,13 +343,15 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         lng: postLng,
         citySlug: _activeCity.slug,
         lang: widget.lang,
-        onSubmitted: (createdPin, queuedOffline) {
+        onSubmitted: (createdPin, queuedOffline) async {
           setState(() {
+            _pinHereDismissed = true;
             if (createdPin != null) {
               _pins = [createdPin, ..._pins];
             }
             _pendingQueueCount = widget.apiClient.cache.getPendingQueue().length;
           });
+          await widget.apiClient.cache.setPinHerePromptDismissed(true);
           if (queuedOffline && mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
@@ -535,8 +537,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     final mutedColor = isDark ? GuzoPinColors.nightMuted : GuzoPinColors.mutedInk;
 
     return Scaffold(
-      body: Stack(
-        children: [
+      body: SafeArea(
+        top: true,
+        bottom: true,
+        child: Stack(
+          children: [
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
@@ -1123,6 +1128,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               ),
             ),
         ],
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openQuickPost(),
@@ -1185,7 +1191,12 @@ class _CitySwitcherSheetState extends State<_CitySwitcherSheet> {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
         border: Border(top: BorderSide(color: borderColor, width: 1)),
       ),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        16 + MediaQuery.of(context).padding.bottom,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

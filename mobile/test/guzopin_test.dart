@@ -14,6 +14,7 @@ import 'package:guzopin_mobile/storage/local_cache.dart';
 import 'package:guzopin_mobile/theme/guzopin_theme.dart';
 import 'package:guzopin_mobile/utils/ethiopian_calendar.dart';
 import 'package:guzopin_mobile/widgets/pin_detail_sheet.dart';
+import 'package:guzopin_mobile/widgets/profile_onboarding_dialog.dart';
 
 void main() {
   group('JSON Contract Parity', () {
@@ -630,6 +631,48 @@ void main() {
       final pack = await cache.readCityPack('hawassa', now: now);
       expect(pack.pins.length, 1);
       expect(pack.pins.first.citySlug, 'hawassa');
+    });
+
+    testWidgets(
+        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 2',
+        (tester) async {
+      final cache = await LocalCache.create();
+      final mockHttp = MockClient((request) async {
+        expect(request.url.path, '/api/app/latest');
+        return http.Response(
+          jsonEncode({
+            'version': '2.1.0',
+            'versionCode': 3,
+            'buildDate': '2026-12-13',
+            'sizeBytes': 25000000,
+            'downloadUrl': '/api/app/apk',
+            'githubReleaseUrl': 'https://github.com/example/releases/latest',
+            'releaseNotes': 'Bug fixes',
+            'available': true,
+          }),
+          200,
+        );
+      });
+
+      final api = GuzoPinApiClient(cache: cache, httpClient: mockHttp);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GuzoPinTheme.light(),
+          home: Scaffold(
+            body: ProfileOnboardingDialog(
+              apiClient: api,
+              onAuthChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Check APK update'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Download & Install Update'), findsOneWidget);
+      expect(find.textContaining('Update available: v2.1.0'), findsOneWidget);
     });
   });
 }

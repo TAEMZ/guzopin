@@ -148,17 +148,23 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
     final borderColor = isDark ? GuzoPinColors.nightBorder : GuzoPinColors.borderSlate;
     final textColor = isDark ? GuzoPinColors.nightText : GuzoPinColors.asphaltInk;
     final mutedColor = isDark ? GuzoPinColors.nightMuted : GuzoPinColors.mutedInk;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final mediaQuery = MediaQuery.of(context);
+    final bottomInset = mediaQuery.viewInsets.bottom;
+    final bottomSafe = mediaQuery.padding.bottom;
+    final bottomPadding = bottomInset > 0 ? bottomInset : bottomSafe;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: sheetBg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-        border: Border(
-          top: BorderSide(color: borderColor, width: 1),
+    return SafeArea(
+      top: true,
+      bottom: false,
+      child: Container(
+        decoration: BoxDecoration(
+          color: sheetBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+          border: Border(
+            top: BorderSide(color: borderColor, width: 1),
+          ),
         ),
-      ),
-      padding: EdgeInsets.fromLTRB(18, 12, 18, 18 + bottomInset),
+        padding: EdgeInsets.fromLTRB(18, 12, 18, 18 + bottomPadding),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -393,6 +399,7 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

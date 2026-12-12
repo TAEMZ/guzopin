@@ -107,15 +107,20 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
       useEthiopianCalendar: widget.ethCalendarEnabled,
     );
 
-    return Container(
-      decoration: BoxDecoration(
-        color: sheetBg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-        border: Border(
-          top: BorderSide(color: borderColor, width: 1),
+    final bottomSafe = MediaQuery.of(context).padding.bottom;
+
+    return SafeArea(
+      top: true,
+      bottom: false,
+      child: Container(
+        decoration: BoxDecoration(
+          color: sheetBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+          border: Border(
+            top: BorderSide(color: borderColor, width: 1),
+          ),
         ),
-      ),
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+        padding: EdgeInsets.fromLTRB(18, 12, 18, 24 + bottomSafe),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -449,6 +454,7 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

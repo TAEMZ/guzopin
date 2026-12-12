@@ -770,6 +770,8 @@ export function GuzoPinApp() {
     setSelectedPin(res.pin);
     setCenter(res.pin.location.coordinates);
     setPickedCoords(null);
+    setShowPinHerePrompt(false);
+    savePinHereDismissed();
     showToast(
       payload.kind === "live_alert" ? t.alertPublished : t.spotPublished
     );
@@ -1142,7 +1144,7 @@ export function GuzoPinApp() {
         <div
           role="region"
           aria-label={t.pinHereQuestion}
-          className="fixed bottom-20 left-3 right-3 z-30 mx-auto flex max-w-md items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-2.5 md:bottom-6 md:left-[404px] md:right-auto"
+          className="fixed bottom-24 left-3 right-3 z-30 mx-auto flex max-w-md items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-2.5 md:bottom-6 md:left-[404px] md:right-auto"
         >
           <span className="text-xs font-semibold text-[var(--text-primary)]">
             {t.pinHereQuestion}
@@ -1180,7 +1182,7 @@ export function GuzoPinApp() {
         <button
           type="button"
           onClick={() => handleOpenQuickPost()}
-          className={`fixed bottom-20 right-4 z-30 items-center gap-1.5 rounded-xl border border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)] px-4 py-3 text-sm font-semibold text-white hover:opacity-90 md:bottom-6 md:right-6 md:inline-flex ${
+          className={`fixed bottom-24 right-4 z-30 items-center gap-1.5 rounded-xl border border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)] px-4 py-3 text-sm font-semibold text-white hover:opacity-90 md:bottom-6 md:right-6 md:inline-flex ${
             mobileSheetState === "collapsed" ? "inline-flex" : "hidden"
           }`}
         >

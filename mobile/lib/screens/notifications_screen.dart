@@ -116,8 +116,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _fetch,
+      body: SafeArea(
+        top: false,
+        bottom: true,
+        child: RefreshIndicator(
+          onRefresh: _fetch,
         child: _items.isEmpty
             ? ListView(
                 padding: const EdgeInsets.all(24),
@@ -206,6 +209,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   );
                 },
               ),
+        ),
       ),
     );
   }

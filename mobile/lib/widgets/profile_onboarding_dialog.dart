@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/ethiopian_cities.dart';
@@ -39,6 +40,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
+  static const int currentVersionCode = 2;
+
   late final TextEditingController _usernameCtrl;
   late final TextEditingController _cityCtrl;
   late final TextEditingController _baseUrlCtrl;
@@ -49,6 +52,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
   String? _error;
   PublicUser? _profile;
   String? _updateStatus;
+  AppReleaseInfo? _latestRelease;
 
   @override
   void initState() {
@@ -143,20 +147,51 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
   }
 
   Future<void> _checkApkUpdate() async {
-    setState(() => _updateStatus = '...');
+    setState(() {
+      _updateStatus = '...';
+      _latestRelease = null;
+      _error = null;
+    });
     try {
+      await widget.apiClient.cache.setApiBaseUrl(_baseUrlCtrl.text);
       final info = await widget.apiClient.getLatestAppRelease();
       if (mounted) {
         setState(() {
-          _updateStatus = info.available
-              ? 'Latest: v${info.version} (${info.buildDate})'
-              : 'Up to date (v${info.version})';
+          _latestRelease = info;
+          if (info.versionCode > currentVersionCode) {
+            _updateStatus = 'Update available: v${info.version} (${info.buildDate})';
+          } else if (info.available) {
+            _updateStatus = 'Latest: v${info.version} (${info.buildDate})';
+          } else {
+            _updateStatus = 'Up to date (v${info.version})';
+          }
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() => _updateStatus = AppStrings.of(_lang).offlineError);
       }
+    }
+  }
+
+  Future<void> _launchApkUpdate(AppReleaseInfo info) async {
+    final rawUrl = info.downloadUrl.trim();
+    if (rawUrl.isEmpty) {
+      if (mounted) {
+        setState(() => _error = 'Update download URL is empty.');
+      }
+      return;
+    }
+
+    final base = widget.apiClient.baseUrl.replaceAll(RegExp(r'/+$'), '');
+    final fullUrl = rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
+        ? rawUrl
+        : '$base${rawUrl.startsWith('/') ? rawUrl : '/$rawUrl'}';
+
+    final uri = Uri.parse(fullUrl);
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) {
+      setState(() => _error = 'Could not open update URL: $fullUrl');
     }
   }
 
@@ -367,6 +402,21 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                   ),
               ],
             ),
+            if (_latestRelease != null &&
+                (_latestRelease!.versionCode > currentVersionCode ||
+                    (_latestRelease!.available &&
+                        _latestRelease!.downloadUrl.isNotEmpty))) ...[
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: () => _launchApkUpdate(_latestRelease!),
+                icon: const Icon(Icons.download_for_offline_outlined, size: 18),
+                label: const Text('Download & Install Update'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: GuzoPinColors.minibusCobalt,
+                  side: const BorderSide(color: GuzoPinColors.minibusCobalt),
+                ),
+              ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 8),
               Text(

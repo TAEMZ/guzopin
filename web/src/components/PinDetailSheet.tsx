@@ -122,22 +122,20 @@ export function PinDetailSheet({
     };
   }, [selectedPin, activeCity.slug]);
 
-  const cycleMobileHeight = () => {
-    const next: MobileSheetState =
-      mobileState === "collapsed"
-        ? "half"
-        : mobileState === "half"
-          ? "full"
-          : "collapsed";
-    setMobileState(next);
+  const expandMobileSheet = () => {
+    setMobileState(mobileState === "collapsed" ? "half" : "full");
+  };
+
+  const collapseMobileSheet = () => {
+    setMobileState(mobileState === "full" ? "half" : "collapsed");
   };
 
   const mobileHeightClass =
     mobileState === "collapsed"
-      ? "h-[64px]"
+      ? "min-h-[78px] pb-[max(12px,env(safe-area-inset-bottom))]"
       : mobileState === "half"
-        ? "h-[46dvh]"
-        : "h-[74dvh]";
+        ? "h-[48dvh] pb-[env(safe-area-inset-bottom)]"
+        : "h-[76dvh] pb-[env(safe-area-inset-bottom)]";
 
   const handleReact = async (pinId: string, type: ReactionType) => {
     setReactingType(type);
@@ -210,10 +208,12 @@ export function PinDetailSheet({
       className={`fixed bottom-0 left-0 right-0 z-20 flex flex-col border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] transition-[height] duration-200 md:bottom-4 md:left-4 md:right-auto md:top-[164px] md:h-auto md:w-[380px] md:rounded-xl md:border ${mobileHeightClass}`}
     >
       {/* Mobile drag/toggle handle + quick Pin button */}
-      <div className="flex w-full items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-2.5 md:hidden">
+      <div className="flex w-full items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-3 md:hidden">
         <button
           type="button"
-          onClick={cycleMobileHeight}
+          onClick={() =>
+            setMobileState(mobileState === "collapsed" ? "half" : "collapsed")
+          }
           className="flex min-w-0 flex-1 items-center gap-2 text-left"
         >
           <span className="h-1.5 w-8 shrink-0 rounded-full bg-[var(--text-muted)]/40" />
@@ -227,24 +227,41 @@ export function PinDetailSheet({
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={() => onOpenQuickPost()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenQuickPost();
+            }}
             className="inline-flex items-center gap-1 rounded-lg border border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)] px-2.5 py-1 text-xs font-semibold text-white hover:opacity-90"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{t.pinShort}</span>
           </button>
-          <button
-            type="button"
-            onClick={cycleMobileHeight}
-            aria-label={t.nearbySpots}
-            className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1 text-[var(--text-secondary)]"
-          >
-            {mobileState === "collapsed" ? (
+          {mobileState !== "full" && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                expandMobileSheet();
+              }}
+              aria-label="Expand sheet"
+              className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--text-secondary)]"
+            >
               <ChevronUp className="h-4 w-4" />
-            ) : (
+            </button>
+          )}
+          {mobileState !== "collapsed" && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                collapseMobileSheet();
+              }}
+              aria-label="Collapse sheet"
+              className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--text-secondary)]"
+            >
               <ChevronDown className="h-4 w-4" />
-            )}
-          </button>
+            </button>
+          )}
         </div>
       </div>
 

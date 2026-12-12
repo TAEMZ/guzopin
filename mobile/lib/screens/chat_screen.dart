@@ -146,8 +146,11 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Divider(),
         ),
       ),
-      body: Column(
-        children: [
+      body: SafeArea(
+        top: false,
+        bottom: true,
+        child: Column(
+          children: [
           if (_error != null)
             Container(
               width: double.infinity,
@@ -321,6 +324,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
