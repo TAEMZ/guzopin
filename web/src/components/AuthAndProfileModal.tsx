@@ -6,6 +6,8 @@ import {
   BellRing,
   Calendar,
   Download,
+  Eye,
+  EyeOff,
   Globe,
   LogOut,
   Moon,
@@ -76,6 +78,8 @@ export function AuthAndProfileModal({
   const t = getStrings(lang);
 
   const [username, setUsername] = useState("");
+  const [passphrase, setPassphrase] = useState("");
+  const [showPassphrase, setShowPassphrase] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [city, setCity] = useState(activeCity.name);
   const [loading, setLoading] = useState(false);
@@ -95,6 +99,7 @@ export function AuthAndProfileModal({
     if (!open) return;
     setError(null);
     setInspectError(null);
+    setShowPassphrase(false);
 
     if (inspectUsername) {
       setProfile(null);
@@ -132,6 +137,10 @@ export function AuthAndProfileModal({
       setError(t.errInvalidUsername);
       return;
     }
+    if (passphrase.trim().length < 4) {
+      setError(t.passphraseMinLen);
+      return;
+    }
 
     const generatedToken =
       typeof crypto !== "undefined" && crypto.randomUUID
@@ -142,6 +151,7 @@ export function AuthAndProfileModal({
     try {
       const res = await quickAuth({
         username: cleaned,
+        passphrase,
         displayName: displayName.trim() || cleaned,
         city,
         deviceToken: generatedToken,
@@ -424,6 +434,46 @@ export function AuthAndProfileModal({
                       className="w-full bg-transparent px-1.5 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="auth-passphrase"
+                    className="block text-xs font-semibold text-[var(--text-primary)]"
+                  >
+                    {t.passphraseLabel}
+                  </label>
+                  <div className="mt-1 flex items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 focus-within:border-[var(--minibus-cobalt)]">
+                    <input
+                      id="auth-passphrase"
+                      type={showPassphrase ? "text" : "password"}
+                      value={passphrase}
+                      onChange={(e) => setPassphrase(e.target.value)}
+                      placeholder="••••"
+                      minLength={4}
+                      required
+                      autoComplete="current-password"
+                      className="w-full bg-transparent py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassphrase((v) => !v)}
+                      aria-label={
+                        showPassphrase ? "Hide passphrase" : "Show passphrase"
+                      }
+                      aria-pressed={showPassphrase}
+                      className="ml-2 rounded p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--minibus-cobalt)]"
+                    >
+                      {showPassphrase ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                    {t.passphraseHint}
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">

@@ -589,6 +589,43 @@ void main() {
       expect(res.user.city, 'Hawassa');
     });
 
+    test('quickAuth sends passphrase when provided', () async {
+      final cache = await LocalCache.create();
+      final mockHttp = MockClient((request) async {
+        expect(request.url.path, '/api/auth/quick');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['username'], 'abebe_commuter');
+        expect(body['passphrase'], 'taxi1234');
+        return http.Response(
+          jsonEncode({
+            'user': {
+              'username': 'abebe_commuter',
+              'displayName': 'abebe_commuter',
+              'city': 'Addis Ababa',
+              'trustScore': 50,
+              'tier': 'New Commuter',
+              'stats': {
+                'pinsCreated': 0,
+                'likesReceived': 0,
+                'dislikesReceived': 0,
+              },
+              'createdAt': '2026-12-12T00:00:00.000Z',
+            },
+            'deviceToken': 'tok-abebe',
+          }),
+          200,
+        );
+      });
+
+      final api = GuzoPinApiClient(cache: cache, httpClient: mockHttp);
+      final res = await api.quickAuth(
+        username: 'abebe_commuter',
+        city: 'Addis Ababa',
+        passphrase: 'taxi1234',
+      );
+      expect(res.user.username, 'abebe_commuter');
+    });
+
     test('stores Phase 2 preferences and purges expired alerts in city packs',
         () async {
       final cache = await LocalCache.create();
@@ -636,7 +673,7 @@ void main() {
     });
 
     testWidgets(
-        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 3 and runs in-app updater',
+        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 4 and runs in-app updater',
         (tester) async {
       final cache = await LocalCache.create();
 
@@ -645,7 +682,7 @@ void main() {
           return http.Response(
             jsonEncode({
               'version': '2.1.0',
-              'versionCode': 4,
+              'versionCode': 5,
               'buildDate': '2026-12-13',
               'sizeBytes': 25000000,
               'downloadUrl': '/api/app/apk',
@@ -684,7 +721,7 @@ void main() {
         ),
       );
 
-      expect(find.text('v2.0.1'), findsOneWidget);
+      expect(find.text('v2.0.2'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Check APK update'));
       await tester.tap(find.text('Check APK update'));
@@ -704,6 +741,55 @@ void main() {
         find.text('Installer opened. Tap Install to finish.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets(
+        'ProfileOnboardingDialog shows Latest up to date (v2.0.2) and hides Download button when versionCode <= 4',
+        (tester) async {
+      final cache = await LocalCache.create();
+
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/app/latest') {
+          return http.Response(
+            jsonEncode({
+              'version': '2.0.2',
+              'versionCode': 4,
+              'buildDate': '2026-12-12',
+              'sizeBytes': 25000000,
+              'downloadUrl': '/api/app/apk',
+              'githubReleaseUrl': 'https://github.com/example/releases/latest',
+              'releaseNotes': 'Current release',
+              'available': true,
+            }),
+            200,
+          );
+        }
+        fail('Unexpected request path: ${request.url.path}');
+      });
+
+      final api = GuzoPinApiClient(cache: cache, httpClient: mockHttp);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GuzoPinTheme.light(),
+          home: Scaffold(
+            body: ProfileOnboardingDialog(
+              apiClient: api,
+              onAuthChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('v2.0.2'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Check APK update'));
+      await tester.tap(find.text('Check APK update'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('Latest up to date (v2.0.2)'), findsOneWidget);
+      expect(find.text('Download & Install Update'), findsNothing);
     });
 
     test('ApkUpdater streams APK, reports progress, and surfaces permission errors',

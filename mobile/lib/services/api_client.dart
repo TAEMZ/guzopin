@@ -63,6 +63,7 @@ class GuzoPinApiClient {
     double? lat,
     double? lng,
     String? deviceToken,
+    String? passphrase,
   }) async {
     final tokenToSend = deviceToken ?? LocalCache.generateUuidV4();
     final uri = Uri.parse('$baseUrl/api/auth/quick');
@@ -77,6 +78,8 @@ class GuzoPinApiClient {
             if (lat != null) 'lat': lat,
             if (lng != null) 'lng': lng,
             'deviceToken': tokenToSend,
+            if (passphrase != null && passphrase.isNotEmpty)
+              'passphrase': passphrase,
           }),
         )
         .timeout(timeout);

@@ -14,6 +14,7 @@ export interface UserDoc {
   city: string;
   preferredLang?: AppLang;
   deviceTokenHash: string;
+  passphraseHash?: string;
   trustScore: number;
   tier: UserTier;
   stats: {
@@ -27,6 +28,13 @@ export interface UserDoc {
 
 export function hashDeviceToken(token: string): string {
   return crypto.createHash("sha256").update(token, "utf8").digest("hex");
+}
+
+export function hashPassphrase(username: string, passphrase: string): string {
+  return crypto
+    .createHash("sha256")
+    .update(`guzopin:pass:${username}:${passphrase}`, "utf8")
+    .digest("hex");
 }
 
 function safeEqualHex(a: string, b: string): boolean {
@@ -56,6 +64,7 @@ export interface QuickAuthOptions {
   lat?: number;
   lng?: number;
   preferredLang?: AppLang;
+  passphrase?: string;
 }
 
 export async function quickAuth(
@@ -86,23 +95,50 @@ export async function quickAuth(
   const cleanDisplayName = displayName?.trim() || normalizedUsername;
   const cleanToken = providedToken?.trim();
   const preferredLang: AppLang = options?.preferredLang === "am" ? "am" : "en";
+  const rawPassphrase =
+    typeof options?.passphrase === "string" ? options.passphrase.trim() : "";
+  if (rawPassphrase.length > 0 && rawPassphrase.length < 4) {
+    throw new HttpError(400, "Passphrase must be at least 4 characters");
+  }
+  const cleanPassphrase = rawPassphrase.length > 0 ? rawPassphrase : undefined;
 
   const db = await getDb();
   const users = db.collection<UserDoc>("users");
 
   const existing = await users.findOne({ username: normalizedUsername });
   if (existing) {
-    if (!cleanToken) {
-      throw new HttpError(409, "Username already claimed");
+    if (cleanToken && safeEqualHex(hashDeviceToken(cleanToken), existing.deviceTokenHash)) {
+      return {
+        user: toPublicUser(existing),
+        deviceToken: cleanToken,
+      };
     }
-    const tokenHash = hashDeviceToken(cleanToken);
-    if (!safeEqualHex(tokenHash, existing.deviceTokenHash)) {
-      throw new HttpError(409, "Username already claimed");
+
+    if (cleanPassphrase) {
+      if (!existing.passphraseHash) {
+        throw new HttpError(409, "Username already claimed without a passphrase");
+      }
+      if (!safeEqualHex(hashPassphrase(normalizedUsername, cleanPassphrase), existing.passphraseHash)) {
+        throw new HttpError(401, "Incorrect passphrase");
+      }
+      const newToken = crypto.randomBytes(32).toString("hex");
+      const newTokenHash = hashDeviceToken(newToken);
+      await users.updateOne(
+        { _id: existing._id },
+        { $set: { deviceTokenHash: newTokenHash, updatedAt: new Date() } }
+      );
+      return {
+        user: toPublicUser(existing),
+        deviceToken: newToken,
+      };
     }
-    return {
-      user: toPublicUser(existing),
-      deviceToken: cleanToken,
-    };
+
+    throw new HttpError(
+      409,
+      existing.passphraseHash
+        ? "Username already exists — enter your passphrase to log in"
+        : "Username already claimed"
+    );
   }
 
   const deviceToken = cleanToken || crypto.randomBytes(32).toString("hex");
@@ -115,6 +151,9 @@ export async function quickAuth(
     city: cleanCity,
     preferredLang,
     deviceTokenHash,
+    ...(cleanPassphrase
+      ? { passphraseHash: hashPassphrase(normalizedUsername, cleanPassphrase) }
+      : {}),
     trustScore: 50,
     tier: "New Commuter",
     stats: {

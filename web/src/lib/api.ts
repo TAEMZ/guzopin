@@ -65,6 +65,7 @@ export interface QuickAuthResponse {
 
 export function quickAuth(payload: {
   username: string;
+  passphrase?: string;
   displayName?: string;
   city?: string;
   deviceToken?: string;

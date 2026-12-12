@@ -86,6 +86,14 @@ class AppStrings {
       ? 'ከመስመር ውጭ ነዎት — መረጃው በአካባቢ መሸጎጫ ላይ ነው።'
       : 'Offline — showing cached data.';
   String get checkUpdate => isAm ? 'አዲስ ስሪት ይፈትሹ' : 'Check APK update';
+  String get passphraseLabel =>
+      isAm ? 'የይለፍ ሐረግ (አማራጭ)' : 'Passphrase (optional)';
+  String get passphraseHint => isAm
+      ? 'ቢያንስ 4 ቁምፊዎች (ለመግባት/መመዝገብ)'
+      : '4+ chars to register or log back in';
+  String get passphraseTooShort => isAm
+      ? 'የይለፍ ሐረግ ቢያንስ 4 ቁምፊዎች መሆን አለበት።'
+      : 'Passphrase must be at least 4 characters.';
 
   String transportLabel(TransportType type) {
     if (!isAm) return type.label;

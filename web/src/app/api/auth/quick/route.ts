@@ -13,6 +13,7 @@ export async function POST(req: Request) {
       lat?: number;
       lng?: number;
       preferredLang?: AppLang;
+      passphrase?: string;
     }>(req);
 
     const lat = typeof body.lat === "number" ? body.lat : Number(body.lat);
@@ -27,6 +28,7 @@ export async function POST(req: Request) {
         lat: Number.isFinite(lat) ? lat : undefined,
         lng: Number.isFinite(lng) ? lng : undefined,
         preferredLang: body.preferredLang,
+        passphrase: body.passphrase,
       }
     );
 

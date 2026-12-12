@@ -700,6 +700,91 @@ async function run() {
   assert.equal(subDel.status, 200);
   assert.equal(subDel.data.deletedCount, 1);
 
+  console.log("24. Testing passphrase register, sign-out, wrong passphrase 401, and re-login...");
+  const passUsername = `pass_${runId}`;
+  const passSecret = "bole2026";
+
+  const shortPassRes = await api("/api/auth/quick", {
+    method: "POST",
+    body: JSON.stringify({
+      username: passUsername,
+      city: "Addis Ababa",
+      passphrase: "abc",
+    }),
+  });
+  assert.equal(shortPassRes.status, 400);
+
+  const passReg = await api<{
+    user: { username: string };
+    deviceToken: string;
+  }>("/api/auth/quick", {
+    method: "POST",
+    body: JSON.stringify({
+      username: passUsername,
+      city: "Addis Ababa",
+      passphrase: passSecret,
+    }),
+  });
+  assert.equal(passReg.status, 200);
+  assert.equal(passReg.data.user.username, passUsername);
+  const firstToken = passReg.data.deviceToken;
+  assert.ok(firstToken.length >= 32);
+
+  // Sign out / clear token: attempting login without passphrase -> 409
+  const noPassConflict = await api("/api/auth/quick", {
+    method: "POST",
+    body: JSON.stringify({ username: passUsername }),
+  });
+  assert.equal(noPassConflict.status, 409);
+
+  // Wrong passphrase -> 401
+  const wrongPass = await api("/api/auth/quick", {
+    method: "POST",
+    body: JSON.stringify({
+      username: passUsername,
+      passphrase: "wrong-passphrase",
+    }),
+  });
+  assert.equal(wrongPass.status, 401);
+
+  // Correct passphrase -> 200 with fresh deviceToken
+  const passLogin = await api<{
+    user: { username: string };
+    deviceToken: string;
+  }>("/api/auth/quick", {
+    method: "POST",
+    body: JSON.stringify({
+      username: passUsername,
+      passphrase: passSecret,
+    }),
+  });
+  assert.equal(passLogin.status, 200);
+  assert.equal(passLogin.data.user.username, passUsername);
+  const freshToken = passLogin.data.deviceToken;
+  assert.ok(freshToken.length >= 32);
+  assert.notEqual(freshToken, firstToken);
+
+  // Verify fresh token works on GET /api/follow and POST /api/pins
+  const followCheck = await api<{ follows: unknown[] }>("/api/follow", {
+    token: freshToken,
+  });
+  assert.equal(followCheck.status, 200);
+
+  const passPinRes = await api<{ pin: { id: string } }>("/api/pins", {
+    method: "POST",
+    token: freshToken,
+    body: JSON.stringify({
+      kind: "permanent",
+      lat: 9.0207,
+      lng: 38.8025,
+      fromPlace: "Megenagna",
+      toPlace: "Bole",
+      landmark: `Passphrase Stop ${runId}`,
+      transportType: "minibus",
+    }),
+  });
+  assert.equal(passPinRes.status, 201);
+
   console.log("ALL API INTEGRATION TESTS PASSED!");
 }
 

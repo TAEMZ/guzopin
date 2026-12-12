@@ -104,6 +104,9 @@ export interface UiStrings {
   quickSignInTitle: string;
   quickSignInBody: string;
   usernameLabel: string;
+  passphraseLabel: string;
+  passphraseHint: string;
+  passphraseMinLen: string;
   displayNameLabel: string;
   homeCityLabel: string;
   autoDetectedCity: (city: string) => string;
@@ -284,8 +287,11 @@ const EN_STRINGS: UiStrings = {
   tapMapHint: "Tap anywhere on the map to set the boarding spot location",
   cancel: "Cancel",
   quickSignInTitle: "Quick commuter sign-in",
-  quickSignInBody: "Pick a @username to pin boarding spots, confirm queues, and join city chat. No password needed.",
+  quickSignInBody: "Pick a @username and passphrase to pin boarding spots, confirm queues, and join city chat. New usernames set a passphrase; returning commuters log back in with it.",
   usernameLabel: "Username",
+  passphraseLabel: "Passphrase",
+  passphraseHint: "New username sets this passphrase; returning username logs back in with it.",
+  passphraseMinLen: "Passphrase must be at least 4 characters.",
   displayNameLabel: "Display name (optional)",
   homeCityLabel: "City",
   autoDetectedCity: (c) => `Detected via GPS: ${c}`,
@@ -461,8 +467,11 @@ const AM_STRINGS: UiStrings = {
   tapMapHint: "የመሳፈሪያ ቦታውን ለመምረጥ ካርታው ላይ ይንኩ",
   cancel: "ሰርዝ",
   quickSignInTitle: "ፈጣን የተጓዥ መግቢያ",
-  quickSignInBody: "ቦታ ለማስቀመጥ፣ ሰልፍ ለማረጋገጥ እና በከተማ ውይይት ለመሳተፍ @username ይምረጡ።",
+  quickSignInBody: "ቦታ ለማስቀመጥ፣ ሰልፍ ለማረጋገጥ እና በከተማ ውይይት ለመሳተፍ @username እና የይለፍ ቃል ይምረጡ። አዲስ ስም የይለፍ ቃል ያስቀምጣል፤ ነባር ተጓዦች በዚያው ይመለሳሉ።",
   usernameLabel: "መጠሪያ ስም",
+  passphraseLabel: "የይለፍ ቃል",
+  passphraseHint: "አዲስ መጠሪያ ስም የይለፍ ቃል ያስቀምጣል፤ ነባር ስም በዚያው ተመልሶ ይገባል።",
+  passphraseMinLen: "የይለፍ ቃል ቢያንስ 4 ቁምፊዎች መሆን አለበት።",
   displayNameLabel: "የሚታይ ስም (አማራጭ)",
   homeCityLabel: "ከተማ",
   autoDetectedCity: (c) => `በGPS የተገኘ: ${c}`,

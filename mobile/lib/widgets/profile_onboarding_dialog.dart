@@ -42,10 +42,11 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 3;
-  static const String currentVersionName = '2.0.1';
+  static const int currentVersionCode = 4;
+  static const String currentVersionName = '2.0.2';
 
   late final TextEditingController _usernameCtrl;
+  late final TextEditingController _passphraseCtrl;
   late final TextEditingController _cityCtrl;
   late final TextEditingController _baseUrlCtrl;
   late final ApkUpdater _apkUpdater;
@@ -53,6 +54,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
   late ThemeMode _themeMode;
   late bool _ethCalendarEnabled;
   bool _loading = false;
+  bool _obscurePassphrase = true;
   bool _downloadingApk = false;
   double? _downloadProgress;
   String? _downloadLabel;
@@ -77,6 +79,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
         : creds.city;
 
     _usernameCtrl = TextEditingController(text: creds.username ?? '');
+    _passphraseCtrl = TextEditingController();
     _cityCtrl = TextEditingController(text: defaultCity);
     _baseUrlCtrl = TextEditingController(
       text: widget.apiClient.cache.getApiBaseUrl(),
@@ -100,6 +103,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
   @override
   void dispose() {
     _usernameCtrl.dispose();
+    _passphraseCtrl.dispose();
     _cityCtrl.dispose();
     _baseUrlCtrl.dispose();
     super.dispose();
@@ -114,11 +118,16 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
 
   Future<void> _submitClaim() async {
     final username = _usernameCtrl.text.trim().replaceFirst('@', '');
+    final passphrase = _passphraseCtrl.text.trim();
     final city = _cityCtrl.text.trim().isEmpty
         ? 'Addis Ababa'
         : _cityCtrl.text.trim();
     if (username.length < 3) {
       setState(() => _error = 'Pick a @username with at least 3 characters.');
+      return;
+    }
+    if (passphrase.isNotEmpty && passphrase.length < 4) {
+      setState(() => _error = AppStrings.of(_lang).passphraseTooShort);
       return;
     }
 
@@ -136,6 +145,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
         lat: widget.gpsLat,
         lng: widget.gpsLng,
         deviceToken: existingToken,
+        passphrase: passphrase.isEmpty ? null : passphrase,
       );
       widget.onAuthChanged(result.user);
       if (mounted) Navigator.of(context).pop();
@@ -168,10 +178,8 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
           _latestRelease = info;
           if (info.versionCode > currentVersionCode) {
             _updateStatus = 'Update available: v${info.version} (${info.buildDate})';
-          } else if (info.available) {
-            _updateStatus = 'Latest: v${info.version} (${info.buildDate})';
           } else {
-            _updateStatus = 'Up to date (v${info.version})';
+            _updateStatus = 'Latest up to date (v$currentVersionName)';
           }
         });
       }
@@ -354,6 +362,27 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
             ),
             const SizedBox(height: 10),
             TextField(
+              controller: _passphraseCtrl,
+              enabled: !isSignedIn && !_loading,
+              obscureText: _obscurePassphrase,
+              decoration: InputDecoration(
+                labelText: strings.passphraseLabel,
+                hintText: strings.passphraseHint,
+                suffixIcon: IconButton(
+                  onPressed: () {
+                    setState(() => _obscurePassphrase = !_obscurePassphrase);
+                  },
+                  icon: Icon(
+                    _obscurePassphrase
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 18,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
               controller: _cityCtrl,
               enabled: !isSignedIn && !_loading,
               decoration: const InputDecoration(
@@ -455,9 +484,8 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
               ],
             ),
             if (_latestRelease != null &&
-                (_latestRelease!.versionCode > currentVersionCode ||
-                    (_latestRelease!.available &&
-                        _latestRelease!.downloadUrl.isNotEmpty))) ...[
+                _latestRelease!.available &&
+                _latestRelease!.versionCode > currentVersionCode) ...[
               const SizedBox(height: 6),
               OutlinedButton.icon(
                 onPressed: _downloadingApk
