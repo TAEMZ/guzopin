@@ -6,6 +6,7 @@
 [data-theme="light"] {
   --bg-canvas: #e2e8f0;
   --bg-surface: #f8fafc;
+  --bg-glass: rgba(248, 250, 252, 0.88);
   --bg-card: #ffffff;
   --bg-subtle: #f1f5f9;
   --bg-active: #14191f;
@@ -25,6 +26,7 @@
 [data-theme="dark"] {
   --bg-canvas: #0b0f14;
   --bg-surface: #121820;
+  --bg-glass: rgba(18, 24, 32, 0.84);
   --bg-card: #19222d;
   --bg-subtle: #202b38;
   --bg-active: #f1f5f9;

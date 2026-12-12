@@ -906,7 +906,7 @@ export function PinDetailSheet({
 
                             <div className="mt-1 flex items-center gap-2.5">
                               {fare && (
-                                <span className="tabular-nums shrink-0 bg-gradient-to-r from-[#F59E0B] to-[#38BDF8] bg-clip-text text-[12.5px] font-black text-transparent">
+                                <span className="tabular-nums shrink-0 bg-gradient-to-r from-[#2563EB] to-[#64748B] bg-clip-text text-[12.5px] font-black text-transparent">
                                   {fare}
                                 </span>
                               )}

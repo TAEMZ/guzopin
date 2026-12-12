@@ -373,7 +373,7 @@ export function TransitMap({
 
       {/* Gebeta Vector / Satellite layer toggle */}
       <div className="pointer-events-auto absolute right-3 top-[146px] z-20 md:right-4 md:top-[68px]">
-        <div className="inline-flex items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 p-0.5 backdrop-blur-md">
+        <div className="inline-flex items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-0.5 backdrop-blur-md">
           <button
             type="button"
             onClick={() => setMapLayer("vector")}

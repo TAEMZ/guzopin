@@ -1886,21 +1886,8 @@ class _PinListCard extends StatelessWidget {
             onTap();
           },
           borderRadius: BorderRadius.circular(20),
-          child: Container(
+          child: Padding(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border(
-                top: BorderSide(
-                  color: Colors.white.withOpacity(isDark ? 0.18 : 0.95),
-                  width: 1.5,
-                ),
-                bottom: BorderSide(
-                  color: Colors.black.withOpacity(isDark ? 0.45 : 0.08),
-                  width: 2.0,
-                ),
-              ),
-            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -1992,11 +1979,16 @@ class _PinListCard extends StatelessWidget {
                       Row(
                         children: [
                           ShaderMask(
-                            shaderCallback: (bounds) => const LinearGradient(
-                              colors: [
-                                Color(0xFFF59E0B),
-                                Color(0xFF38BDF8),
-                              ],
+                            shaderCallback: (bounds) => LinearGradient(
+                              colors: isDark
+                                  ? const [
+                                      Color(0xFF60A5FA),
+                                      Color(0xFF94A3B8),
+                                    ]
+                                  : const [
+                                      Color(0xFF2563EB),
+                                      Color(0xFF64748B),
+                                    ],
                             ).createShader(bounds),
                             child: Text(
                               pin.fareLabel,

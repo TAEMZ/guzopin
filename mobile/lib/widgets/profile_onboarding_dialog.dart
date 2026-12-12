@@ -49,8 +49,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 17;
-  static const String currentVersionName = '2.0.15';
+  static const int currentVersionCode = 18;
+  static const String currentVersionName = '2.0.16';
 
   late final TextEditingController _usernameCtrl;
   late final TextEditingController _passphraseCtrl;

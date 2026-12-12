@@ -917,14 +917,14 @@ export function GuzoPinApp() {
         <div className="pointer-events-auto flex w-full flex-col gap-1.5 md:max-w-[540px]">
           <form
             onSubmit={handleSearchSubmit}
-            className="flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 p-1 backdrop-blur-md"
+            className="flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1 backdrop-blur-md"
           >
             {/* 21-City Switcher */}
             <button
               type="button"
               onClick={() => setCityPickerOpen(true)}
               aria-label={t.selectCity}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)]/90 px-2 py-1 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
             >
               <span className="max-w-[78px] truncate">{cityDisplay}</span>
               <ChevronDown className="h-3 w-3 text-[var(--text-muted)]" />
@@ -977,7 +977,7 @@ export function GuzoPinApp() {
               onClick={handleNearMe}
               title={t.nearMe}
               aria-label={t.nearMe}
-              className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)]/90 p-1.5 text-[var(--minibus-cobalt)] hover:bg-[var(--bg-subtle)]"
+              className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--minibus-cobalt)] hover:bg-[var(--bg-subtle)]"
             >
               <LocateFixed className="h-3.5 w-3.5" />
             </button>
@@ -996,8 +996,8 @@ export function GuzoPinApp() {
                     fid === "all" ? "min-w-[50px]" : "min-w-[66px]"
                   } ${
                     active
-                      ? "border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)]/20 text-[var(--text-primary)] shadow-[0_0_0_1px_var(--minibus-cobalt)]"
-                      : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+                      ? "border-[var(--minibus-cobalt)] bg-[var(--bg-card)] text-[var(--text-primary)] shadow-[0_0_0_1px_var(--minibus-cobalt)]"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-glass)] text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
                   }`}
                 >
                   {fid !== "all" ? (
@@ -1030,7 +1030,7 @@ export function GuzoPinApp() {
                   className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-semibold backdrop-blur-md transition-colors ${
                     isNearHub
                       ? "border-[var(--anbessa-amber)] bg-[var(--anbessa-amber)]/15 text-[var(--anbessa-amber)]"
-                      : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-glass)] text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   {hubLabel}
@@ -1046,7 +1046,7 @@ export function GuzoPinApp() {
           <button
             type="button"
             onClick={handleDownloadApk}
-            className="hidden items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] lg:inline-flex"
+            className="hidden items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] lg:inline-flex"
           >
             <Download className="h-3.5 w-3.5 text-[var(--anbessa-amber)]" />
             <span>{t.androidApk}</span>
@@ -1057,7 +1057,7 @@ export function GuzoPinApp() {
             type="button"
             onClick={() => handleChangeLang(lang === "en" ? "am" : "en")}
             aria-label={t.languageLabel}
-            className="hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2.5 py-1.5 text-xs font-bold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] sm:inline-flex"
+            className="hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2.5 py-1.5 text-xs font-bold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] sm:inline-flex"
           >
             {lang === "en" ? "አማ" : "EN"}
           </button>
@@ -1069,7 +1069,7 @@ export function GuzoPinApp() {
               handleChangeTheme(theme === "light" ? "dark" : "light")
             }
             aria-label={t.themeLabel}
-            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 p-1.5 text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1.5 text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
           >
             {theme === "dark" ? (
               <Sun className="h-4 w-4 text-[var(--anbessa-amber)]" />
@@ -1083,7 +1083,7 @@ export function GuzoPinApp() {
             type="button"
             onClick={() => setChatOpen(true)}
             aria-label={t.cityChatTitle(cityDisplay)}
-            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 p-1.5 text-[var(--minibus-cobalt)] backdrop-blur-md hover:bg-[var(--bg-card)]"
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1.5 text-[var(--minibus-cobalt)] backdrop-blur-md hover:bg-[var(--bg-card)]"
           >
             <MessageSquare className="h-4 w-4" />
           </button>
@@ -1093,7 +1093,7 @@ export function GuzoPinApp() {
             type="button"
             onClick={() => setNotifOpen(true)}
             aria-label={t.updatesTitle}
-            className="relative inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
+            className="relative inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
           >
             <Bell className="h-4 w-4" />
             {unreadCount > 0 && (
@@ -1107,7 +1107,7 @@ export function GuzoPinApp() {
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
           >
             <User className="h-4 w-4 text-[var(--minibus-cobalt)]" />
             <span className="max-w-[72px] truncate sm:max-w-[96px]">
