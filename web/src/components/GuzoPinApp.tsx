@@ -1,0 +1,1308 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeftRight,
+  Bell,
+  ChevronDown,
+  Download,
+  LocateFixed,
+  MessageSquare,
+  Moon,
+  Plus,
+  Search,
+  Sun,
+  User,
+  X,
+} from "lucide-react";
+import {
+  toRouteFollowKey,
+  type AppLang,
+  type CityDTO,
+  type NotificationDTO,
+  type PinDTO,
+  type ReactionType,
+  type RouteSuggestionResult,
+  type ThemeMode,
+} from "@/lib/types";
+import {
+  ETHIOPIAN_CITIES,
+  findNearestCity,
+  getCityBySlug,
+  isInsideEthiopia,
+} from "@/lib/cities";
+import {
+  createPin,
+  fetchCities,
+  fetchFollows,
+  fetchLatestApk,
+  fetchNearbyPins,
+  fetchNotifications,
+  fetchPinById,
+  fetchRouteSuggestions,
+  fetchVapidPublicKey,
+  followTarget,
+  markNotificationsRead,
+  reactToPin,
+  subscribePush,
+  unfollowTarget,
+  type CreatePinPayload,
+} from "@/lib/api";
+import { getStrings } from "@/lib/i18n";
+import {
+  loadPinHereDismissed,
+  loadStoredAuth,
+  loadStoredCitySlug,
+  loadStoredEthCalendar,
+  loadStoredLang,
+  loadStoredTheme,
+  savePinHereDismissed,
+  saveStoredAuth,
+  saveStoredCitySlug,
+  saveStoredEthCalendar,
+  saveStoredLang,
+  saveStoredTheme,
+  urlBase64ToUint8Array,
+  type StoredAuth,
+} from "@/lib/ui-helpers";
+import { TransitMap } from "./TransitMap";
+import { PinDetailSheet, type MobileSheetState } from "./PinDetailSheet";
+import { QuickPostModal } from "./QuickPostModal";
+import { AuthAndProfileModal } from "./AuthAndProfileModal";
+import { NotificationsDrawer } from "./NotificationsDrawer";
+import { CityPickerModal } from "./CityPickerModal";
+import { ChatDrawer } from "./ChatDrawer";
+
+type FilterChip =
+  | "all"
+  | "minibus"
+  | "bus"
+  | "intercity_bus"
+  | "bajaj"
+  | "light_rail"
+  | "live_alert";
+
+const FILTER_IDS: FilterChip[] = [
+  "all",
+  "minibus",
+  "bus",
+  "intercity_bus",
+  "bajaj",
+  "light_rail",
+  "live_alert",
+];
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+function computeDistanceMeters(
+  a: [number, number],
+  b: [number, number]
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371000;
+  const dLat = toRad(b[1] - a[1]);
+  const dLng = toRad(b[0] - a[0]);
+  const lat1 = toRad(a[1]);
+  const lat2 = toRad(b[1]);
+  const h =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+export function GuzoPinApp() {
+  const [auth, setAuth] = useState<StoredAuth | null>(null);
+  const [lang, setLang] = useState<AppLang>("en");
+  const [theme, setTheme] = useState<ThemeMode>("light");
+  const [useEthCalendar, setUseEthCalendar] = useState<boolean>(true);
+
+  const t = getStrings(lang);
+
+  // Cities & GPS state
+  const [cities, setCities] = useState<CityDTO[]>(ETHIOPIAN_CITIES);
+  const [activeCity, setActiveCity] = useState<CityDTO>(ETHIOPIAN_CITIES[0]);
+  const [nearestCitySlug, setNearestCitySlug] = useState<string | null>(null);
+  const [gpsCoords, setGpsCoords] = useState<[number, number] | null>(null); // [lat, lng]
+  const [showPinHerePrompt, setShowPinHerePrompt] = useState(false);
+
+  // Pins & map state
+  const [pins, setPins] = useState<PinDTO[]>([]);
+  const [loadingPins, setLoadingPins] = useState(true);
+  const [selectedPin, setSelectedPin] = useState<PinDTO | null>(null);
+  const [center, setCenter] = useState<[number, number]>([
+    ETHIOPIAN_CITIES[0].center.lng,
+    ETHIOPIAN_CITIES[0].center.lat,
+  ]);
+  const [mapZoom, setMapZoom] = useState<number>(
+    ETHIOPIAN_CITIES[0].defaultZoom
+  );
+  const [lastQueriedCenter, setLastQueriedCenter] = useState<[number, number]>([
+    ETHIOPIAN_CITIES[0].center.lng,
+    ETHIOPIAN_CITIES[0].center.lat,
+  ]);
+  const [movedCenter, setMovedCenter] = useState<[number, number] | null>(null);
+  const [fromQuery, setFromQuery] = useState("");
+  const [toQuery, setToQuery] = useState("");
+  const [activeFilter, setActiveFilter] = useState<FilterChip>("all");
+  const [routeSuggestion, setRouteSuggestion] =
+    useState<RouteSuggestionResult | null>(null);
+
+  // Modals & drawers
+  const [mobileSheetState, setMobileSheetState] =
+    useState<MobileSheetState>("half");
+  const [quickPostOpen, setQuickPostOpen] = useState(false);
+  const [prefillPin, setPrefillPin] = useState<PinDTO | null>(null);
+  const [pickMode, setPickMode] = useState(false);
+  const [pickedCoords, setPickedCoords] = useState<[number, number] | null>(
+    null
+  );
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [inspectUsername, setInspectUsername] = useState<string | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [cityPickerOpen, setCityPickerOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+
+  // PWA & Web Push
+  const [deferredInstallPrompt, setDeferredInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [pushSupported, setPushSupported] = useState(false);
+  const [pushPermission, setPushPermission] = useState<string>("default");
+
+  // Social & notifications
+  const [notifications, setNotifications] = useState<NotificationDTO[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [followedUsers, setFollowedUsers] = useState<Set<string>>(new Set());
+  const [followedRoutes, setFollowedRoutes] = useState<Set<string>>(new Set());
+
+  // Lightweight status toast
+  const [toast, setToast] = useState<{
+    message: string;
+    tone: "info" | "error";
+  } | null>(null);
+
+  const showToast = useCallback(
+    (message: string, tone: "info" | "error" = "info") => {
+      setToast({ message, tone });
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  // Apply theme & lang to document
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.lang = lang;
+  }, [theme, lang]);
+
+  const handleChangeLang = (nextLang: AppLang) => {
+    setLang(nextLang);
+    saveStoredLang(nextLang);
+  };
+
+  const handleChangeTheme = (nextTheme: ThemeMode) => {
+    setTheme(nextTheme);
+    saveStoredTheme(nextTheme);
+  };
+
+  const handleChangeEthCalendar = (enabled: boolean) => {
+    setUseEthCalendar(enabled);
+    saveStoredEthCalendar(enabled);
+  };
+
+  const loadPins = useCallback(
+    async (
+      targetLng: number,
+      targetLat: number,
+      fromVal: string,
+      toVal: string,
+      filterVal: FilterChip,
+      citySlug: string,
+      token?: string | null
+    ) => {
+      setLoadingPins(true);
+      try {
+        const res = await fetchNearbyPins(
+          {
+            lat: targetLat,
+            lng: targetLng,
+            radius: 10000,
+            citySlug,
+            from: fromVal,
+            to: toVal,
+            type: filterVal,
+          },
+          token
+        );
+        setPins(res.pins ?? []);
+
+        if (fromVal.trim() && toVal.trim()) {
+          fetchRouteSuggestions(fromVal, toVal, token, citySlug)
+            .then((sug) => setRouteSuggestion(sug))
+            .catch(() => setRouteSuggestion(null));
+        } else {
+          setRouteSuggestion(null);
+        }
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : getStrings(lang).errLoadPins,
+          "error"
+        );
+      } finally {
+        setLoadingPins(false);
+      }
+    },
+    [showToast, lang]
+  );
+
+  // Hydrate stored preferences, register SW, capture PWA install, and run GPS-first onboarding
+  useEffect(() => {
+    const storedAuth = loadStoredAuth();
+    setAuth(storedAuth);
+    const initialLang = loadStoredLang();
+    setLang(initialLang);
+    setTheme(loadStoredTheme());
+    setUseEthCalendar(loadStoredEthCalendar());
+
+    const savedCitySlug = loadStoredCitySlug();
+    const initialCity = savedCitySlug
+      ? getCityBySlug(savedCitySlug) ?? ETHIOPIAN_CITIES[0]
+      : ETHIOPIAN_CITIES[0];
+    setActiveCity(initialCity);
+    setCenter([initialCity.center.lng, initialCity.center.lat]);
+    setMapZoom(initialCity.defaultZoom);
+    setLastQueriedCenter([initialCity.center.lng, initialCity.center.lat]);
+
+    if (typeof window !== "undefined") {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+      }
+
+      if (typeof Notification !== "undefined" && "PushManager" in window) {
+        setPushSupported(true);
+        setPushPermission(Notification.permission);
+      }
+
+      const handleBeforeInstall = (e: Event) => {
+        e.preventDefault();
+        setDeferredInstallPrompt(e as BeforeInstallPromptEvent);
+      };
+      window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+
+      // Check deep-link ?pin=<id>
+      const params = new URLSearchParams(window.location.search);
+      const deepPinId = params.get("pin");
+      if (deepPinId) {
+        fetchPinById(deepPinId, storedAuth?.deviceToken)
+          .then((res) => {
+            if (res.pin) {
+              setSelectedPin(res.pin);
+              setPins((prev) =>
+                prev.some((p) => p.id === res.pin.id) ? prev : [res.pin, ...prev]
+              );
+              setCenter(res.pin.location.coordinates);
+              setLastQueriedCenter(res.pin.location.coordinates);
+              if (res.pin.citySlug) {
+                const c = getCityBySlug(res.pin.citySlug);
+                if (c) {
+                  setActiveCity(c);
+                  setMapZoom(Math.max(c.defaultZoom, 14.5));
+                } else {
+                  setMapZoom((z) => Math.max(z, 14.5));
+                }
+              } else {
+                setMapZoom((z) => Math.max(z, 14.5));
+              }
+            } else {
+              showToast(getStrings(initialLang).errSpotExpired, "error");
+            }
+          })
+          .catch(() => {
+            showToast(getStrings(initialLang).errSpotExpired, "error");
+          });
+      }
+
+      // GPS-First Onboarding
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            const accuracy = pos.coords.accuracy;
+            setGpsCoords([lat, lng]);
+
+            let detected = findNearestCity(lat, lng);
+            try {
+              const cityRes = await fetchCities(lat, lng);
+              if (cityRes.cities?.length) setCities(cityRes.cities);
+              if (cityRes.nearestCity) detected = cityRes.nearestCity;
+            } catch {
+              // Use local fallback
+            }
+
+            setNearestCitySlug(detected.slug);
+
+            if (!savedCitySlug && !deepPinId) {
+              setActiveCity(detected);
+              setCenter([lng, lat]);
+              setMapZoom(13.5);
+              setLastQueriedCenter([lng, lat]);
+              loadPins(
+                lng,
+                lat,
+                "",
+                "",
+                "all",
+                detected.slug,
+                storedAuth?.deviceToken
+              );
+            }
+
+            if (
+              isInsideEthiopia(lat, lng) &&
+              accuracy <= 250 &&
+              !loadPinHereDismissed()
+            ) {
+              setShowPinHerePrompt(true);
+            }
+          },
+          () => {
+            // GPS denied or unavailable; stay on initial city
+          },
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      }
+
+      return () => {
+        window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+      };
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Reload pins on filter, city, or auth change
+  useEffect(() => {
+    loadPins(
+      center[0],
+      center[1],
+      fromQuery,
+      toQuery,
+      activeFilter,
+      activeCity.slug,
+      auth?.deviceToken
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeFilter, activeCity.slug, auth?.deviceToken]);
+
+  // Poll notifications when authenticated
+  const refreshNotifications = useCallback(async () => {
+    if (!auth?.deviceToken) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
+    try {
+      const res = await fetchNotifications(auth.deviceToken);
+      setNotifications(res.notifications ?? []);
+      setUnreadCount(res.unreadCount ?? 0);
+    } catch {
+      // Ignore silent background fetch errors
+    }
+  }, [auth?.deviceToken]);
+
+  useEffect(() => {
+    refreshNotifications();
+  }, [refreshNotifications]);
+
+  // Hydrate followed users and routes when authenticated
+  const refreshFollows = useCallback(async () => {
+    if (!auth?.deviceToken) {
+      setFollowedUsers(new Set());
+      setFollowedRoutes(new Set());
+      return;
+    }
+    try {
+      const res = await fetchFollows(auth.deviceToken);
+      const users = new Set<string>();
+      const routes = new Set<string>();
+      for (const item of res.follows ?? []) {
+        if (item.targetType === "user") {
+          users.add(item.targetValue.trim().toLowerCase());
+        } else if (item.targetType === "route") {
+          routes.add(item.targetValue);
+        }
+      }
+      setFollowedUsers(users);
+      setFollowedRoutes(routes);
+    } catch {
+      // Ignore silent background fetch errors
+    }
+  }, [auth?.deviceToken]);
+
+  useEffect(() => {
+    refreshFollows();
+  }, [refreshFollows]);
+
+  const visiblePins = useMemo(() => {
+    if (activeFilter === "minibus") {
+      return pins.filter((p) => p.transportType === "minibus");
+    }
+    if (activeFilter === "bajaj") {
+      return pins.filter((p) => p.transportType === "bajaj");
+    }
+    if (activeFilter === "light_rail") {
+      return pins.filter((p) => p.transportType === "light_rail");
+    }
+    if (activeFilter === "intercity_bus") {
+      return pins.filter((p) => p.transportType === "intercity_bus");
+    }
+    if (activeFilter === "bus") {
+      return pins.filter(
+        (p) => p.transportType === "anbessa_bus" || p.transportType === "sheger_bus"
+      );
+    }
+    if (activeFilter === "live_alert") {
+      return pins.filter((p) => p.kind === "live_alert");
+    }
+    return pins;
+  }, [pins, activeFilter]);
+
+  const showSearchThisArea = useMemo(() => {
+    if (pickMode || loadingPins || !movedCenter) return false;
+    return computeDistanceMeters(movedCenter, lastQueriedCenter) > 300;
+  }, [pickMode, loadingPins, movedCenter, lastQueriedCenter]);
+
+  const handleSelectCity = (city: CityDTO) => {
+    setActiveCity(city);
+    saveStoredCitySlug(city.slug);
+    const nextCenter: [number, number] = [city.center.lng, city.center.lat];
+    setCenter(nextCenter);
+    setMapZoom(city.defaultZoom);
+    setLastQueriedCenter(nextCenter);
+    setMovedCenter(null);
+    setSelectedPin(null);
+    setFromQuery("");
+    setToQuery("");
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSelectedPin(null);
+    setLastQueriedCenter(center);
+    setMovedCenter(null);
+    loadPins(
+      center[0],
+      center[1],
+      fromQuery,
+      toQuery,
+      activeFilter,
+      activeCity.slug,
+      auth?.deviceToken
+    );
+  };
+
+  const handleClearCorridor = () => {
+    setFromQuery("");
+    setToQuery("");
+    setSelectedPin(null);
+    setLastQueriedCenter(center);
+    setMovedCenter(null);
+    loadPins(
+      center[0],
+      center[1],
+      "",
+      "",
+      activeFilter,
+      activeCity.slug,
+      auth?.deviceToken
+    );
+  };
+
+  const handleSelectHub = (hub: CityDTO["hubs"][number]) => {
+    const nextCenter: [number, number] = [hub.lng, hub.lat];
+    setCenter(nextCenter);
+    setMapZoom(13.5);
+    setLastQueriedCenter(nextCenter);
+    setMovedCenter(null);
+    setSelectedPin(null);
+    loadPins(
+      hub.lng,
+      hub.lat,
+      fromQuery,
+      toQuery,
+      activeFilter,
+      activeCity.slug,
+      auth?.deviceToken
+    );
+  };
+
+  const handleSearchThisArea = () => {
+    if (!movedCenter) return;
+    const nextCenter = movedCenter;
+    setCenter(nextCenter);
+    setLastQueriedCenter(nextCenter);
+    setMovedCenter(null);
+    setSelectedPin(null);
+    loadPins(
+      nextCenter[0],
+      nextCenter[1],
+      fromQuery,
+      toQuery,
+      activeFilter,
+      activeCity.slug,
+      auth?.deviceToken
+    );
+  };
+
+  const handleSwapCorridor = () => {
+    const nextFrom = toQuery;
+    const nextTo = fromQuery;
+    setFromQuery(nextFrom);
+    setToQuery(nextTo);
+    loadPins(
+      center[0],
+      center[1],
+      nextFrom,
+      nextTo,
+      activeFilter,
+      activeCity.slug,
+      auth?.deviceToken
+    );
+  };
+
+  const handleNearMe = () => {
+    if (!navigator.geolocation) {
+      showToast(t.gpsUnavailable, "error");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const nextLng = pos.coords.longitude;
+        const nextLat = pos.coords.latitude;
+        setGpsCoords([nextLat, nextLng]);
+        const nearest = findNearestCity(nextLat, nextLng);
+        setNearestCitySlug(nearest.slug);
+        setActiveCity(nearest);
+        saveStoredCitySlug(nearest.slug);
+
+        const nextCenter: [number, number] = [nextLng, nextLat];
+        setCenter(nextCenter);
+        setMapZoom(13.5);
+        setLastQueriedCenter(nextCenter);
+        setMovedCenter(null);
+        setSelectedPin(null);
+        loadPins(
+          nextLng,
+          nextLat,
+          fromQuery,
+          toQuery,
+          activeFilter,
+          nearest.slug,
+          auth?.deviceToken
+        );
+        showToast(t.centeredGps);
+      },
+      () => {
+        showToast(t.gpsDenied, "error");
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  const handleSelectPin = (pin: PinDTO | null) => {
+    setSelectedPin(pin);
+    if (pin) {
+      setCenter(pin.location.coordinates);
+      setMovedCenter(null);
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        url.searchParams.set("pin", pin.id);
+        window.history.replaceState(null, "", url.toString());
+      }
+    } else if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("pin")) {
+        url.searchParams.delete("pin");
+        window.history.replaceState(null, "", url.toString());
+      }
+    }
+  };
+
+  const handleReact = async (pinId: string, type: ReactionType) => {
+    if (!auth?.deviceToken) {
+      setAuthModalOpen(true);
+      showToast(t.signInToConfirm);
+      return;
+    }
+
+    const prevPins = pins;
+    const prevSelected = selectedPin;
+
+    const applyOptimistic = (p: PinDTO): PinDTO => {
+      if (p.id !== pinId) return p;
+      const was = p.myReaction;
+      let likes = p.likesCount;
+      let dislikes = p.dislikesCount;
+      if (was === "like" || was === "still_here") likes = Math.max(0, likes - 1);
+      if (was === "dislike") dislikes = Math.max(0, dislikes - 1);
+      if (type === "like" || type === "still_here") likes += 1;
+      if (type === "dislike") dislikes += 1;
+      return {
+        ...p,
+        likesCount: likes,
+        dislikesCount: dislikes,
+        myReaction: type,
+        lastConfirmedAt:
+          type === "still_here" ? new Date().toISOString() : p.lastConfirmedAt,
+      };
+    };
+
+    setPins((curr) => curr.map(applyOptimistic));
+    if (selectedPin?.id === pinId) {
+      setSelectedPin(applyOptimistic(selectedPin));
+    }
+
+    try {
+      const res = await reactToPin(pinId, type, auth.deviceToken);
+      setPins((curr) => curr.map((p) => (p.id === pinId ? res.pin : p)));
+      if (selectedPin?.id === pinId) {
+        setSelectedPin(res.pin);
+      }
+      if (type === "still_here") {
+        showToast(t.confirmedActive);
+      }
+    } catch (err) {
+      setPins(prevPins);
+      setSelectedPin(prevSelected);
+      showToast(
+        err instanceof Error ? err.message : t.errReactFailed,
+        "error"
+      );
+    }
+  };
+
+  const handleToggleFollowUser = async (targetUsername: string) => {
+    if (!auth?.deviceToken) {
+      setAuthModalOpen(true);
+      return;
+    }
+    const normalizedUser = targetUsername.trim().toLowerCase();
+    const isFollowing = followedUsers.has(normalizedUser);
+    const next = new Set(followedUsers);
+    if (isFollowing) next.delete(normalizedUser);
+    else next.add(normalizedUser);
+    setFollowedUsers(next);
+
+    try {
+      if (isFollowing) {
+        await unfollowTarget("user", normalizedUser, auth.deviceToken);
+        showToast(`Unfollowed @${targetUsername}`);
+      } else {
+        await followTarget("user", normalizedUser, auth.deviceToken);
+        showToast(`Following @${targetUsername}`);
+      }
+    } catch (err) {
+      setFollowedUsers(followedUsers);
+      showToast(
+        err instanceof Error ? err.message : t.errFollowFailed,
+        "error"
+      );
+    }
+  };
+
+  const handleToggleFollowRoute = async (
+    fromPlace: string,
+    toPlace: string
+  ) => {
+    if (!auth?.deviceToken) {
+      setAuthModalOpen(true);
+      return;
+    }
+    const key = toRouteFollowKey(fromPlace, toPlace);
+    const isFollowing = followedRoutes.has(key);
+    const next = new Set(followedRoutes);
+    if (isFollowing) next.delete(key);
+    else next.add(key);
+    setFollowedRoutes(next);
+
+    try {
+      if (isFollowing) {
+        await unfollowTarget("route", key, auth.deviceToken);
+        showToast(`Unfollowed ${fromPlace} - ${toPlace}`);
+      } else {
+        await followTarget("route", key, auth.deviceToken);
+        showToast(`Following ${fromPlace} - ${toPlace}`);
+      }
+    } catch (err) {
+      setFollowedRoutes(followedRoutes);
+      showToast(
+        err instanceof Error ? err.message : t.errFollowFailed,
+        "error"
+      );
+    }
+  };
+
+  const handleOpenQuickPost = (pinToPrefill?: PinDTO) => {
+    if (!auth?.deviceToken) {
+      setAuthModalOpen(true);
+      showToast(t.signInToPin);
+      return;
+    }
+    setPrefillPin(pinToPrefill ?? null);
+    setQuickPostOpen(true);
+  };
+
+  const handleCreatePin = async (payload: CreatePinPayload) => {
+    if (!auth?.deviceToken) {
+      setAuthModalOpen(true);
+      throw new Error(t.signInToPin);
+    }
+    const res = await createPin(payload, auth.deviceToken);
+    setPins((curr) => [res.pin, ...curr]);
+    setSelectedPin(res.pin);
+    setCenter(res.pin.location.coordinates);
+    setPickedCoords(null);
+    showToast(
+      payload.kind === "live_alert" ? t.alertPublished : t.spotPublished
+    );
+  };
+
+  const handleMarkAllRead = async () => {
+    if (!auth?.deviceToken) return;
+    try {
+      await markNotificationsRead(auth.deviceToken);
+      setNotifications((curr) => curr.map((n) => ({ ...n, read: true })));
+      setUnreadCount(0);
+    } catch {
+      showToast(t.errMarkRead, "error");
+    }
+  };
+
+  const handleSelectNotification = async (notif: NotificationDTO) => {
+    setNotifOpen(false);
+    const match = pins.find((p) => p.id === notif.pinId);
+    if (match) {
+      handleSelectPin(match);
+      return;
+    }
+    try {
+      const res = await fetchPinById(notif.pinId, auth?.deviceToken);
+      if (res.pin) {
+        setPins((curr) =>
+          curr.some((p) => p.id === res.pin.id) ? curr : [res.pin, ...curr]
+        );
+        handleSelectPin(res.pin);
+      }
+    } catch {
+      showToast(t.errSpotExpired, "error");
+    }
+  };
+
+  const handleEnablePush = async () => {
+    if (
+      typeof Notification === "undefined" ||
+      !("PushManager" in window) ||
+      !("serviceWorker" in navigator)
+    ) {
+      return;
+    }
+    try {
+      const permission = await Notification.requestPermission();
+      setPushPermission(permission);
+      if (permission !== "granted") return;
+
+      if (!auth?.deviceToken) return;
+      const vapid = await fetchVapidPublicKey();
+      if (!vapid.publicKey) {
+        showToast(t.alertsEnabled);
+        return;
+      }
+
+      const reg = await navigator.serviceWorker.ready;
+      const existing = await reg.pushManager.getSubscription();
+      const sub =
+        existing ??
+        (await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(
+            vapid.publicKey
+          ) as unknown as BufferSource,
+        }));
+
+      const json = sub.toJSON();
+      if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
+        await subscribePush(
+          {
+            endpoint: json.endpoint,
+            keys: {
+              p256dh: json.keys.p256dh,
+              auth: json.keys.auth,
+            },
+          },
+          auth.deviceToken
+        );
+      }
+      showToast(t.alertsEnabled);
+    } catch {
+      showToast(t.alertsBlocked, "error");
+    }
+  };
+
+  const handleInstallPwa = async () => {
+    if (!deferredInstallPrompt) return;
+    await deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    if (choice.outcome === "accepted") {
+      setDeferredInstallPrompt(null);
+    }
+  };
+
+  const handleDownloadApk = async () => {
+    showToast(t.apkChecking);
+    try {
+      const info = await fetchLatestApk();
+      if (!info.available) {
+        showToast(t.apkNotReady, "error");
+        return;
+      }
+      showToast(t.apkDownloading(info.version));
+      if (typeof window !== "undefined") {
+        window.location.href = info.downloadUrl || "/api/app/apk";
+      }
+    } catch {
+      showToast(t.apkNotReady, "error");
+    }
+  };
+
+  const cityDisplay = lang === "am" ? activeCity.nameAm : activeCity.name;
+
+  return (
+    <main className="relative h-[100dvh] w-screen overflow-hidden bg-[var(--bg-canvas)]">
+      {/* Full-bleed MapLibre GL canvas */}
+      <TransitMap
+        pins={visiblePins}
+        selectedPinId={selectedPin?.id ?? null}
+        center={center}
+        zoom={mapZoom}
+        lang={lang}
+        pickMode={pickMode}
+        pickedCoords={pickedCoords}
+        onSelectPin={handleSelectPin}
+        onMapPick={(lat, lng) => {
+          setPickedCoords([lat, lng]);
+          setPickMode(false);
+          setQuickPostOpen(true);
+        }}
+        onCancelPick={() => {
+          setPickMode(false);
+          setPickedCoords(null);
+        }}
+        onCenterChange={(lat, lng) => setMovedCenter([lng, lat])}
+      />
+
+      {/* Top floating bar */}
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex flex-col gap-2 p-3 md:flex-row md:items-start md:justify-between md:p-4">
+        {/* Left: City Switcher + Corridor search capsule + Filter chips + Dynamic Hub chips */}
+        <div className="pointer-events-auto flex w-full flex-col gap-2 md:max-w-[560px]">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5"
+          >
+            {/* 21-City Switcher */}
+            <button
+              type="button"
+              onClick={() => setCityPickerOpen(true)}
+              aria-label={t.selectCity}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+            >
+              <span className="max-w-[84px] truncate">{cityDisplay}</span>
+              <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+            </button>
+
+            <input
+              type="text"
+              value={fromQuery}
+              onChange={(e) => setFromQuery(e.target.value)}
+              placeholder={t.fromPlaceholder}
+              aria-label={t.fromLabel}
+              className="min-w-0 flex-1 rounded-lg border border-transparent bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none sm:text-sm"
+            />
+            <button
+              type="button"
+              onClick={handleSwapCorridor}
+              aria-label={t.swapRoute}
+              className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+            </button>
+            <input
+              type="text"
+              value={toQuery}
+              onChange={(e) => setToQuery(e.target.value)}
+              placeholder={t.toPlaceholder}
+              aria-label={t.toLabel}
+              className="min-w-0 flex-1 rounded-lg border border-transparent bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none sm:text-sm"
+            />
+            {(fromQuery.trim() || toQuery.trim()) && (
+              <button
+                type="button"
+                onClick={handleClearCorridor}
+                title={t.clearCorridor}
+                aria-label={t.clearCorridor}
+                className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button
+              type="submit"
+              aria-label={t.searchRoute}
+              className="shrink-0 rounded-lg border border-[var(--border-active)] bg-[var(--bg-active)] p-2 text-[var(--text-on-active)] hover:opacity-90"
+            >
+              <Search className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleNearMe}
+              title={t.nearMe}
+              aria-label={t.nearMe}
+              className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2 text-[var(--minibus-cobalt)] hover:bg-[var(--bg-subtle)]"
+            >
+              <LocateFixed className="h-3.5 w-3.5" />
+            </button>
+          </form>
+
+          {/* Horizontal filter pills */}
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {FILTER_IDS.map((fid) => {
+              const active = activeFilter === fid;
+              return (
+                <button
+                  key={fid}
+                  type="button"
+                  onClick={() => setActiveFilter(fid)}
+                  className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? "border-[var(--border-active)] bg-[var(--bg-active)] text-[var(--text-on-active)]"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+                  }`}
+                >
+                  {t.filters[fid]}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Dynamic 1-tap city hub chips */}
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {activeCity.hubs.map((hub) => {
+              const isNearHub =
+                Math.abs(center[0] - hub.lng) < 0.002 &&
+                Math.abs(center[1] - hub.lat) < 0.002;
+              const hubLabel = lang === "am" ? hub.nameAm : hub.name;
+              return (
+                <button
+                  key={hub.name}
+                  type="button"
+                  onClick={() => handleSelectHub(hub)}
+                  className={`shrink-0 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    isNearHub
+                      ? "border-[var(--anbessa-amber)] bg-[var(--anbessa-amber)]/10 text-[var(--anbessa-amber)]"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {hubLabel}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right: Utility bar (Android APK, Lang, Theme, Chat, Bell, Profile) */}
+        <div className="pointer-events-auto flex items-center justify-end gap-1.5">
+          {/* Quiet outlined Android APK button on desktop */}
+          <button
+            type="button"
+            onClick={handleDownloadApk}
+            className="hidden items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-card)] md:inline-flex"
+          >
+            <Download className="h-3.5 w-3.5 text-[var(--anbessa-amber)]" />
+            <span>{t.androidApk}</span>
+          </button>
+
+          {/* Language quick toggle */}
+          <button
+            type="button"
+            onClick={() => handleChangeLang(lang === "en" ? "am" : "en")}
+            aria-label={t.languageLabel}
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+          >
+            {lang === "en" ? "አማ" : "EN"}
+          </button>
+
+          {/* Theme quick toggle */}
+          <button
+            type="button"
+            onClick={() =>
+              handleChangeTheme(theme === "light" ? "dark" : "light")
+            }
+            aria-label={t.themeLabel}
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4 text-[var(--anbessa-amber)]" />
+            ) : (
+              <Moon className="h-4 w-4 text-[var(--text-secondary)]" />
+            )}
+          </button>
+
+          {/* City Chat */}
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            aria-label={t.cityChatTitle(cityDisplay)}
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 text-[var(--minibus-cobalt)] hover:bg-[var(--bg-card)]"
+          >
+            <MessageSquare className="h-4 w-4" />
+          </button>
+
+          {/* Notifications Bell */}
+          <button
+            type="button"
+            onClick={() => setNotifOpen(true)}
+            aria-label={t.updatesTitle}
+            className="relative inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+          >
+            <Bell className="h-4 w-4" />
+            {unreadCount > 0 && (
+              <span className="tabular-nums rounded bg-[var(--signal-crimson)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                {unreadCount}
+              </span>
+            )}
+          </button>
+
+          {/* Profile / Sign in */}
+          <button
+            type="button"
+            onClick={() => setAuthModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+          >
+            <User className="h-4 w-4 text-[var(--minibus-cobalt)]" />
+            <span className="max-w-[96px] truncate">
+              {auth ? `@${auth.username}` : t.signIn}
+            </span>
+          </button>
+        </div>
+      </header>
+
+      {/* Responsive Left Panel / Bottom Sheet */}
+      <PinDetailSheet
+        pins={visiblePins}
+        loading={loadingPins}
+        selectedPin={selectedPin}
+        routeSuggestion={routeSuggestion}
+        activeCity={activeCity}
+        lang={lang}
+        useEthCalendar={useEthCalendar}
+        currentUsername={auth?.username ?? null}
+        followedUsers={followedUsers}
+        followedRoutes={followedRoutes}
+        mobileState={mobileSheetState}
+        onMobileStateChange={setMobileSheetState}
+        onSelectPin={handleSelectPin}
+        onReact={handleReact}
+        onToggleFollowUser={handleToggleFollowUser}
+        onToggleFollowRoute={handleToggleFollowRoute}
+        onOpenQuickPost={handleOpenQuickPost}
+        onInspectUser={(username) => setInspectUsername(username)}
+        onNotify={(msg) => showToast(msg)}
+      />
+
+      {/* Search this area pill when map is panned > 300m */}
+      {showSearchThisArea && (
+        <button
+          type="button"
+          onClick={handleSearchThisArea}
+          className="fixed left-1/2 top-48 z-30 -translate-x-1/2 rounded-full border border-[var(--border-active)] bg-[var(--bg-active)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-on-active)] hover:opacity-90 md:top-36"
+        >
+          {t.searchThisArea}
+        </button>
+      )}
+
+      {/* GPS-First Dismissible "Want to pin a taxi spot right here?" Card */}
+      {showPinHerePrompt && gpsCoords && !quickPostOpen && (
+        <div
+          role="region"
+          aria-label={t.pinHereQuestion}
+          className="fixed bottom-20 left-3 right-3 z-30 mx-auto flex max-w-md items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-2.5 md:bottom-6 md:left-[404px] md:right-auto"
+        >
+          <span className="text-xs font-semibold text-[var(--text-primary)]">
+            {t.pinHereQuestion}
+          </span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setShowPinHerePrompt(false);
+                savePinHereDismissed();
+                setPickedCoords(gpsCoords);
+                handleOpenQuickPost();
+              }}
+              className="rounded-lg bg-[var(--minibus-cobalt)] px-3 py-1 text-xs font-semibold text-white hover:opacity-90"
+            >
+              {t.pinHereYes}
+            </button>
+            <button
+              type="button"
+              aria-label={t.pinHereDismiss}
+              onClick={() => {
+                setShowPinHerePrompt(false);
+                savePinHereDismissed();
+              }}
+              className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Single thumb-zone + Pin Spot button */}
+      {!pickMode && (
+        <button
+          type="button"
+          onClick={() => handleOpenQuickPost()}
+          className={`fixed bottom-20 right-4 z-30 items-center gap-1.5 rounded-xl border border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)] px-4 py-3 text-sm font-semibold text-white hover:opacity-90 md:bottom-6 md:right-6 md:inline-flex ${
+            mobileSheetState === "collapsed" ? "inline-flex" : "hidden"
+          }`}
+        >
+          <Plus className="h-4 w-4" />
+          <span>{t.pinSpot}</span>
+        </button>
+      )}
+
+      {/* Non-blocking status toast */}
+      {toast && (
+        <div
+          role="status"
+          className={`fixed left-1/2 top-6 z-[70] -translate-x-1/2 rounded-lg border px-3.5 py-2 text-xs font-semibold md:top-8 ${
+            toast.tone === "error"
+              ? "border-[var(--signal-crimson)] bg-[var(--bg-card)] text-[var(--signal-crimson)]"
+              : "border-[var(--border-active)] bg-[var(--bg-active)] text-[var(--text-on-active)]"
+          }`}
+        >
+          {toast.message}
+        </div>
+      )}
+
+      {/* Modals & Drawers */}
+      <QuickPostModal
+        open={quickPostOpen}
+        initialCoords={pickedCoords ?? gpsCoords ?? [center[1], center[0]]}
+        activeCity={activeCity}
+        lang={lang}
+        prefillPin={prefillPin}
+        onClose={() => {
+          setQuickPostOpen(false);
+          setPrefillPin(null);
+          setPickedCoords(null);
+        }}
+        onRequestMapPick={() => {
+          setQuickPostOpen(false);
+          setPickMode(true);
+        }}
+        onSubmit={handleCreatePin}
+      />
+
+      <AuthAndProfileModal
+        open={authModalOpen || Boolean(inspectUsername)}
+        auth={auth}
+        activeCity={activeCity}
+        gpsCoords={gpsCoords}
+        lang={lang}
+        theme={theme}
+        useEthCalendar={useEthCalendar}
+        pushSupported={pushSupported}
+        pushPermission={pushPermission}
+        canInstallPwa={Boolean(deferredInstallPrompt)}
+        inspectUsername={inspectUsername}
+        currentUsername={auth?.username ?? null}
+        isFollowingInspected={
+          inspectUsername
+            ? followedUsers.has(inspectUsername.trim().toLowerCase())
+            : false
+        }
+        onChangeLang={handleChangeLang}
+        onChangeTheme={handleChangeTheme}
+        onChangeEthCalendar={handleChangeEthCalendar}
+        onEnablePush={handleEnablePush}
+        onInstallPwa={handleInstallPwa}
+        onDownloadApk={handleDownloadApk}
+        onToggleFollowUser={handleToggleFollowUser}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setInspectUsername(null);
+        }}
+        onAuthSuccess={(nextAuth) => {
+          saveStoredAuth(nextAuth);
+          setAuth(nextAuth);
+          showToast(`Signed in as @${nextAuth.username}`);
+        }}
+        onSignOut={() => {
+          saveStoredAuth(null);
+          setAuth(null);
+          setFollowedUsers(new Set());
+          setFollowedRoutes(new Set());
+          showToast("Signed out");
+        }}
+      />
+
+      <NotificationsDrawer
+        open={notifOpen}
+        notifications={notifications}
+        unreadCount={unreadCount}
+        isAuthenticated={Boolean(auth?.deviceToken)}
+        lang={lang}
+        useEthCalendar={useEthCalendar}
+        pushSupported={pushSupported}
+        pushPermission={pushPermission}
+        onEnablePush={handleEnablePush}
+        onClose={() => setNotifOpen(false)}
+        onMarkAllRead={handleMarkAllRead}
+        onSelectNotification={handleSelectNotification}
+        onOpenAuth={() => setAuthModalOpen(true)}
+      />
+
+      <CityPickerModal
+        open={cityPickerOpen}
+        cities={cities}
+        activeCity={activeCity}
+        nearestCitySlug={nearestCitySlug}
+        gpsCoords={gpsCoords}
+        lang={lang}
+        onSelectCity={handleSelectCity}
+        onClose={() => setCityPickerOpen(false)}
+      />
+
+      <ChatDrawer
+        open={chatOpen}
+        city={activeCity}
+        lang={lang}
+        useEthCalendar={useEthCalendar}
+        token={auth?.deviceToken ?? null}
+        currentUsername={auth?.username ?? null}
+        onClose={() => setChatOpen(false)}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        onInspectUser={(username) => setInspectUsername(username)}
+      />
+    </main>
+  );
+}

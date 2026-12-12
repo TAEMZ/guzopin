@@ -1,0 +1,1431 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../l10n/app_strings.dart';
+import '../models/ethiopian_cities.dart';
+import '../models/guzopin_models.dart';
+import '../services/api_client.dart';
+import '../services/notification_service.dart';
+import '../storage/local_cache.dart';
+import '../theme/guzopin_theme.dart';
+import '../utils/ethiopian_calendar.dart';
+import '../widgets/pin_detail_sheet.dart';
+import '../widgets/profile_onboarding_dialog.dart';
+import '../widgets/quick_post_sheet.dart';
+import 'chat_screen.dart';
+import 'notifications_screen.dart';
+
+class MapHomeScreen extends StatefulWidget {
+  final GuzoPinApiClient apiClient;
+  final NotificationPollingService notificationService;
+  final AppLang lang;
+  final ThemeMode themeMode;
+  final bool ethCalendarEnabled;
+  final ValueChanged<AppLang>? onLangChanged;
+  final ValueChanged<ThemeMode>? onThemeModeChanged;
+  final ValueChanged<bool>? onEthCalendarChanged;
+
+  const MapHomeScreen({
+    super.key,
+    required this.apiClient,
+    required this.notificationService,
+    this.lang = AppLang.en,
+    this.themeMode = ThemeMode.light,
+    this.ethCalendarEnabled = true,
+    this.onLangChanged,
+    this.onThemeModeChanged,
+    this.onEthCalendarChanged,
+  });
+
+  @override
+  State<MapHomeScreen> createState() => _MapHomeScreenState();
+}
+
+class _MapHomeScreenState extends State<MapHomeScreen> {
+  final MapController _mapController = MapController();
+  final TextEditingController _fromCtrl = TextEditingController();
+  final TextEditingController _toCtrl = TextEditingController();
+
+  List<EthiopianCity> _cities = ethiopianCities;
+  late EthiopianCity _activeCity;
+  late LatLng _center;
+  Position? _gpsPosition;
+  bool _pinHereDismissed = false;
+
+  TransportType? _selectedTransport;
+  List<PinModel> _pins = const [];
+  List<TransferHub> _transferHubs = const [];
+  List<NotificationModel> _notifications = const [];
+
+  bool _isOffline = false;
+  bool _loading = false;
+  DateTime? _cachedAt;
+  int _pendingQueueCount = 0;
+  String? _username;
+
+  @override
+  void initState() {
+    super.initState();
+    final cache = widget.apiClient.cache;
+    _username = cache.getAuthCredentials().username;
+    _pendingQueueCount = cache.getPendingQueue().length;
+    _pinHereDismissed = cache.getPinHerePromptDismissed();
+    _activeCity = cityBySlug(cache.getSelectedCitySlug());
+    _center = LatLng(_activeCity.lat, _activeCity.lng);
+
+    widget.notificationService.onNotificationsUpdated = (items) {
+      if (mounted) {
+        setState(() => _notifications = items);
+      }
+    };
+
+    _bootstrap();
+  }
+
+  @override
+  void dispose() {
+    _fromCtrl.dispose();
+    _toCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _bootstrap() async {
+    await _loadCachedSnapshot();
+    await _centerOnGps(moveMap: true, autoSelectCity: true);
+    await _loadCities();
+    await _refreshNearby();
+    await widget.notificationService.pollNow(showLocalAlerts: false);
+  }
+
+  Future<void> _loadCities() async {
+    try {
+      final res = await widget.apiClient.getCities(
+        lat: _gpsPosition?.latitude,
+        lng: _gpsPosition?.longitude,
+      );
+      if (mounted && res.cities.isNotEmpty) {
+        setState(() {
+          _cities = res.cities;
+          _activeCity = cityBySlug(_activeCity.slug, cities: _cities);
+        });
+      }
+    } catch (_) {
+      // Keep static 21-city fallback offline.
+    }
+  }
+
+  Future<void> _loadCachedSnapshot() async {
+    final cityPack =
+        await widget.apiClient.cache.readCityPack(_activeCity.slug);
+    if (cityPack.pins.isNotEmpty) {
+      if (mounted) {
+        setState(() {
+          _pins = cityPack.pins;
+          _cachedAt = cityPack.cachedAt;
+        });
+      }
+      return;
+    }
+
+    final snap = await widget.apiClient.cache.readPinsSnapshot();
+    if (mounted && snap.pins.isNotEmpty) {
+      setState(() {
+        _pins = snap.pins;
+        _cachedAt = snap.cachedAt;
+      });
+    }
+  }
+
+  Future<void> _centerOnGps({
+    bool moveMap = true,
+    bool autoSelectCity = false,
+  }) async {
+    try {
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) return;
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        return;
+      }
+
+      // Stage 1: Fast last-known position
+      final lastKnown = await Geolocator.getLastKnownPosition();
+      if (lastKnown != null && mounted) {
+        _applyGpsPosition(
+          lastKnown,
+          moveMap: moveMap,
+          autoSelectCity: autoSelectCity,
+        );
+      }
+
+      // Stage 2: High-accuracy current GPS lock
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+      if (mounted) {
+        _applyGpsPosition(
+          pos,
+          moveMap: moveMap,
+          autoSelectCity: autoSelectCity,
+        );
+      }
+    } catch (_) {
+      // Keep active city center if GPS is unavailable.
+    }
+  }
+
+  void _applyGpsPosition(
+    Position pos, {
+    required bool moveMap,
+    required bool autoSelectCity,
+  }) {
+    final target = LatLng(pos.latitude, pos.longitude);
+    setState(() {
+      _gpsPosition = pos;
+      _center = target;
+      if (autoSelectCity && isInsideEthiopia(pos.latitude, pos.longitude)) {
+        _activeCity = findNearestCity(
+          pos.latitude,
+          pos.longitude,
+          cities: _cities,
+        );
+      }
+    });
+    if (autoSelectCity && isInsideEthiopia(pos.latitude, pos.longitude)) {
+      widget.apiClient.cache.setSelectedCitySlug(_activeCity.slug);
+    }
+    if (moveMap) {
+      _mapController.move(target, 14.5);
+    }
+  }
+
+  Future<void> _selectCity(EthiopianCity city) async {
+    await widget.apiClient.cache.setSelectedCitySlug(city.slug);
+    if (!mounted) return;
+    setState(() {
+      _activeCity = city;
+      _center = LatLng(city.lat, city.lng);
+      _transferHubs = const [];
+    });
+    _mapController.move(_center, city.defaultZoom);
+    await _refreshNearby();
+  }
+
+  Future<void> _refreshNearby() async {
+    setState(() => _loading = true);
+
+    try {
+      await widget.apiClient.replayPendingQueue();
+      final from = _fromCtrl.text.trim();
+      final to = _toCtrl.text.trim();
+
+      final pins = await widget.apiClient.getNearbyPins(
+        lat: _center.latitude,
+        lng: _center.longitude,
+        radius: _activeCity.defaultRadiusMeters,
+        city: _activeCity.slug,
+        from: from.isEmpty ? null : from,
+        to: to.isEmpty ? null : to,
+        type: _selectedTransport,
+      );
+
+      List<TransferHub> hubs = const [];
+      if (from.isNotEmpty && to.isNotEmpty) {
+        try {
+          final suggestion = await widget.apiClient.suggestRoutes(
+            from: from,
+            to: to,
+          );
+          hubs = suggestion.transferHubs;
+        } catch (_) {}
+      }
+
+      if (mounted) {
+        setState(() {
+          _pins = pins;
+          _transferHubs = hubs;
+          _isOffline = false;
+          _cachedAt = DateTime.now().toUtc();
+          _pendingQueueCount = widget.apiClient.cache.getPendingQueue().length;
+        });
+      }
+    } catch (_) {
+      final cityPack =
+          await widget.apiClient.cache.readCityPack(_activeCity.slug);
+      final snap = cityPack.pins.isNotEmpty
+          ? cityPack
+          : await widget.apiClient.cache.readPinsSnapshot();
+      if (mounted) {
+        setState(() {
+          _pins = snap.pins;
+          _cachedAt = snap.cachedAt;
+          _isOffline = true;
+          _pendingQueueCount = widget.apiClient.cache.getPendingQueue().length;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _saveCityPack() async {
+    final strings = AppStrings.of(widget.lang);
+    await widget.apiClient.cache.saveCityPack(_activeCity.slug, _pins);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${_activeCity.localizedName(widget.lang)}: ${strings.packSaved} (${_pins.length})',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<bool> _ensureAuthenticated() async {
+    final creds = widget.apiClient.cache.getAuthCredentials();
+    if (creds.deviceToken != null && creds.deviceToken!.isNotEmpty) {
+      return true;
+    }
+    await _openOnboarding();
+    final updated = widget.apiClient.cache.getAuthCredentials();
+    return updated.deviceToken != null && updated.deviceToken!.isNotEmpty;
+  }
+
+  Future<void> _openOnboarding() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => ProfileOnboardingDialog(
+        apiClient: widget.apiClient,
+        gpsLat: _gpsPosition?.latitude,
+        gpsLng: _gpsPosition?.longitude,
+        lang: widget.lang,
+        themeMode: widget.themeMode,
+        ethCalendarEnabled: widget.ethCalendarEnabled,
+        onLangChanged: widget.onLangChanged,
+        onThemeModeChanged: widget.onThemeModeChanged,
+        onEthCalendarChanged: widget.onEthCalendarChanged,
+        onAuthChanged: (user) {
+          setState(() {
+            _username = user?.username ??
+                widget.apiClient.cache.getAuthCredentials().username;
+          });
+          _refreshNearby();
+        },
+      ),
+    );
+  }
+
+  Future<void> _openQuickPost({double? overrideLat, double? overrideLng}) async {
+    final authed = await _ensureAuthenticated();
+    if (!authed || !mounted) return;
+
+    final postLat = overrideLat ?? _center.latitude;
+    final postLng = overrideLng ?? _center.longitude;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => QuickPostSheet(
+        apiClient: widget.apiClient,
+        lat: postLat,
+        lng: postLng,
+        citySlug: _activeCity.slug,
+        lang: widget.lang,
+        onSubmitted: (createdPin, queuedOffline) {
+          setState(() {
+            if (createdPin != null) {
+              _pins = [createdPin, ..._pins];
+            }
+            _pendingQueueCount = widget.apiClient.cache.getPendingQueue().length;
+          });
+          if (queuedOffline && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Offline: Pin queued and will sync automatically.'),
+              ),
+            );
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _openCitySwitcher() async {
+    final sorted = List<EthiopianCity>.from(_cities);
+    if (_gpsPosition != null) {
+      sorted.sort((a, b) {
+        final dA = haversineMeters(
+          _gpsPosition!.latitude,
+          _gpsPosition!.longitude,
+          a.lat,
+          a.lng,
+        );
+        final dB = haversineMeters(
+          _gpsPosition!.latitude,
+          _gpsPosition!.longitude,
+          b.lat,
+          b.lng,
+        );
+        return dA.compareTo(dB);
+      });
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => _CitySwitcherSheet(
+        cities: sorted,
+        activeSlug: _activeCity.slug,
+        lang: widget.lang,
+        onSelect: (city) {
+          Navigator.of(sheetCtx).pop();
+          _selectCity(city);
+        },
+        onPackAndGo: () {
+          Navigator.of(sheetCtx).pop();
+          _saveCityPack();
+        },
+      ),
+    );
+  }
+
+  Future<void> _openPinDetail(PinModel pin) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => PinDetailSheet(
+        pin: pin,
+        lang: widget.lang,
+        ethCalendarEnabled: widget.ethCalendarEnabled,
+        apiClient: widget.apiClient,
+        onReact: (reaction) async {
+          Navigator.of(sheetCtx).pop();
+          await _handleReaction(pin, reaction);
+        },
+        onFollowUser: () async {
+          try {
+            await widget.apiClient.followTarget(
+              targetType: 'user',
+              targetValue: pin.authorUsername,
+            );
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Following @${pin.authorUsername}')),
+              );
+            }
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Could not follow user: $e')),
+              );
+            }
+          }
+        },
+        onFollowRoute: () async {
+          try {
+            await widget.apiClient.followTarget(
+              targetType: 'route',
+              targetValue: '${pin.fromPlace}->${pin.toPlace}',
+            );
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Following ${pin.fromPlace} to ${pin.toPlace}'),
+                ),
+              );
+            }
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Could not follow route: $e')),
+              );
+            }
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _handleReaction(PinModel pin, ReactionType reaction) async {
+    final authed = await _ensureAuthenticated();
+    if (!authed) return;
+
+    final reqId = LocalCache.generateUuidV4();
+    try {
+      final updated = await widget.apiClient.reactToPin(
+        pinId: pin.id,
+        type: reaction,
+        clientRequestId: reqId,
+      );
+      if (mounted) {
+        setState(() {
+          _pins = _pins.map((p) => p.id == updated.id ? updated : p).toList();
+        });
+      }
+    } on SocketException {
+      await _queueReactionOffline(pin.id, reaction, reqId);
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } catch (_) {
+      await _queueReactionOffline(pin.id, reaction, reqId);
+    }
+  }
+
+  Future<void> _queueReactionOffline(
+    String pinId,
+    ReactionType reaction,
+    String reqId,
+  ) async {
+    await widget.apiClient.cache.enqueueAction(
+      QueuedAction(
+        clientRequestId: reqId,
+        actionType: 'react',
+        payload: {
+          'pinId': pinId,
+          'type': reaction.apiValue,
+        },
+        createdAt: DateTime.now().toUtc(),
+      ),
+    );
+    if (mounted) {
+      setState(() {
+        _pendingQueueCount = widget.apiClient.cache.getPendingQueue().length;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Offline: Reaction queued for sync.'),
+        ),
+      );
+    }
+  }
+
+  bool get _shouldShowPinHereCard {
+    if (_pinHereDismissed || _gpsPosition == null) return false;
+    return isInsideEthiopia(_gpsPosition!.latitude, _gpsPosition!.longitude) &&
+        _gpsPosition!.accuracy <= 250;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStrings.of(widget.lang);
+    final unreadCount = _notifications.where((n) => !n.read).length;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final panelBg = isDark ? GuzoPinColors.nightAsphalt : GuzoPinColors.sunlitChalk;
+    final cardBg = isDark ? GuzoPinColors.nightSurface : GuzoPinColors.pureWhite;
+    final borderColor = isDark ? GuzoPinColors.nightBorder : GuzoPinColors.borderSlate;
+    final textColor = isDark ? GuzoPinColors.nightText : GuzoPinColors.asphaltInk;
+    final mutedColor = isDark ? GuzoPinColors.nightMuted : GuzoPinColors.mutedInk;
+
+    return Scaffold(
+      body: Stack(
+        children: [
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: _center,
+              initialZoom: _activeCity.defaultZoom,
+              onPositionChanged: (camera, hasGesture) {
+                if (hasGesture) {
+                  _center = camera.center;
+                }
+              },
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.guzopin.app',
+              ),
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: _center,
+                    width: 24,
+                    height: 24,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: GuzoPinColors.minibusCobalt,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: GuzoPinColors.pureWhite,
+                          width: 3,
+                        ),
+                      ),
+                    ),
+                  ),
+                  ..._pins.map((pin) {
+                    final isAlert = pin.kind == PinKind.liveAlert;
+                    final color = isAlert
+                        ? (pin.alertType?.color ?? GuzoPinColors.anbessaAmber)
+                        : pin.transportType.badgeColor;
+                    return Marker(
+                      point: LatLng(pin.location.lat, pin.location.lng),
+                      width: 36,
+                      height: 36,
+                      child: GestureDetector(
+                        onTap: () => _openPinDetail(pin),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: color,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: GuzoPinColors.pureWhite,
+                              width: 2,
+                            ),
+                          ),
+                          child: Icon(
+                            isAlert
+                                ? Icons.bolt
+                                : Icons.directions_bus_outlined,
+                            color: GuzoPinColors.pureWhite,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ],
+          ),
+
+          // Top floating search capsule + filter chips + local hubs
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: panelBg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Column(
+                      children: [
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              InkWell(
+                                onTap: _openOnboarding,
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: cardBg,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: borderColor),
+                                  ),
+                                  child: Text(
+                                    _username != null
+                                        ? '@$_username'
+                                        : strings.claimUser,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: textColor,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              InkWell(
+                                onTap: _openCitySwitcher,
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: cardBg,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: borderColor),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        _activeCity.localizedName(widget.lang),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: textColor,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Icon(
+                                        Icons.keyboard_arrow_down,
+                                        size: 16,
+                                        color: textColor,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              InkWell(
+                                onTap: () {
+                                  final next = widget.lang == AppLang.en
+                                      ? AppLang.am
+                                      : AppLang.en;
+                                  widget.onLangChanged?.call(next);
+                                },
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: cardBg,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: borderColor),
+                                  ),
+                                  child: Text(
+                                    widget.lang == AppLang.en ? 'አማ' : 'EN',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: GuzoPinColors.minibusCobalt,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: strings.darkThemeLabel,
+                                onPressed: () {
+                                  final next = widget.themeMode == ThemeMode.dark
+                                      ? ThemeMode.light
+                                      : ThemeMode.dark;
+                                  widget.onThemeModeChanged?.call(next);
+                                },
+                                icon: Icon(
+                                  isDark
+                                      ? Icons.light_mode_outlined
+                                      : Icons.dark_mode_outlined,
+                                  color: textColor,
+                                  size: 20,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: strings.communityChat,
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => ChatScreen(
+                                        apiClient: widget.apiClient,
+                                        city: _activeCity,
+                                        lang: widget.lang,
+                                        ethCalendarEnabled:
+                                            widget.ethCalendarEnabled,
+                                        onRequireAuth: _ensureAuthenticated,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                icon: Icon(
+                                  Icons.forum_outlined,
+                                  color: textColor,
+                                  size: 20,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Center GPS',
+                                onPressed: () async {
+                                  await _centerOnGps(moveMap: true);
+                                  await _refreshNearby();
+                                },
+                                icon: Icon(
+                                  Icons.my_location,
+                                  color: textColor,
+                                  size: 20,
+                                ),
+                              ),
+                              Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  IconButton(
+                                    tooltip: strings.notificationsTitle,
+                                    onPressed: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => NotificationsScreen(
+                                            apiClient: widget.apiClient,
+                                            initialNotifications: _notifications,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    icon: Icon(
+                                      Icons.notifications_outlined,
+                                      color: textColor,
+                                      size: 22,
+                                    ),
+                                  ),
+                                  if (unreadCount > 0)
+                                    Positioned(
+                                      right: 6,
+                                      top: 6,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 5,
+                                          vertical: 1,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: GuzoPinColors.signalCrimson,
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: Text(
+                                          '$unreadCount',
+                                          style: const TextStyle(
+                                            color: GuzoPinColors.pureWhite,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures: GuzoPinTheme.tabularNums,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _fromCtrl,
+                                textInputAction: TextInputAction.next,
+                                decoration: InputDecoration(
+                                  hintText: strings.fromHint,
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: TextField(
+                                controller: _toCtrl,
+                                textInputAction: TextInputAction.search,
+                                onSubmitted: (_) => _refreshNearby(),
+                                decoration: InputDecoration(
+                                  hintText: strings.toHint,
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton.filled(
+                              onPressed: _loading ? null : _refreshNearby,
+                              style: IconButton.styleFrom(
+                                backgroundColor: GuzoPinColors.minibusCobalt,
+                                foregroundColor: GuzoPinColors.pureWhite,
+                              ),
+                              icon: _loading
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: GuzoPinColors.pureWhite,
+                                      ),
+                                    )
+                                  : const Icon(Icons.search, size: 20),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _FilterChip(
+                          label: strings.allFilter,
+                          selected: _selectedTransport == null,
+                          onTap: () {
+                            setState(() => _selectedTransport = null);
+                            _refreshNearby();
+                          },
+                        ),
+                        ...TransportType.values.map((t) => _FilterChip(
+                              label: strings.transportLabel(t),
+                              selected: _selectedTransport == t,
+                              onTap: () {
+                                setState(() => _selectedTransport = t);
+                                _refreshNearby();
+                              },
+                            )),
+                      ],
+                    ),
+                  ),
+                  if (_activeCity.hubs.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: _activeCity.hubs.map((hub) {
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ActionChip(
+                              label: Text(
+                                hub.localizedName(widget.lang),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: textColor,
+                                ),
+                              ),
+                              backgroundColor: cardBg,
+                              side: BorderSide(color: borderColor),
+                              onPressed: () {
+                                final target = LatLng(hub.lat, hub.lng);
+                                setState(() => _center = target);
+                                _mapController.move(target, 14.8);
+                                _refreshNearby();
+                              },
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
+                  if (_isOffline || _pendingQueueCount > 0) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: GuzoPinColors.anbessaAmber.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: GuzoPinColors.anbessaAmber),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.cloud_off_outlined,
+                            size: 16,
+                            color: textColor,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _isOffline
+                                  ? '${strings.offlineCache}${_cachedAt != null ? ' · ${EthiopianDateTime.formatTimestamp(_cachedAt!, lang: widget.lang, useEthiopianCalendar: widget.ethCalendarEnabled)}' : ''}'
+                                  : '$_pendingQueueCount action(s) pending sync',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: textColor,
+                                fontFeatures: GuzoPinTheme.tabularNums,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _refreshNearby,
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(strings.syncAction),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+
+          // Bottom sheet list of nearby pins & transfer hubs
+          DraggableScrollableSheet(
+            initialChildSize: 0.28,
+            minChildSize: 0.14,
+            maxChildSize: 0.72,
+            builder: (context, scrollController) {
+              return Container(
+                decoration: BoxDecoration(
+                  color: panelBg,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+                  border: Border(
+                    top: BorderSide(color: borderColor, width: 1),
+                  ),
+                ),
+                child: ListView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 110),
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: borderColor,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '${strings.nearbySpots} (${_pins.length})',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: textColor,
+                            fontFeatures: GuzoPinTheme.tabularNums,
+                          ),
+                        ),
+                        if (_fromCtrl.text.isNotEmpty || _toCtrl.text.isNotEmpty)
+                          TextButton(
+                            onPressed: () {
+                              _fromCtrl.clear();
+                              _toCtrl.clear();
+                              _refreshNearby();
+                            },
+                            child: Text(strings.clearRoute),
+                          ),
+                      ],
+                    ),
+                    if (_transferHubs.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      ..._transferHubs.map((hub) => Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: GuzoPinColors.anbessaAmber
+                                  .withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: GuzoPinColors.anbessaAmber
+                                    .withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: Text(
+                              'Transfer via ${hub.hubName} (${hub.firstLegPins.length} + ${hub.secondLegPins.length} spots)',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: textColor,
+                              ),
+                            ),
+                          )),
+                    ],
+                    if (_pins.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Text(
+                          strings.noSpotsFound,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: mutedColor),
+                        ),
+                      )
+                    else
+                      ..._pins.map((pin) => _PinListCard(
+                            pin: pin,
+                            lang: widget.lang,
+                            ethCalendarEnabled: widget.ethCalendarEnabled,
+                            onTap: () => _openPinDetail(pin),
+                          )),
+                  ],
+                ),
+              );
+            },
+          ),
+
+          // Dismissible "Want to pin a taxi spot right here?" GPS prompt
+          if (_shouldShowPinHereCard)
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 78,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: GuzoPinColors.minibusCobalt),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.my_location,
+                      size: 18,
+                      color: GuzoPinColors.minibusCobalt,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        strings.pinHereQuestion,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: textColor,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        final pos = _gpsPosition!;
+                        _openQuickPost(
+                          overrideLat: pos.latitude,
+                          overrideLng: pos.longitude,
+                        );
+                      },
+                      child: Text(strings.yesPinHere),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () async {
+                        await widget.apiClient.cache
+                            .setPinHerePromptDismissed(true);
+                        if (mounted) setState(() => _pinHereDismissed = true);
+                      },
+                      icon: Icon(Icons.close, size: 18, color: mutedColor),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _openQuickPost(),
+        backgroundColor: GuzoPinColors.minibusCobalt,
+        foregroundColor: GuzoPinColors.pureWhite,
+        elevation: 0,
+        icon: const Icon(Icons.add_location_alt_outlined),
+        label: Text(
+          strings.pinSpot,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+}
+
+class _CitySwitcherSheet extends StatefulWidget {
+  final List<EthiopianCity> cities;
+  final String activeSlug;
+  final AppLang lang;
+  final ValueChanged<EthiopianCity> onSelect;
+  final VoidCallback onPackAndGo;
+
+  const _CitySwitcherSheet({
+    required this.cities,
+    required this.activeSlug,
+    required this.lang,
+    required this.onSelect,
+    required this.onPackAndGo,
+  });
+
+  @override
+  State<_CitySwitcherSheet> createState() => _CitySwitcherSheetState();
+}
+
+class _CitySwitcherSheetState extends State<_CitySwitcherSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStrings.of(widget.lang);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetBg = isDark ? GuzoPinColors.nightAsphalt : GuzoPinColors.sunlitChalk;
+    final borderColor = isDark ? GuzoPinColors.nightBorder : GuzoPinColors.borderSlate;
+    final textColor = isDark ? GuzoPinColors.nightText : GuzoPinColors.asphaltInk;
+    final mutedColor = isDark ? GuzoPinColors.nightMuted : GuzoPinColors.mutedInk;
+
+    final filtered = widget.cities.where((c) {
+      if (_query.isEmpty) return true;
+      final q = _query.toLowerCase();
+      return c.name.toLowerCase().contains(q) ||
+          c.nameAm.contains(_query) ||
+          c.region.toLowerCase().contains(q);
+    }).toList();
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.7,
+      decoration: BoxDecoration(
+        color: sheetBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        border: Border(top: BorderSide(color: borderColor, width: 1)),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: borderColor,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '${strings.selectCity} (${widget.cities.length})',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: textColor,
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: widget.onPackAndGo,
+                icon: const Icon(Icons.download_for_offline_outlined, size: 16),
+                label: Text(strings.packAndGo),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            onChanged: (v) => setState(() => _query = v.trim()),
+            decoration: InputDecoration(
+              hintText: strings.searchCityHint,
+              prefixIcon: const Icon(Icons.search, size: 18),
+              isDense: true,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: ListView.separated(
+              itemCount: filtered.length,
+              separatorBuilder: (_, __) => const Divider(),
+              itemBuilder: (context, idx) {
+                final city = filtered[idx];
+                final isActive = city.slug == widget.activeSlug;
+                return ListTile(
+                  dense: true,
+                  title: Text(
+                    city.localizedName(widget.lang),
+                    style: TextStyle(
+                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
+                      color: isActive ? GuzoPinColors.minibusCobalt : textColor,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${city.name} · ${city.region}',
+                    style: TextStyle(fontSize: 12, color: mutedColor),
+                  ),
+                  trailing: isActive
+                      ? const Icon(
+                          Icons.check_circle,
+                          color: GuzoPinColors.minibusCobalt,
+                          size: 18,
+                        )
+                      : null,
+                  onTap: () => widget.onSelect(city),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => onTap(),
+        backgroundColor: colorScheme.surface,
+        selectedColor: colorScheme.onSurface,
+        labelStyle: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: selected ? colorScheme.surface : colorScheme.onSurface,
+        ),
+        side: BorderSide(
+          color: selected ? colorScheme.onSurface : theme.dividerColor,
+        ),
+      ),
+    );
+  }
+}
+
+class _PinListCard extends StatelessWidget {
+  final PinModel pin;
+  final AppLang lang;
+  final bool ethCalendarEnabled;
+  final VoidCallback onTap;
+
+  const _PinListCard({
+    required this.pin,
+    required this.lang,
+    required this.ethCalendarEnabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStrings.of(lang);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textColor = isDark ? GuzoPinColors.nightText : GuzoPinColors.asphaltInk;
+    final mutedColor = isDark ? GuzoPinColors.nightMuted : GuzoPinColors.mutedInk;
+    final timestamp = EthiopianDateTime.formatTimestamp(
+      pin.lastConfirmedAt,
+      lang: lang,
+      useEthiopianCalendar: ethCalendarEnabled,
+    );
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    strings.transportLabel(pin.transportType),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: pin.transportType.adaptiveBadgeColor(
+                        Theme.of(context).brightness,
+                      ),
+                    ),
+                  ),
+                  if (pin.alertType != null) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      strings.alertLabel(pin.alertType!),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: pin.alertType!.color,
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  Text(
+                    pin.fareLabel,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: GuzoPinColors.anbessaAmber,
+                      fontFeatures: GuzoPinTheme.tabularNums,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Text(
+                    pin.fromPlace,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(Icons.arrow_forward, size: 15, color: textColor),
+                  ),
+                  Expanded(
+                    child: Text(
+                      pin.toPlace,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (pin.landmark.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  pin.landmark,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: mutedColor,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 4),
+              Text(
+                timestamp,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: mutedColor,
+                  fontFeatures: GuzoPinTheme.tabularNums,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

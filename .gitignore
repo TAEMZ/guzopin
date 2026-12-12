@@ -1,0 +1,14 @@
+# Dependencies & build artifacts
+node_modules/
+web/node_modules/
+web/.next/
+web/.next.old.*/
+web/.env.local
+web/out/
+mobile/build/
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+releases/*.apk
+*.log
+.DS_Store

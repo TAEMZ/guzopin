@@ -1,0 +1,50 @@
+name: Build GuzoPin Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: "stable"
+          cache: true
+
+      - name: Create Android platform files if missing
+        working-directory: mobile
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create --platforms=android --org=com.guzopin.app .
+          fi
+          flutter pub get
+
+      - name: Run Flutter tests
+        working-directory: mobile
+        run: flutter test
+
+      - name: Build release APK
+        working-directory: mobile
+        run: flutter build apk --release --split-per-abi
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: guzopin-android-apks
+          path: mobile/build/app/outputs/flutter-apk/*.apk

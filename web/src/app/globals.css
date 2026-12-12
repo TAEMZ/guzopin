@@ -1,0 +1,90 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme="light"] {
+  --bg-canvas: #e2e8f0;
+  --bg-surface: #f8fafc;
+  --bg-card: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --bg-active: #14191f;
+  --text-on-active: #ffffff;
+  --border-active: #14191f;
+  --text-primary: #14191f;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --border-hairline: #e2e8f0;
+  --minibus-cobalt: #1d4ed8;
+  --anbessa-amber: #d97706;
+  --signal-crimson: #dc2626;
+  --confirm-pine: #15803d;
+  --intercity-teal: #0f766e;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #0b0f14;
+  --bg-surface: #121820;
+  --bg-card: #19222d;
+  --bg-subtle: #202b38;
+  --bg-active: #f1f5f9;
+  --text-on-active: #0b0f14;
+  --border-active: #f1f5f9;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --border-hairline: #283546;
+  --minibus-cobalt: #3b82f6;
+  --anbessa-amber: #f59e0b;
+  --signal-crimson: #ef4444;
+  --confirm-pine: #22c55e;
+  --intercity-teal: #2dd4bf;
+}
+
+html,
+body {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-jakarta), var(--font-ethiopic), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* MapLibre clean daylight & night overrides */
+.maplibregl-ctrl-group {
+  border: 1px solid var(--border-hairline) !important;
+  box-shadow: none !important;
+  border-radius: 8px !important;
+  background-color: var(--bg-surface) !important;
+}
+
+.maplibregl-ctrl-group button {
+  width: 34px !important;
+  height: 34px !important;
+}
+
+[data-theme="dark"] .maplibregl-ctrl-group button span {
+  filter: invert(0.9);
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 10px !important;
+  background-color: var(--bg-surface) !important;
+  color: var(--text-muted) !important;
+}

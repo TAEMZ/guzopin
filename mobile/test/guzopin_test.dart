@@ -1,0 +1,635 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:guzopin_mobile/l10n/app_strings.dart';
+import 'package:guzopin_mobile/models/ethiopian_cities.dart';
+import 'package:guzopin_mobile/models/guzopin_models.dart';
+import 'package:guzopin_mobile/services/api_client.dart';
+import 'package:guzopin_mobile/storage/local_cache.dart';
+import 'package:guzopin_mobile/theme/guzopin_theme.dart';
+import 'package:guzopin_mobile/utils/ethiopian_calendar.dart';
+import 'package:guzopin_mobile/widgets/pin_detail_sheet.dart';
+
+void main() {
+  group('JSON Contract Parity', () {
+    test('PinModel.fromJson parses permanent and live_alert payloads', () {
+      final json = <String, dynamic>{
+        'id': 'pin-101',
+        'kind': 'live_alert',
+        'parentPinId': null,
+        'authorUsername': 'abebe_k',
+        'authorTrustScore': 140,
+        'authorTier': 'Trusted Guide',
+        'location': {
+          'type': 'Point',
+          'coordinates': [38.7995, 9.0204],
+        },
+        'distanceMeters': 185.4,
+        'fromPlace': 'Megenagna',
+        'toPlace': 'Bole',
+        'landmark': 'Behind Total gas station, next to CBE',
+        'transportType': 'minibus',
+        'fareMinEtb': 15,
+        'fareMaxEtb': 25,
+        'timeWindows': ['morning', 'evening'],
+        'lastTaxiTime': '21:30',
+        'wellLitNight': true,
+        'alertType': 'long_queue',
+        'likesCount': 12,
+        'dislikesCount': 1,
+        'score': 15,
+        'lastConfirmedAt': '2026-12-11T10:00:00.000Z',
+        'expireAt': '2026-12-11T11:30:00.000Z',
+        'myReaction': 'still_here',
+        'createdAt': '2026-12-11T10:00:00.000Z',
+        'updatedAt': '2026-12-11T10:05:00.000Z',
+      };
+
+      final pin = PinModel.fromJson(json);
+      expect(pin.id, 'pin-101');
+      expect(pin.kind, PinKind.liveAlert);
+      expect(pin.authorUsername, 'abebe_k');
+      expect(pin.authorTrustScore, 140);
+      expect(pin.authorTier, UserTier.trustedGuide);
+      expect(pin.location.lng, 38.7995);
+      expect(pin.location.lat, 9.0204);
+      expect(pin.distanceMeters, 185.4);
+      expect(pin.fromPlace, 'Megenagna');
+      expect(pin.toPlace, 'Bole');
+      expect(pin.transportType, TransportType.minibus);
+      expect(pin.fareLabel, '15–25 ETB');
+      expect(pin.timeWindows, [TimeWindow.morning, TimeWindow.evening]);
+      expect(pin.wellLitNight, true);
+      expect(pin.alertType, LiveAlertType.longQueue);
+      expect(pin.myReaction, ReactionType.stillHere);
+
+      final roundTrip = PinModel.fromJson(pin.toJson());
+      expect(roundTrip.id, pin.id);
+      expect(roundTrip.alertType, pin.alertType);
+      expect(roundTrip.fareLabel, '15–25 ETB');
+    });
+
+    test('PublicUser.fromJson parses stats and tier', () {
+      final user = PublicUser.fromJson({
+        'username': 'selam_addis',
+        'displayName': 'Selam T.',
+        'city': 'Addis Ababa',
+        'trustScore': 260,
+        'tier': 'City Navigator',
+        'stats': {
+          'pinsCreated': 24,
+          'likesReceived': 98,
+          'dislikesReceived': 2,
+        },
+        'followersCount': 41,
+        'createdAt': '2026-12-01T08:00:00.000Z',
+      });
+
+      expect(user.username, 'selam_addis');
+      expect(user.tier, UserTier.cityNavigator);
+      expect(user.stats.pinsCreated, 24);
+      expect(user.stats.likesReceived, 98);
+      expect(user.followersCount, 41);
+    });
+
+    test('NotificationModel.fromJson parses notification fields', () {
+      final notif = NotificationModel.fromJson({
+        'id': 'notif-1',
+        'recipientUsername': 'dawit',
+        'type': 'followed_route_pin',
+        'title': 'New spot on Megenagna -> Bole',
+        'body': 'Minibus boarding behind Total gas station',
+        'pinId': 'pin-101',
+        'fromUsername': 'abebe_k',
+        'read': false,
+        'createdAt': '2026-12-11T10:15:00.000Z',
+      });
+
+      expect(notif.id, 'notif-1');
+      expect(notif.type, NotificationType.followedRoutePin);
+      expect(notif.fromUsername, 'abebe_k');
+      expect(notif.read, false);
+    });
+  });
+
+  group('Offline LocalCache & Queue Deduplication', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    test('defaults API base URL and purges expired live_alert pins on read',
+        () async {
+      final cache = await LocalCache.create();
+      expect(
+        cache.getApiBaseUrl(),
+        'https://homedroid.tail2eb6c3.ts.net:8443',
+      );
+
+      final now = DateTime.utc(2026, 12, 11, 12, 0);
+      final permanentPin = PinModel.fromJson({
+        'id': 'perm-1',
+        'kind': 'permanent',
+        'authorUsername': 'abebe',
+        'authorTrustScore': 60,
+        'location': {
+          'type': 'Point',
+          'coordinates': [38.75, 9.02],
+        },
+        'fromPlace': 'Piassa',
+        'toPlace': 'Mexico',
+        'landmark': 'Outside St. George',
+        'transportType': 'minibus',
+        'fareMinEtb': 10,
+        'fareMaxEtb': 15,
+        'timeWindows': ['daytime'],
+        'wellLitNight': true,
+        'likesCount': 4,
+        'dislikesCount': 0,
+        'score': 4,
+        'lastConfirmedAt': now.toIso8601String(),
+        'createdAt': now.toIso8601String(),
+        'updatedAt': now.toIso8601String(),
+      });
+
+      final expiredAlert = PinModel.fromJson({
+        'id': 'alert-expired',
+        'kind': 'live_alert',
+        'authorUsername': 'abebe',
+        'authorTrustScore': 60,
+        'location': {
+          'type': 'Point',
+          'coordinates': [38.76, 9.03],
+        },
+        'fromPlace': '4 Kilo',
+        'toPlace': 'Megenagna',
+        'landmark': 'Roundabout',
+        'transportType': 'anbessa_bus',
+        'fareMinEtb': 10,
+        'fareMaxEtb': 10,
+        'timeWindows': ['morning'],
+        'wellLitNight': false,
+        'alertType': 'no_taxis',
+        'likesCount': 1,
+        'dislikesCount': 0,
+        'score': 1,
+        'lastConfirmedAt': now.subtract(const Duration(hours: 2)).toIso8601String(),
+        'expireAt': now.subtract(const Duration(minutes: 5)).toIso8601String(),
+        'createdAt': now.subtract(const Duration(hours: 2)).toIso8601String(),
+        'updatedAt': now.subtract(const Duration(hours: 2)).toIso8601String(),
+      });
+
+      final activeAlert = PinModel.fromJson({
+        'id': 'alert-active',
+        'kind': 'live_alert',
+        'authorUsername': 'selam',
+        'authorTrustScore': 110,
+        'location': {
+          'type': 'Point',
+          'coordinates': [38.77, 9.01],
+        },
+        'fromPlace': 'Bole',
+        'toPlace': 'CMC',
+        'landmark': 'Medhanialem',
+        'transportType': 'sheger_bus',
+        'fareMinEtb': 15,
+        'fareMaxEtb': 15,
+        'timeWindows': ['daytime'],
+        'wellLitNight': true,
+        'alertType': 'fast_moving',
+        'likesCount': 3,
+        'dislikesCount': 0,
+        'score': 3,
+        'lastConfirmedAt': now.toIso8601String(),
+        'expireAt': now.add(const Duration(minutes: 45)).toIso8601String(),
+        'createdAt': now.toIso8601String(),
+        'updatedAt': now.toIso8601String(),
+      });
+
+      // Save at an earlier time when expiredAlert was still valid
+      await cache.savePinsSnapshot(
+        [permanentPin, expiredAlert, activeAlert],
+        now: now.subtract(const Duration(minutes: 20)),
+      );
+
+      // Read at `now`: expiredAlert must be purged, permanent + activeAlert kept
+      final snapshot = await cache.readPinsSnapshot(now: now);
+      expect(snapshot.pins.map((p) => p.id).toList(), ['perm-1', 'alert-active']);
+    });
+
+    test('deduplicates queued actions by clientRequestId and replays online',
+        () async {
+      final cache = await LocalCache.create();
+      await cache.saveAuthCredentials(
+        username: 'abebe',
+        deviceToken: 'tok-123',
+        city: 'Addis Ababa',
+      );
+
+      const reqId = '11111111-2222-4333-8444-555555555555';
+      final action = QueuedAction(
+        clientRequestId: reqId,
+        actionType: 'react',
+        payload: {'pinId': 'pin-101', 'type': 'still_here'},
+        createdAt: DateTime.utc(2026, 12, 11, 12, 0),
+      );
+
+      final addedFirst = await cache.enqueueAction(action);
+      final addedDuplicate = await cache.enqueueAction(action);
+
+      expect(addedFirst, isTrue);
+      expect(addedDuplicate, isFalse);
+      expect(cache.getPendingQueue().length, 1);
+
+      final mockHttp = MockClient((request) async {
+        expect(request.url.path, '/api/pins/pin-101/react');
+        expect(request.headers['Authorization'], 'Bearer tok-123');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['clientRequestId'], reqId);
+        expect(body['type'], 'still_here');
+
+        return http.Response(
+          jsonEncode({
+            'id': 'pin-101',
+            'kind': 'permanent',
+            'authorUsername': 'selam',
+            'authorTrustScore': 100,
+            'location': {
+              'type': 'Point',
+              'coordinates': [38.75, 9.02],
+            },
+            'fromPlace': 'Megenagna',
+            'toPlace': 'Bole',
+            'landmark': 'Near CBE',
+            'transportType': 'minibus',
+            'fareMinEtb': 15,
+            'fareMaxEtb': 20,
+            'timeWindows': ['morning'],
+            'wellLitNight': true,
+            'likesCount': 2,
+            'dislikesCount': 0,
+            'score': 2,
+            'lastConfirmedAt': '2026-12-11T12:00:00.000Z',
+            'createdAt': '2026-12-11T10:00:00.000Z',
+            'updatedAt': '2026-12-11T12:00:00.000Z',
+          }),
+          200,
+        );
+      });
+
+      final api = GuzoPinApiClient(cache: cache, httpClient: mockHttp);
+      final syncedCount = await api.replayPendingQueue();
+
+      expect(syncedCount, 1);
+      expect(cache.getPendingQueue(), isEmpty);
+    });
+
+    test('markNotificationsRead sends PATCH /api/notifications and returns modifiedCount',
+        () async {
+      final cache = await LocalCache.create();
+      await cache.saveAuthCredentials(
+        username: 'abebe',
+        deviceToken: 'tok-123',
+        city: 'Addis Ababa',
+      );
+
+      final requests = <http.Request>[];
+      final mockHttp = MockClient((request) async {
+        requests.add(request);
+        expect(request.method, 'PATCH');
+        expect(request.url.path, '/api/notifications');
+        expect(request.headers['Authorization'], 'Bearer tok-123');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        if (body.containsKey('ids')) {
+          return http.Response(jsonEncode({'modifiedCount': 1}), 200);
+        }
+        return http.Response(jsonEncode({'modifiedCount': 3}), 200);
+      });
+
+      final api = GuzoPinApiClient(cache: cache, httpClient: mockHttp);
+
+      final allCount = await api.markNotificationsRead();
+      expect(allCount, 3);
+      expect(jsonDecode(requests[0].body), <String, dynamic>{});
+
+      final partialCount = await api.markNotificationsRead(ids: ['notif-1']);
+      expect(partialCount, 1);
+      expect(jsonDecode(requests[1].body), {'ids': ['notif-1']});
+    });
+
+    test('followTarget and unfollowTarget return following boolean', () async {
+      final cache = await LocalCache.create();
+      await cache.saveAuthCredentials(
+        username: 'abebe',
+        deviceToken: 'tok-123',
+        city: 'Addis Ababa',
+      );
+
+      final mockHttp = MockClient((request) async {
+        expect(request.url.path, '/api/follow');
+        expect(request.headers['Authorization'], 'Bearer tok-123');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['targetType'], 'route');
+        expect(body['targetValue'], 'Megenagna->Bole');
+        return http.Response(
+          jsonEncode({
+            'followerUsername': 'abebe',
+            'targetType': 'route',
+            'targetValue': 'megenagna->bole',
+            'following': request.method == 'POST',
+          }),
+          200,
+        );
+      });
+
+      final api = GuzoPinApiClient(cache: cache, httpClient: mockHttp);
+      expect(
+        await api.followTarget(
+          targetType: 'route',
+          targetValue: 'Megenagna->Bole',
+        ),
+        isTrue,
+      );
+      expect(
+        await api.unfollowTarget(
+          targetType: 'route',
+          targetValue: 'Megenagna->Bole',
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('Widget Tests', () {
+    testWidgets('PinDetailSheet renders route, ETB fare, and triggers reaction',
+        (tester) async {
+      final pin = PinModel.fromJson({
+        'id': 'pin-widget-1',
+        'kind': 'permanent',
+        'authorUsername': 'abebe_k',
+        'authorTrustScore': 120,
+        'authorTier': 'Trusted Guide',
+        'location': {
+          'type': 'Point',
+          'coordinates': [38.7995, 9.0204],
+        },
+        'distanceMeters': 120,
+        'fromPlace': 'Megenagna',
+        'toPlace': 'Bole',
+        'landmark': 'Behind Total gas station',
+        'transportType': 'minibus',
+        'fareMinEtb': 15,
+        'fareMaxEtb': 25,
+        'timeWindows': ['morning'],
+        'wellLitNight': true,
+        'likesCount': 5,
+        'dislikesCount': 0,
+        'score': 5,
+        'lastConfirmedAt': '2026-12-11T10:00:00.000Z',
+        'createdAt': '2026-12-11T10:00:00.000Z',
+        'updatedAt': '2026-12-11T10:00:00.000Z',
+      });
+
+      ReactionType? triggeredReaction;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GuzoPinTheme.light(),
+          home: Scaffold(
+            body: PinDetailSheet(
+              pin: pin,
+              onReact: (r) => triggeredReaction = r,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Megenagna'), findsOneWidget);
+      expect(find.text('Bole'), findsOneWidget);
+      expect(find.text('15–25 ETB'), findsOneWidget);
+      expect(find.textContaining('@abebe_k'), findsOneWidget);
+      expect(find.textContaining('Trusted Guide'), findsOneWidget);
+
+      await tester.tap(find.text('Still Here'));
+      await tester.pump();
+      expect(triggeredReaction, ReactionType.stillHere);
+
+      await tester.tap(find.text('Like (5)'));
+      await tester.pump();
+      expect(triggeredReaction, ReactionType.like);
+    });
+  });
+
+  group('Phase 2: Ethiopian Calendar & 12h Clock', () {
+    test('converts 2026-12-12T01:24+03:00 to Tahsas 3, 2019 ዓ.ም. and 7:24 ሌሊት',
+        () {
+      final dt = DateTime.parse('2026-12-12T01:24:00+03:00');
+      final eth = EthiopianDateTime.fromDateTime(dt);
+
+      expect(eth.year, 2019);
+      expect(eth.month, 4); // Tahsas
+      expect(eth.day, 3);
+      expect(eth.ethHour, 7);
+      expect(eth.minute, 24);
+      expect(eth.periodAm, 'ሌሊት');
+      expect(eth.formatDate(lang: AppLang.en), 'Tahsas 3, 2019 ዓ.ም.');
+      expect(eth.formatDate(lang: AppLang.am), 'ታኅሣሥ 3 ቀን 2019 ዓ.ም.');
+      expect(eth.formatTime(lang: AppLang.am), '7:24 ሌሊት');
+    });
+
+    test('handles Pagumen 5/6 leap year boundaries (2026-09-10 and 2027-09-11)',
+        () {
+      // 2018 E.C. is not a leap year (2018 % 4 == 2) -> Pagumen 5 on 2026-09-10
+      final end2018 = EthiopianDateTime.fromDateTime(
+        DateTime.parse('2026-09-10T12:00:00+03:00'),
+      );
+      expect(EthiopianDateTime.isLeapYear(2018), isFalse);
+      expect(EthiopianDateTime.daysInMonth(2018, 13), 5);
+      expect(end2018.year, 2018);
+      expect(end2018.month, 13);
+      expect(end2018.day, 5);
+      expect(end2018.formatDate(lang: AppLang.en), 'Pagumen 5, 2018 ዓ.ም.');
+
+      // 2019 E.C. is a leap year (2019 % 4 == 3) -> Pagumen 6 on 2027-09-11
+      final end2019 = EthiopianDateTime.fromDateTime(
+        DateTime.parse('2027-09-11T12:00:00+03:00'),
+      );
+      expect(EthiopianDateTime.isLeapYear(2019), isTrue);
+      expect(EthiopianDateTime.daysInMonth(2019, 13), 6);
+      expect(end2019.year, 2019);
+      expect(end2019.month, 13);
+      expect(end2019.day, 6);
+      expect(end2019.formatDate(lang: AppLang.en), 'Pagumen 6, 2019 ዓ.ም.');
+    });
+  });
+
+  group('Phase 2: 21 Ethiopian Cities & Bounds', () {
+    test('registry has all 21 cities and findNearestCity resolves accurately',
+        () {
+      expect(ethiopianCities.length, 21);
+      expect(findNearestCity(9.025, 38.747).slug, 'addis-ababa');
+      expect(findNearestCity(7.062, 38.476).slug, 'hawassa');
+      expect(findNearestCity(13.496, 39.475).slug, 'mekelle');
+      expect(findNearestCity(9.593, 41.866).slug, 'dire-dawa');
+      expect(findNearestCity(11.594, 37.391).slug, 'bahir-dar');
+    });
+
+    test('isInsideEthiopia filters out coordinates outside Ethiopia', () {
+      expect(isInsideEthiopia(9.025, 38.747), isTrue); // Addis Ababa
+      expect(isInsideEthiopia(13.496, 39.475), isTrue); // Mekelle
+      expect(isInsideEthiopia(-1.286, 36.817), isFalse); // Nairobi
+      expect(isInsideEthiopia(51.507, -0.127), isFalse); // London
+    });
+  });
+
+  group('Phase 2: EN / AM Localization', () {
+    test('translates transport types, alerts, and Ethiopian months cleanly', () {
+      final en = AppStrings.of(AppLang.en);
+      final am = AppStrings.of(AppLang.am);
+
+      expect(en.transportLabel(TransportType.intercityBus), 'Intercity Bus');
+      expect(am.transportLabel(TransportType.intercityBus), 'የክልል አውቶቡስ');
+      expect(en.alertLabel(LiveAlertType.longQueue), 'Long Queue');
+      expect(am.alertLabel(LiveAlertType.longQueue), 'ረጅም ሰልፍ');
+      expect(en.ethiopianMonth(1), 'Meskerem');
+      expect(am.ethiopianMonth(1), 'መስከረም');
+      expect(en.ethiopianMonth(13), 'Pagumen');
+      expect(am.ethiopianMonth(13), 'ጳጉሜን');
+    });
+  });
+
+  group('Phase 2: Models, API & City Offline Packs', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    test('parses ChatMessageModel, FareEstimateModel, and AppReleaseInfo', () {
+      final msg = ChatMessageModel.fromJson({
+        'id': 'msg-1',
+        'citySlug': 'adama',
+        'authorUsername': 'dawit',
+        'authorTier': 'Regular',
+        'message': 'Minibuses moving fast at Mebrat Hayl',
+        'createdAt': '2026-12-11T10:00:00.000Z',
+        'expireAt': '2026-12-12T10:00:00.000Z',
+      });
+      expect(msg.citySlug, 'adama');
+      expect(msg.authorTier, UserTier.regular);
+
+      final est = FareEstimateModel.fromJson({
+        'citySlug': 'addis-ababa',
+        'fromPlace': 'Megenagna',
+        'toPlace': 'Bole',
+        'transportType': 'minibus',
+        'sampleCount': 8,
+        'typicalMinEtb': 15,
+        'typicalMaxEtb': 25,
+        'avgFareEtb': 20.5,
+        'surgeDetected': true,
+      });
+      expect(est.rangeLabel, '15–25 ETB');
+      expect(est.surgeDetected, isTrue);
+
+      final rel = AppReleaseInfo.fromJson({
+        'version': '2.0.0',
+        'versionCode': 2,
+        'buildDate': '2026-12-12',
+        'sizeBytes': 24500000,
+        'downloadUrl': '/api/app/apk',
+        'githubReleaseUrl': 'https://github.com/example/releases/latest',
+        'releaseNotes': 'Phase 2 release',
+        'available': true,
+      });
+      expect(rel.version, '2.0.0');
+      expect(rel.available, isTrue);
+    });
+
+    test('quickAuth sends lat and lng when provided', () async {
+      final cache = await LocalCache.create();
+      final mockHttp = MockClient((request) async {
+        expect(request.url.path, '/api/auth/quick');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['lat'], 7.0621);
+        expect(body['lng'], 38.4763);
+        return http.Response(
+          jsonEncode({
+            'user': {
+              'username': 'hawassa_rider',
+              'displayName': 'hawassa_rider',
+              'city': 'Hawassa',
+              'trustScore': 50,
+              'tier': 'New Commuter',
+              'stats': {
+                'pinsCreated': 0,
+                'likesReceived': 0,
+                'dislikesReceived': 0,
+              },
+              'createdAt': '2026-12-12T00:00:00.000Z',
+            },
+            'deviceToken': 'tok-hawassa',
+          }),
+          200,
+        );
+      });
+
+      final api = GuzoPinApiClient(cache: cache, httpClient: mockHttp);
+      final res = await api.quickAuth(
+        username: 'hawassa_rider',
+        city: 'Hawassa',
+        lat: 7.0621,
+        lng: 38.4763,
+      );
+      expect(res.user.city, 'Hawassa');
+    });
+
+    test('stores Phase 2 preferences and purges expired alerts in city packs',
+        () async {
+      final cache = await LocalCache.create();
+      await cache.setPreferredLang(AppLang.am);
+      await cache.setThemeMode(ThemeMode.dark);
+      await cache.setEthCalendarEnabled(false);
+      await cache.setPinHerePromptDismissed(true);
+
+      expect(cache.getPreferredLang(), AppLang.am);
+      expect(cache.getThemeMode(), ThemeMode.dark);
+      expect(cache.getEthCalendarEnabled(), isFalse);
+      expect(cache.getPinHerePromptDismissed(), isTrue);
+
+      final now = DateTime.utc(2026, 12, 12, 10, 0);
+      final activePin = PinModel.fromJson({
+        'id': 'hawassa-1',
+        'kind': 'permanent',
+        'citySlug': 'hawassa',
+        'authorUsername': 'selam',
+        'authorTrustScore': 80,
+        'location': {
+          'type': 'Point',
+          'coordinates': [38.4763, 7.0621],
+        },
+        'fromPlace': 'Piassa',
+        'toPlace': 'Atote',
+        'landmark': 'Main square',
+        'transportType': 'bajaj',
+        'fareMinEtb': 10,
+        'fareMaxEtb': 15,
+        'timeWindows': ['daytime'],
+        'wellLitNight': true,
+        'likesCount': 2,
+        'dislikesCount': 0,
+        'score': 2,
+        'lastConfirmedAt': now.toIso8601String(),
+        'createdAt': now.toIso8601String(),
+        'updatedAt': now.toIso8601String(),
+      });
+
+      await cache.saveCityPack('hawassa', [activePin], now: now);
+      final pack = await cache.readCityPack('hawassa', now: now);
+      expect(pack.pins.length, 1);
+      expect(pack.pins.first.citySlug, 'hawassa');
+    });
+  });
+}

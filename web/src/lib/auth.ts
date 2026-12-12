@@ -1,0 +1,184 @@
+import crypto from "node:crypto";
+import { ObjectId } from "mongodb";
+import { getDb } from "./mongodb";
+import { HttpError } from "./errors";
+import { AppLang, PublicUser, UserTier, computeUserTier } from "./types";
+import { findNearestCity, isInsideEthiopia } from "./cities";
+
+const USERNAME_RE = /^[a-zA-Z0-9_]{3,24}$/;
+
+export interface UserDoc {
+  _id?: ObjectId;
+  username: string;
+  displayName: string;
+  city: string;
+  preferredLang?: AppLang;
+  deviceTokenHash: string;
+  trustScore: number;
+  tier: UserTier;
+  stats: {
+    pinsCreated: number;
+    likesReceived: number;
+    dislikesReceived: number;
+  };
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export function hashDeviceToken(token: string): string {
+  return crypto.createHash("sha256").update(token, "utf8").digest("hex");
+}
+
+function safeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
+}
+
+export function toPublicUser(doc: UserDoc, followersCount?: number): PublicUser {
+  return {
+    username: doc.username,
+    displayName: doc.displayName,
+    city: doc.city,
+    preferredLang: doc.preferredLang ?? "en",
+    trustScore: doc.trustScore,
+    tier: computeUserTier(doc.trustScore),
+    stats: {
+      pinsCreated: doc.stats?.pinsCreated ?? 0,
+      likesReceived: doc.stats?.likesReceived ?? 0,
+      dislikesReceived: doc.stats?.dislikesReceived ?? 0,
+    },
+    ...(followersCount !== undefined ? { followersCount } : {}),
+    createdAt: doc.createdAt.toISOString(),
+  };
+}
+
+export interface QuickAuthOptions {
+  lat?: number;
+  lng?: number;
+  preferredLang?: AppLang;
+}
+
+export async function quickAuth(
+  username: string,
+  city?: string,
+  displayName?: string,
+  providedToken?: string,
+  options?: QuickAuthOptions
+): Promise<{ user: PublicUser; deviceToken: string }> {
+  const rawUsername = typeof username === "string" ? username.trim() : "";
+  if (!USERNAME_RE.test(rawUsername)) {
+    throw new HttpError(
+      400,
+      "Username must be 3-24 characters (letters, numbers, underscore)"
+    );
+  }
+
+  const normalizedUsername = rawUsername.toLowerCase();
+  const hasGps =
+    typeof options?.lat === "number" &&
+    typeof options?.lng === "number" &&
+    Number.isFinite(options.lat) &&
+    Number.isFinite(options.lng) &&
+    isInsideEthiopia(options.lat, options.lng);
+  const cleanCity =
+    city?.trim() ||
+    (hasGps ? findNearestCity(options!.lat!, options!.lng!).name : "Addis Ababa");
+  const cleanDisplayName = displayName?.trim() || normalizedUsername;
+  const cleanToken = providedToken?.trim();
+  const preferredLang: AppLang = options?.preferredLang === "am" ? "am" : "en";
+
+  const db = await getDb();
+  const users = db.collection<UserDoc>("users");
+
+  const existing = await users.findOne({ username: normalizedUsername });
+  if (existing) {
+    if (!cleanToken) {
+      throw new HttpError(409, "Username already claimed");
+    }
+    const tokenHash = hashDeviceToken(cleanToken);
+    if (!safeEqualHex(tokenHash, existing.deviceTokenHash)) {
+      throw new HttpError(409, "Username already claimed");
+    }
+    return {
+      user: toPublicUser(existing),
+      deviceToken: cleanToken,
+    };
+  }
+
+  const deviceToken = cleanToken || crypto.randomBytes(32).toString("hex");
+  const deviceTokenHash = hashDeviceToken(deviceToken);
+  const now = new Date();
+
+  const newUser: UserDoc = {
+    username: normalizedUsername,
+    displayName: cleanDisplayName,
+    city: cleanCity,
+    preferredLang,
+    deviceTokenHash,
+    trustScore: 50,
+    tier: "New Commuter",
+    stats: {
+      pinsCreated: 0,
+      likesReceived: 0,
+      dislikesReceived: 0,
+    },
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  try {
+    await users.insertOne(newUser);
+    return {
+      user: toPublicUser(newUser),
+      deviceToken,
+    };
+  } catch (err: unknown) {
+    const mongoErr = err as { code?: number };
+    if (mongoErr?.code === 11000) {
+      const raced = await users.findOne({ username: normalizedUsername });
+      if (raced && cleanToken && safeEqualHex(hashDeviceToken(cleanToken), raced.deviceTokenHash)) {
+        return { user: toPublicUser(raced), deviceToken: cleanToken };
+      }
+      throw new HttpError(409, "Username already claimed");
+    }
+    throw err;
+  }
+}
+
+function extractBearerToken(req: Request): string | null {
+  const authHeader = req.headers.get("authorization");
+  if (!authHeader) return null;
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!match) return null;
+  const token = match[1].trim();
+  return token.length > 0 ? token : null;
+}
+
+export async function optionalAuthUser(req: Request): Promise<UserDoc | null> {
+  const token = extractBearerToken(req);
+  if (!token) return null;
+
+  const db = await getDb();
+  const tokenHash = hashDeviceToken(token);
+  const user = await db
+    .collection<UserDoc>("users")
+    .findOne({ deviceTokenHash: tokenHash });
+  return user ?? null;
+}
+
+export async function requireAuthUser(req: Request): Promise<UserDoc> {
+  const token = extractBearerToken(req);
+  if (!token) {
+    throw new HttpError(401, "Authentication required");
+  }
+
+  const db = await getDb();
+  const tokenHash = hashDeviceToken(token);
+  const user = await db
+    .collection<UserDoc>("users")
+    .findOne({ deviceTokenHash: tokenHash });
+  if (!user) {
+    throw new HttpError(401, "Invalid or expired device token");
+  }
+  return user;
+}

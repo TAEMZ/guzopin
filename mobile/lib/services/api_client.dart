@@ -1,0 +1,454 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+import '../models/ethiopian_cities.dart';
+import '../models/guzopin_models.dart';
+import '../storage/local_cache.dart';
+
+class ApiException implements Exception {
+  final int statusCode;
+  final String message;
+
+  const ApiException(this.statusCode, this.message);
+
+  @override
+  String toString() => 'ApiException($statusCode): $message';
+}
+
+class GuzoPinApiClient {
+  final LocalCache cache;
+  final http.Client _http;
+  final Duration timeout;
+
+  GuzoPinApiClient({
+    required this.cache,
+    http.Client? httpClient,
+    this.timeout = const Duration(seconds: 12),
+  }) : _http = httpClient ?? http.Client();
+
+  String get baseUrl => cache.getApiBaseUrl();
+
+  Map<String, String> _headers({bool authenticated = false}) {
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+    if (authenticated) {
+      final token = cache.getAuthCredentials().deviceToken;
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+    }
+    return headers;
+  }
+
+  dynamic _decodeResponse(http.Response response) {
+    final dynamic body = response.body.isNotEmpty ? jsonDecode(response.body) : null;
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return body;
+    }
+    final errorMsg = body is Map<String, dynamic>
+        ? (body['error'] ?? body['message'] ?? 'Request failed').toString()
+        : 'HTTP ${response.statusCode}';
+    throw ApiException(response.statusCode, errorMsg);
+  }
+
+  /// POST /api/auth/quick
+  Future<({PublicUser user, String deviceToken})> quickAuth({
+    required String username,
+    String? displayName,
+    required String city,
+    double? lat,
+    double? lng,
+    String? deviceToken,
+  }) async {
+    final tokenToSend = deviceToken ?? LocalCache.generateUuidV4();
+    final uri = Uri.parse('$baseUrl/api/auth/quick');
+    final res = await _http
+        .post(
+          uri,
+          headers: _headers(),
+          body: jsonEncode({
+            'username': username.trim().replaceFirst('@', ''),
+            'displayName': (displayName ?? username).trim(),
+            'city': city.trim(),
+            if (lat != null) 'lat': lat,
+            if (lng != null) 'lng': lng,
+            'deviceToken': tokenToSend,
+          }),
+        )
+        .timeout(timeout);
+
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    final userJson = (data['user'] as Map<String, dynamic>?) ?? data;
+    final returnedToken = (data['deviceToken'] as String?) ?? tokenToSend;
+    final user = PublicUser.fromJson(userJson);
+
+    await cache.saveAuthCredentials(
+      username: user.username,
+      deviceToken: returnedToken,
+      city: user.city,
+    );
+    return (user: user, deviceToken: returnedToken);
+  }
+
+  /// GET /api/users/[username]
+  Future<PublicUser> getUserProfile(String username) async {
+    final clean = Uri.encodeComponent(username.trim().replaceFirst('@', ''));
+    final uri = Uri.parse('$baseUrl/api/users/$clean');
+    final res = await _http.get(uri, headers: _headers()).timeout(timeout);
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    final userJson = (data['user'] as Map<String, dynamic>?) ?? data;
+    return PublicUser.fromJson(userJson);
+  }
+
+  /// GET /api/pins/nearby
+  Future<List<PinModel>> getNearbyPins({
+    required double lat,
+    required double lng,
+    int radius = 3000,
+    String? city,
+    String? from,
+    String? to,
+    TransportType? type,
+  }) async {
+    final params = <String, String>{
+      'lat': lat.toString(),
+      'lng': lng.toString(),
+      'radius': radius.toString(),
+      if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
+      if (from != null && from.trim().isNotEmpty) 'from': from.trim(),
+      if (to != null && to.trim().isNotEmpty) 'to': to.trim(),
+      if (type != null) 'type': type.apiValue,
+    };
+    final uri = Uri.parse('$baseUrl/api/pins/nearby').replace(queryParameters: params);
+    final res = await _http
+        .get(uri, headers: _headers(authenticated: true))
+        .timeout(timeout);
+
+    final data = _decodeResponse(res);
+    final List<dynamic> rawList;
+    if (data is List<dynamic>) {
+      rawList = data;
+    } else if (data is Map<String, dynamic>) {
+      rawList = (data['pins'] as List<dynamic>?) ?? const [];
+    } else {
+      rawList = const [];
+    }
+
+    final now = DateTime.now().toUtc();
+    final pins = rawList
+        .map((e) => PinModel.fromJson(e as Map<String, dynamic>))
+        .where((p) => !p.isExpiredAt(now))
+        .toList();
+
+    await cache.savePinsSnapshot(pins, now: now);
+    return pins;
+  }
+
+  /// POST /api/pins
+  Future<PinModel> createPin(Map<String, dynamic> payload) async {
+    final uri = Uri.parse('$baseUrl/api/pins');
+    final res = await _http
+        .post(
+          uri,
+          headers: _headers(authenticated: true),
+          body: jsonEncode(payload),
+        )
+        .timeout(timeout);
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    final pinJson = (data['pin'] as Map<String, dynamic>?) ?? data;
+    return PinModel.fromJson(pinJson);
+  }
+
+  /// POST /api/pins/[id]/react
+  Future<PinModel> reactToPin({
+    required String pinId,
+    required ReactionType type,
+    required String clientRequestId,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/pins/${Uri.encodeComponent(pinId)}/react');
+    final res = await _http
+        .post(
+          uri,
+          headers: _headers(authenticated: true),
+          body: jsonEncode({
+            'type': type.apiValue,
+            'clientRequestId': clientRequestId,
+          }),
+        )
+        .timeout(timeout);
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    final pinJson = (data['pin'] as Map<String, dynamic>?) ?? data;
+    return PinModel.fromJson(pinJson);
+  }
+
+  /// POST /api/follow
+  Future<bool> followTarget({
+    required String targetType, // 'user' | 'route'
+    required String targetValue,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/follow');
+    final res = await _http
+        .post(
+          uri,
+          headers: _headers(authenticated: true),
+          body: jsonEncode({
+            'targetType': targetType,
+            'targetValue': targetValue,
+          }),
+        )
+        .timeout(timeout);
+    final data = _decodeResponse(res);
+    if (data is Map<String, dynamic>) {
+      return (data['following'] as bool?) ?? true;
+    }
+    return true;
+  }
+
+  /// DELETE /api/follow
+  Future<bool> unfollowTarget({
+    required String targetType, // 'user' | 'route'
+    required String targetValue,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/follow');
+    final res = await _http
+        .delete(
+          uri,
+          headers: _headers(authenticated: true),
+          body: jsonEncode({
+            'targetType': targetType,
+            'targetValue': targetValue,
+          }),
+        )
+        .timeout(timeout);
+    final data = _decodeResponse(res);
+    if (data is Map<String, dynamic>) {
+      return (data['following'] as bool?) ?? false;
+    }
+    return false;
+  }
+
+  /// GET /api/notifications
+  Future<List<NotificationModel>> getNotifications() async {
+    final uri = Uri.parse('$baseUrl/api/notifications');
+    final res = await _http
+        .get(uri, headers: _headers(authenticated: true))
+        .timeout(timeout);
+    final data = _decodeResponse(res);
+    final List<dynamic> rawList;
+    if (data is List<dynamic>) {
+      rawList = data;
+    } else if (data is Map<String, dynamic>) {
+      rawList = (data['notifications'] as List<dynamic>?) ?? const [];
+    } else {
+      rawList = const [];
+    }
+    return rawList
+        .map((e) => NotificationModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// PATCH /api/notifications
+  Future<int> markNotificationsRead({List<String>? ids}) async {
+    final uri = Uri.parse('$baseUrl/api/notifications');
+    final payload = (ids != null && ids.isNotEmpty)
+        ? <String, dynamic>{'ids': ids}
+        : <String, dynamic>{};
+    final res = await _http
+        .patch(
+          uri,
+          headers: _headers(authenticated: true),
+          body: jsonEncode(payload),
+        )
+        .timeout(timeout);
+    final data = _decodeResponse(res);
+    if (data is Map<String, dynamic>) {
+      return (data['modifiedCount'] as num?)?.toInt() ?? 0;
+    }
+    return 0;
+  }
+
+  /// GET /api/routes/suggest?from=&to=
+  Future<RouteSuggestionResult> suggestRoutes({
+    required String from,
+    required String to,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/routes/suggest').replace(
+      queryParameters: {
+        'from': from.trim(),
+        'to': to.trim(),
+      },
+    );
+    final res = await _http.get(uri, headers: _headers()).timeout(timeout);
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    return RouteSuggestionResult.fromJson(data);
+  }
+
+  /// GET /api/geocode?q=
+  Future<List<GeocodeResult>> geocode(String query) async {
+    final uri = Uri.parse('$baseUrl/api/geocode').replace(
+      queryParameters: {'q': query.trim()},
+    );
+    final res = await _http.get(uri, headers: _headers()).timeout(timeout);
+    final data = _decodeResponse(res);
+    final List<dynamic> rawList;
+    if (data is List<dynamic>) {
+      rawList = data;
+    } else if (data is Map<String, dynamic>) {
+      rawList = (data['results'] as List<dynamic>?) ?? const [];
+    } else {
+      rawList = const [];
+    }
+    return rawList
+        .map((e) => GeocodeResult.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// GET /api/cities?lat=&lng=
+  Future<({List<EthiopianCity> cities, EthiopianCity? nearestCity})> getCities({
+    double? lat,
+    double? lng,
+  }) async {
+    final params = <String, String>{
+      if (lat != null) 'lat': lat.toString(),
+      if (lng != null) 'lng': lng.toString(),
+    };
+    final uri = Uri.parse('$baseUrl/api/cities')
+        .replace(queryParameters: params.isEmpty ? null : params);
+    final res = await _http.get(uri, headers: _headers()).timeout(timeout);
+    final data = _decodeResponse(res);
+    if (data is Map<String, dynamic>) {
+      final rawCities = (data['cities'] as List<dynamic>?) ?? const [];
+      final cities = rawCities
+          .map((e) => EthiopianCity.fromJson(e as Map<String, dynamic>))
+          .toList();
+      final nearestRaw = data['nearestCity'] as Map<String, dynamic>?;
+      final nearest = nearestRaw != null ? EthiopianCity.fromJson(nearestRaw) : null;
+      return (cities: cities, nearestCity: nearest);
+    }
+    return (cities: ethiopianCities, nearestCity: null);
+  }
+
+  /// GET /api/chat?city=<slug>&limit=<limit>
+  Future<List<ChatMessageModel>> getChatMessages({
+    required String citySlug,
+    int limit = 40,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/chat').replace(
+      queryParameters: {
+        'city': citySlug.trim(),
+        'limit': limit.toString(),
+      },
+    );
+    final res = await _http.get(uri, headers: _headers()).timeout(timeout);
+    final data = _decodeResponse(res);
+    final List<dynamic> rawList;
+    if (data is List<dynamic>) {
+      rawList = data;
+    } else if (data is Map<String, dynamic>) {
+      rawList = (data['messages'] as List<dynamic>?) ?? const [];
+    } else {
+      rawList = const [];
+    }
+    return rawList
+        .map((e) => ChatMessageModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// POST /api/chat
+  Future<ChatMessageModel> postChatMessage({
+    required String citySlug,
+    required String message,
+    String? pinId,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/chat');
+    final res = await _http
+        .post(
+          uri,
+          headers: _headers(authenticated: true),
+          body: jsonEncode({
+            'citySlug': citySlug.trim(),
+            'message': message.trim(),
+            if (pinId != null && pinId.isNotEmpty) 'pinId': pinId,
+          }),
+        )
+        .timeout(timeout);
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    final msgJson = (data['message'] as Map<String, dynamic>?) ?? data;
+    return ChatMessageModel.fromJson(msgJson);
+  }
+
+  /// GET /api/fares/estimate
+  Future<FareEstimateModel> estimateFare({
+    required String citySlug,
+    required String fromPlace,
+    required String toPlace,
+    TransportType? transportType,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/fares/estimate').replace(
+      queryParameters: {
+        'city': citySlug.trim(),
+        'from': fromPlace.trim(),
+        'to': toPlace.trim(),
+        if (transportType != null) 'type': transportType.apiValue,
+      },
+    );
+    final res = await _http.get(uri, headers: _headers()).timeout(timeout);
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    final estJson = (data['estimate'] as Map<String, dynamic>?) ?? data;
+    return FareEstimateModel.fromJson(estJson);
+  }
+
+  /// GET /api/app/latest
+  Future<AppReleaseInfo> getLatestAppRelease() async {
+    final uri = Uri.parse('$baseUrl/api/app/latest');
+    final res = await _http.get(uri, headers: _headers()).timeout(timeout);
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    return AppReleaseInfo.fromJson(data);
+  }
+
+  /// Replays queued offline pins & reactions using their idempotent clientRequestId.
+  Future<int> replayPendingQueue() async {
+    final queue = cache.getPendingQueue();
+    if (queue.isEmpty) return 0;
+
+    int synced = 0;
+    for (final action in queue) {
+      try {
+        if (action.actionType == 'create_pin') {
+          await createPin({
+            ...action.payload,
+            'clientRequestId': action.clientRequestId,
+          });
+        } else if (action.actionType == 'react') {
+          final pinId = action.payload['pinId'] as String? ?? '';
+          final type = ReactionType.fromJson(action.payload['type'] as String?);
+          if (pinId.isNotEmpty && type != null) {
+            await reactToPin(
+              pinId: pinId,
+              type: type,
+              clientRequestId: action.clientRequestId,
+            );
+          }
+        }
+        await cache.removeQueuedAction(action.clientRequestId);
+        synced++;
+      } on ApiException catch (e) {
+        // Drop permanent client errors (e.g. duplicate/invalid/self-react) so queue doesn't jam.
+        if (e.statusCode >= 400 && e.statusCode < 500 && e.statusCode != 429) {
+          await cache.removeQueuedAction(action.clientRequestId);
+        } else {
+          break;
+        }
+      } on SocketException {
+        break;
+      } catch (_) {
+        break;
+      }
+    }
+    return synced;
+  }
+}

@@ -1,0 +1,741 @@
+import 'dart:ui';
+
+import '../l10n/app_strings.dart';
+import '../theme/guzopin_theme.dart';
+
+enum UserTier {
+  newCommuter('New Commuter'),
+  regular('Regular'),
+  trustedGuide('Trusted Guide'),
+  cityNavigator('City Navigator');
+
+  const UserTier(this.label);
+  final String label;
+
+  static UserTier fromJson(String? value) {
+    return UserTier.values.firstWhere(
+      (e) => e.label == value,
+      orElse: () => UserTier.newCommuter,
+    );
+  }
+}
+
+UserTier computeUserTier(int trustScore) {
+  if (trustScore >= 250) return UserTier.cityNavigator;
+  if (trustScore >= 100) return UserTier.trustedGuide;
+  if (trustScore >= 60) return UserTier.regular;
+  return UserTier.newCommuter;
+}
+
+enum PinKind {
+  permanent('permanent', 'Standing Spot'),
+  liveAlert('live_alert', 'Live Alert');
+
+  const PinKind(this.apiValue, this.label);
+  final String apiValue;
+  final String label;
+
+  static PinKind fromJson(String? value) {
+    return PinKind.values.firstWhere(
+      (e) => e.apiValue == value,
+      orElse: () => PinKind.permanent,
+    );
+  }
+}
+
+enum TransportType {
+  minibus('minibus', 'Minibus', GuzoPinColors.minibusCobalt),
+  anbessaBus('anbessa_bus', 'Anbessa Bus', GuzoPinColors.anbessaAmber),
+  shegerBus('sheger_bus', 'Sheger Bus', GuzoPinColors.minibusCobalt),
+  bajaj('bajaj', 'Bajaj', GuzoPinColors.confirmPine),
+  lada('lada', 'Lada', GuzoPinColors.asphaltInk),
+  lightRail('light_rail', 'Light Rail', GuzoPinColors.minibusCobalt),
+  rideSpot('ride_spot', 'Ride Spot', GuzoPinColors.mutedInk),
+  intercityBus('intercity_bus', 'Intercity Bus', GuzoPinColors.anbessaAmber);
+
+  const TransportType(this.apiValue, this.label, this.badgeColor);
+  final String apiValue;
+  final String label;
+  final Color badgeColor;
+
+  /// Returns a legibility-safe badge color for the given [brightness].
+  Color adaptiveBadgeColor(Brightness brightness) {
+    if (brightness == Brightness.dark && this == TransportType.lada) {
+      return GuzoPinColors.nightText;
+    }
+    return badgeColor;
+  }
+
+  static TransportType fromJson(String? value) {
+    return TransportType.values.firstWhere(
+      (e) => e.apiValue == value,
+      orElse: () => TransportType.minibus,
+    );
+  }
+}
+
+enum TimeWindow {
+  morning('morning', 'Morning'),
+  daytime('daytime', 'Daytime'),
+  evening('evening', 'Evening'),
+  lateNight('late_night', 'Late Night');
+
+  const TimeWindow(this.apiValue, this.label);
+  final String apiValue;
+  final String label;
+
+  static TimeWindow fromJson(String? value) {
+    return TimeWindow.values.firstWhere(
+      (e) => e.apiValue == value,
+      orElse: () => TimeWindow.daytime,
+    );
+  }
+}
+
+enum LiveAlertType {
+  longQueue('long_queue', 'Long Queue', GuzoPinColors.anbessaAmber),
+  noTaxis('no_taxis', 'No Taxis', GuzoPinColors.signalCrimson),
+  fastMoving('fast_moving', 'Fast Moving', GuzoPinColors.confirmPine),
+  roadblockDetour('roadblock_detour', 'Detour / Roadblock', GuzoPinColors.signalCrimson),
+  fareSurge('fare_surge', 'Fare Surge', GuzoPinColors.anbessaAmber);
+
+  const LiveAlertType(this.apiValue, this.label, this.color);
+  final String apiValue;
+  final String label;
+  final Color color;
+
+  static LiveAlertType? fromJson(String? value) {
+    if (value == null) return null;
+    for (final v in LiveAlertType.values) {
+      if (v.apiValue == value) return v;
+    }
+    return null;
+  }
+}
+
+enum ReactionType {
+  like('like', 'Like'),
+  dislike('dislike', 'Outdated'),
+  stillHere('still_here', 'Still Here');
+
+  const ReactionType(this.apiValue, this.label);
+  final String apiValue;
+  final String label;
+
+  static ReactionType? fromJson(String? value) {
+    if (value == null) return null;
+    for (final v in ReactionType.values) {
+      if (v.apiValue == value) return v;
+    }
+    return null;
+  }
+}
+
+enum NotificationType {
+  followedUserPin('followed_user_pin'),
+  followedRoutePin('followed_route_pin'),
+  pinConfirmed('pin_confirmed');
+
+  const NotificationType(this.apiValue);
+  final String apiValue;
+
+  static NotificationType fromJson(String? value) {
+    return NotificationType.values.firstWhere(
+      (e) => e.apiValue == value,
+      orElse: () => NotificationType.followedRoutePin,
+    );
+  }
+}
+
+class UserStats {
+  final int pinsCreated;
+  final int likesReceived;
+  final int dislikesReceived;
+
+  const UserStats({
+    required this.pinsCreated,
+    required this.likesReceived,
+    required this.dislikesReceived,
+  });
+
+  factory UserStats.fromJson(Map<String, dynamic> json) {
+    return UserStats(
+      pinsCreated: (json['pinsCreated'] as num?)?.toInt() ?? 0,
+      likesReceived: (json['likesReceived'] as num?)?.toInt() ?? 0,
+      dislikesReceived: (json['dislikesReceived'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'pinsCreated': pinsCreated,
+        'likesReceived': likesReceived,
+        'dislikesReceived': dislikesReceived,
+      };
+}
+
+class PublicUser {
+  final String username;
+  final String displayName;
+  final String city;
+  final AppLang? preferredLang;
+  final int trustScore;
+  final UserTier tier;
+  final UserStats stats;
+  final int? followersCount;
+  final DateTime createdAt;
+
+  const PublicUser({
+    required this.username,
+    required this.displayName,
+    required this.city,
+    this.preferredLang,
+    required this.trustScore,
+    required this.tier,
+    required this.stats,
+    this.followersCount,
+    required this.createdAt,
+  });
+
+  factory PublicUser.fromJson(Map<String, dynamic> json) {
+    final score = (json['trustScore'] as num?)?.toInt() ?? 50;
+    return PublicUser(
+      username: json['username'] as String? ?? '',
+      displayName: json['displayName'] as String? ?? (json['username'] as String? ?? ''),
+      city: json['city'] as String? ?? 'Addis Ababa',
+      preferredLang: json['preferredLang'] != null
+          ? AppLang.fromCode(json['preferredLang'] as String?)
+          : null,
+      trustScore: score,
+      tier: json['tier'] != null
+          ? UserTier.fromJson(json['tier'] as String?)
+          : computeUserTier(score),
+      stats: UserStats.fromJson(
+        (json['stats'] as Map<String, dynamic>?) ?? const {},
+      ),
+      followersCount: (json['followersCount'] as num?)?.toInt(),
+      createdAt: _parseDate(json['createdAt']) ?? DateTime.now().toUtc(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'username': username,
+        'displayName': displayName,
+        'city': city,
+        if (preferredLang != null) 'preferredLang': preferredLang!.code,
+        'trustScore': trustScore,
+        'tier': tier.label,
+        'stats': stats.toJson(),
+        if (followersCount != null) 'followersCount': followersCount,
+        'createdAt': createdAt.toUtc().toIso8601String(),
+      };
+}
+
+class GeoPoint {
+  final String type;
+  final List<double> coordinates; // [lng, lat]
+
+  const GeoPoint({
+    this.type = 'Point',
+    required this.coordinates,
+  });
+
+  double get lng => coordinates.isNotEmpty ? coordinates[0] : 38.7525;
+  double get lat => coordinates.length > 1 ? coordinates[1] : 9.0192;
+
+  factory GeoPoint.fromJson(Map<String, dynamic> json) {
+    final rawCoords = (json['coordinates'] as List<dynamic>?) ?? const [38.7525, 9.0192];
+    return GeoPoint(
+      type: json['type'] as String? ?? 'Point',
+      coordinates: rawCoords.map((e) => (e as num).toDouble()).toList(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'type': type,
+        'coordinates': coordinates,
+      };
+}
+
+class PinModel {
+  final String id;
+  final PinKind kind;
+  final String? citySlug;
+  final String? routeScope; // 'intracity' | 'intercity'
+  final String? parentPinId;
+  final String authorUsername;
+  final int authorTrustScore;
+  final UserTier authorTier;
+  final GeoPoint location;
+  final double? distanceMeters;
+  final String fromPlace;
+  final String toPlace;
+  final String landmark;
+  final TransportType transportType;
+  final int? fareMinEtb;
+  final int? fareMaxEtb;
+  final List<TimeWindow> timeWindows;
+  final String? lastTaxiTime;
+  final bool wellLitNight;
+  final LiveAlertType? alertType;
+  final int likesCount;
+  final int dislikesCount;
+  final int score;
+  final DateTime lastConfirmedAt;
+  final DateTime? expireAt;
+  final ReactionType? myReaction;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const PinModel({
+    required this.id,
+    required this.kind,
+    this.citySlug,
+    this.routeScope,
+    this.parentPinId,
+    required this.authorUsername,
+    required this.authorTrustScore,
+    required this.authorTier,
+    required this.location,
+    this.distanceMeters,
+    required this.fromPlace,
+    required this.toPlace,
+    required this.landmark,
+    required this.transportType,
+    this.fareMinEtb,
+    this.fareMaxEtb,
+    required this.timeWindows,
+    this.lastTaxiTime,
+    required this.wellLitNight,
+    this.alertType,
+    required this.likesCount,
+    required this.dislikesCount,
+    required this.score,
+    required this.lastConfirmedAt,
+    this.expireAt,
+    this.myReaction,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  bool isExpiredAt(DateTime now) {
+    if (kind != PinKind.liveAlert || expireAt == null) return false;
+    return now.isAfter(expireAt!);
+  }
+
+  String get fareLabel {
+    if (fareMinEtb == null && fareMaxEtb == null) return 'Fare N/A';
+    if (fareMinEtb != null && fareMaxEtb != null && fareMinEtb != fareMaxEtb) {
+      return '$fareMinEtb–$fareMaxEtb ETB';
+    }
+    final single = fareMinEtb ?? fareMaxEtb;
+    return '$single ETB';
+  }
+
+  String get routeKey => '$fromPlace -> $toPlace';
+
+  factory PinModel.fromJson(Map<String, dynamic> json) {
+    final authorScore = (json['authorTrustScore'] as num?)?.toInt() ?? 50;
+    final rawWindows = (json['timeWindows'] as List<dynamic>?) ?? const [];
+    return PinModel(
+      id: (json['id'] ?? json['_id'] ?? '') as String,
+      kind: PinKind.fromJson(json['kind'] as String?),
+      citySlug: json['citySlug'] as String?,
+      routeScope: json['routeScope'] as String?,
+      parentPinId: json['parentPinId'] as String?,
+      authorUsername: json['authorUsername'] as String? ?? 'commuter',
+      authorTrustScore: authorScore,
+      authorTier: json['authorTier'] != null
+          ? UserTier.fromJson(json['authorTier'] as String?)
+          : computeUserTier(authorScore),
+      location: GeoPoint.fromJson(
+        (json['location'] as Map<String, dynamic>?) ?? const {},
+      ),
+      distanceMeters: (json['distanceMeters'] as num?)?.toDouble(),
+      fromPlace: json['fromPlace'] as String? ?? '',
+      toPlace: json['toPlace'] as String? ?? '',
+      landmark: json['landmark'] as String? ?? '',
+      transportType: TransportType.fromJson(json['transportType'] as String?),
+      fareMinEtb: (json['fareMinEtb'] as num?)?.toInt(),
+      fareMaxEtb: (json['fareMaxEtb'] as num?)?.toInt(),
+      timeWindows: rawWindows
+          .map((e) => TimeWindow.fromJson(e as String?))
+          .toList(),
+      lastTaxiTime: json['lastTaxiTime'] as String?,
+      wellLitNight: json['wellLitNight'] as bool? ?? false,
+      alertType: LiveAlertType.fromJson(json['alertType'] as String?),
+      likesCount: (json['likesCount'] as num?)?.toInt() ?? 0,
+      dislikesCount: (json['dislikesCount'] as num?)?.toInt() ?? 0,
+      score: (json['score'] as num?)?.toInt() ?? 0,
+      lastConfirmedAt:
+          _parseDate(json['lastConfirmedAt']) ?? DateTime.now().toUtc(),
+      expireAt: _parseDate(json['expireAt']),
+      myReaction: ReactionType.fromJson(json['myReaction'] as String?),
+      createdAt: _parseDate(json['createdAt']) ?? DateTime.now().toUtc(),
+      updatedAt: _parseDate(json['updatedAt']) ?? DateTime.now().toUtc(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'kind': kind.apiValue,
+        if (citySlug != null) 'citySlug': citySlug,
+        if (routeScope != null) 'routeScope': routeScope,
+        'parentPinId': parentPinId,
+        'authorUsername': authorUsername,
+        'authorTrustScore': authorTrustScore,
+        'authorTier': authorTier.label,
+        'location': location.toJson(),
+        if (distanceMeters != null) 'distanceMeters': distanceMeters,
+        'fromPlace': fromPlace,
+        'toPlace': toPlace,
+        'landmark': landmark,
+        'transportType': transportType.apiValue,
+        'fareMinEtb': fareMinEtb,
+        'fareMaxEtb': fareMaxEtb,
+        'timeWindows': timeWindows.map((e) => e.apiValue).toList(),
+        'lastTaxiTime': lastTaxiTime,
+        'wellLitNight': wellLitNight,
+        'alertType': alertType?.apiValue,
+        'likesCount': likesCount,
+        'dislikesCount': dislikesCount,
+        'score': score,
+        'lastConfirmedAt': lastConfirmedAt.toUtc().toIso8601String(),
+        'expireAt': expireAt?.toUtc().toIso8601String(),
+        'myReaction': myReaction?.apiValue,
+        'createdAt': createdAt.toUtc().toIso8601String(),
+        'updatedAt': updatedAt.toUtc().toIso8601String(),
+      };
+}
+
+class NotificationModel {
+  final String id;
+  final String recipientUsername;
+  final NotificationType type;
+  final String title;
+  final String body;
+  final String pinId;
+  final String fromUsername;
+  final bool read;
+  final DateTime createdAt;
+
+  const NotificationModel({
+    required this.id,
+    required this.recipientUsername,
+    required this.type,
+    required this.title,
+    required this.body,
+    required this.pinId,
+    required this.fromUsername,
+    required this.read,
+    required this.createdAt,
+  });
+
+  factory NotificationModel.fromJson(Map<String, dynamic> json) {
+    return NotificationModel(
+      id: (json['id'] ?? json['_id'] ?? '') as String,
+      recipientUsername: json['recipientUsername'] as String? ?? '',
+      type: NotificationType.fromJson(json['type'] as String?),
+      title: json['title'] as String? ?? '',
+      body: json['body'] as String? ?? '',
+      pinId: json['pinId'] as String? ?? '',
+      fromUsername: json['fromUsername'] as String? ?? '',
+      read: json['read'] as bool? ?? false,
+      createdAt: _parseDate(json['createdAt']) ?? DateTime.now().toUtc(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'recipientUsername': recipientUsername,
+        'type': type.apiValue,
+        'title': title,
+        'body': body,
+        'pinId': pinId,
+        'fromUsername': fromUsername,
+        'read': read,
+        'createdAt': createdAt.toUtc().toIso8601String(),
+      };
+}
+
+class GeocodeResult {
+  final String name;
+  final String displayName;
+  final double lat;
+  final double lng;
+  final String provider;
+
+  const GeocodeResult({
+    required this.name,
+    required this.displayName,
+    required this.lat,
+    required this.lng,
+    required this.provider,
+  });
+
+  factory GeocodeResult.fromJson(Map<String, dynamic> json) {
+    return GeocodeResult(
+      name: json['name'] as String? ?? '',
+      displayName: json['displayName'] as String? ?? '',
+      lat: (json['lat'] as num?)?.toDouble() ?? 9.0192,
+      lng: (json['lng'] as num?)?.toDouble() ?? 38.7525,
+      provider: json['provider'] as String? ?? 'local',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'displayName': displayName,
+        'lat': lat,
+        'lng': lng,
+        'provider': provider,
+      };
+}
+
+class TransferHub {
+  final String hubName;
+  final List<PinModel> firstLegPins;
+  final List<PinModel> secondLegPins;
+
+  const TransferHub({
+    required this.hubName,
+    required this.firstLegPins,
+    required this.secondLegPins,
+  });
+
+  factory TransferHub.fromJson(Map<String, dynamic> json) {
+    return TransferHub(
+      hubName: json['hubName'] as String? ?? '',
+      firstLegPins: ((json['firstLegPins'] as List<dynamic>?) ?? const [])
+          .map((e) => PinModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      secondLegPins: ((json['secondLegPins'] as List<dynamic>?) ?? const [])
+          .map((e) => PinModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+class RouteSuggestionResult {
+  final String from;
+  final String to;
+  final List<PinModel> directPins;
+  final List<TransferHub> transferHubs;
+
+  const RouteSuggestionResult({
+    required this.from,
+    required this.to,
+    required this.directPins,
+    required this.transferHubs,
+  });
+
+  factory RouteSuggestionResult.fromJson(Map<String, dynamic> json) {
+    return RouteSuggestionResult(
+      from: json['from'] as String? ?? '',
+      to: json['to'] as String? ?? '',
+      directPins: ((json['directPins'] as List<dynamic>?) ?? const [])
+          .map((e) => PinModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      transferHubs: ((json['transferHubs'] as List<dynamic>?) ?? const [])
+          .map((e) => TransferHub.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+class QueuedAction {
+  final String clientRequestId;
+  final String actionType; // 'create_pin' | 'react'
+  final Map<String, dynamic> payload;
+  final DateTime createdAt;
+
+  const QueuedAction({
+    required this.clientRequestId,
+    required this.actionType,
+    required this.payload,
+    required this.createdAt,
+  });
+
+  factory QueuedAction.fromJson(Map<String, dynamic> json) {
+    return QueuedAction(
+      clientRequestId: json['clientRequestId'] as String? ?? '',
+      actionType: json['actionType'] as String? ?? '',
+      payload: Map<String, dynamic>.from(
+        (json['payload'] as Map<String, dynamic>?) ?? const {},
+      ),
+      createdAt: _parseDate(json['createdAt']) ?? DateTime.now().toUtc(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'clientRequestId': clientRequestId,
+        'actionType': actionType,
+        'payload': payload,
+        'createdAt': createdAt.toUtc().toIso8601String(),
+      };
+}
+
+class ChatMessageModel {
+  final String id;
+  final String citySlug;
+  final String authorUsername;
+  final UserTier authorTier;
+  final String message;
+  final String? pinId;
+  final String? pinSummary;
+  final DateTime createdAt;
+  final DateTime expireAt;
+
+  const ChatMessageModel({
+    required this.id,
+    required this.citySlug,
+    required this.authorUsername,
+    required this.authorTier,
+    required this.message,
+    this.pinId,
+    this.pinSummary,
+    required this.createdAt,
+    required this.expireAt,
+  });
+
+  factory ChatMessageModel.fromJson(Map<String, dynamic> json) {
+    return ChatMessageModel(
+      id: (json['id'] ?? json['_id'] ?? '') as String,
+      citySlug: json['citySlug'] as String? ?? 'addis-ababa',
+      authorUsername: json['authorUsername'] as String? ?? 'commuter',
+      authorTier: UserTier.fromJson(json['authorTier'] as String?),
+      message: json['message'] as String? ?? '',
+      pinId: json['pinId'] as String?,
+      pinSummary: json['pinSummary'] as String?,
+      createdAt: _parseDate(json['createdAt']) ?? DateTime.now().toUtc(),
+      expireAt: _parseDate(json['expireAt']) ??
+          DateTime.now().toUtc().add(const Duration(hours: 24)),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'citySlug': citySlug,
+        'authorUsername': authorUsername,
+        'authorTier': authorTier.label,
+        'message': message,
+        if (pinId != null) 'pinId': pinId,
+        if (pinSummary != null) 'pinSummary': pinSummary,
+        'createdAt': createdAt.toUtc().toIso8601String(),
+        'expireAt': expireAt.toUtc().toIso8601String(),
+      };
+}
+
+class FareEstimateModel {
+  final String citySlug;
+  final String fromPlace;
+  final String toPlace;
+  final String transportType; // TransportType.apiValue or 'all'
+  final int sampleCount;
+  final int? typicalMinEtb;
+  final int? typicalMaxEtb;
+  final double? avgFareEtb;
+  final bool surgeDetected;
+
+  const FareEstimateModel({
+    required this.citySlug,
+    required this.fromPlace,
+    required this.toPlace,
+    required this.transportType,
+    required this.sampleCount,
+    this.typicalMinEtb,
+    this.typicalMaxEtb,
+    this.avgFareEtb,
+    required this.surgeDetected,
+  });
+
+  String get rangeLabel {
+    if (typicalMinEtb == null && typicalMaxEtb == null) return 'Fare N/A';
+    if (typicalMinEtb != null &&
+        typicalMaxEtb != null &&
+        typicalMinEtb != typicalMaxEtb) {
+      return '$typicalMinEtb–$typicalMaxEtb ETB';
+    }
+    return '${typicalMinEtb ?? typicalMaxEtb} ETB';
+  }
+
+  factory FareEstimateModel.fromJson(Map<String, dynamic> json) {
+    return FareEstimateModel(
+      citySlug: json['citySlug'] as String? ?? 'addis-ababa',
+      fromPlace: json['fromPlace'] as String? ?? '',
+      toPlace: json['toPlace'] as String? ?? '',
+      transportType: json['transportType'] as String? ?? 'all',
+      sampleCount: (json['sampleCount'] as num?)?.toInt() ?? 0,
+      typicalMinEtb: (json['typicalMinEtb'] as num?)?.toInt(),
+      typicalMaxEtb: (json['typicalMaxEtb'] as num?)?.toInt(),
+      avgFareEtb: (json['avgFareEtb'] as num?)?.toDouble(),
+      surgeDetected: json['surgeDetected'] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'citySlug': citySlug,
+        'fromPlace': fromPlace,
+        'toPlace': toPlace,
+        'transportType': transportType,
+        'sampleCount': sampleCount,
+        'typicalMinEtb': typicalMinEtb,
+        'typicalMaxEtb': typicalMaxEtb,
+        'avgFareEtb': avgFareEtb,
+        'surgeDetected': surgeDetected,
+      };
+}
+
+class AppReleaseInfo {
+  final String version;
+  final int versionCode;
+  final String buildDate;
+  final int? sizeBytes;
+  final String downloadUrl;
+  final String githubReleaseUrl;
+  final String releaseNotes;
+  final bool available;
+
+  const AppReleaseInfo({
+    required this.version,
+    required this.versionCode,
+    required this.buildDate,
+    this.sizeBytes,
+    required this.downloadUrl,
+    required this.githubReleaseUrl,
+    required this.releaseNotes,
+    required this.available,
+  });
+
+  factory AppReleaseInfo.fromJson(Map<String, dynamic> json) {
+    return AppReleaseInfo(
+      version: json['version'] as String? ?? '1.0.0',
+      versionCode: (json['versionCode'] as num?)?.toInt() ?? 1,
+      buildDate: json['buildDate'] as String? ?? '',
+      sizeBytes: (json['sizeBytes'] as num?)?.toInt(),
+      downloadUrl: json['downloadUrl'] as String? ?? '',
+      githubReleaseUrl: json['githubReleaseUrl'] as String? ?? '',
+      releaseNotes: json['releaseNotes'] as String? ?? '',
+      available: json['available'] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'version': version,
+        'versionCode': versionCode,
+        'buildDate': buildDate,
+        'sizeBytes': sizeBytes,
+        'downloadUrl': downloadUrl,
+        'githubReleaseUrl': githubReleaseUrl,
+        'releaseNotes': releaseNotes,
+        'available': available,
+      };
+}
+
+DateTime? _parseDate(dynamic value) {
+  if (value == null) return null;
+  if (value is DateTime) return value;
+  if (value is String && value.isNotEmpty) {
+    return DateTime.tryParse(value);
+  }
+  return null;
+}

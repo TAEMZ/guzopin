@@ -1,0 +1,403 @@
+import type {
+  AppLang,
+  AppReleaseInfo,
+  ChatMessageDTO,
+  CityDTO,
+  FareEstimateDTO,
+  LiveAlertType,
+  NotificationDTO,
+  PinDTO,
+  PinKind,
+  PublicUser,
+  ReactionType,
+  RouteSuggestionResult,
+  TimeWindow,
+  TransportType,
+} from "./types";
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function requestJson<T>(
+  url: string,
+  options: RequestInit = {},
+  token?: string | null
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (!headers.has("Content-Type") && options.body) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const res = await fetch(url, { ...options, headers });
+  const text = await res.text();
+  let data: Record<string, unknown> = {};
+  try {
+    data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    data = {};
+  }
+
+  if (!res.ok) {
+    const msg =
+      typeof data.error === "string"
+        ? data.error
+        : typeof data.message === "string"
+          ? data.message
+          : `Request failed (${res.status})`;
+    throw new ApiError(msg, res.status);
+  }
+
+  return data as unknown as T;
+}
+
+export interface QuickAuthResponse {
+  user: PublicUser;
+  deviceToken: string;
+}
+
+export function quickAuth(payload: {
+  username: string;
+  displayName?: string;
+  city?: string;
+  deviceToken?: string;
+  lat?: number;
+  lng?: number;
+  preferredLang?: AppLang;
+}): Promise<QuickAuthResponse> {
+  return requestJson<QuickAuthResponse>("/api/auth/quick", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface UserProfileResponse {
+  user: PublicUser;
+  pins: PinDTO[];
+}
+
+export function fetchUserProfile(username: string): Promise<UserProfileResponse> {
+  return requestJson<UserProfileResponse>(
+    `/api/users/${encodeURIComponent(username)}`
+  );
+}
+
+export interface CitiesResponse {
+  cities: CityDTO[];
+  count: number;
+  nearestCity: (CityDTO & { distanceKm: number }) | null;
+  insideEthiopia: boolean | null;
+}
+
+export function fetchCities(
+  lat?: number,
+  lng?: number
+): Promise<CitiesResponse> {
+  const qs = new URLSearchParams();
+  if (typeof lat === "number" && Number.isFinite(lat)) {
+    qs.set("lat", String(lat));
+  }
+  if (typeof lng === "number" && Number.isFinite(lng)) {
+    qs.set("lng", String(lng));
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return requestJson<CitiesResponse>(`/api/cities${suffix}`);
+}
+
+export interface NearbyPinsParams {
+  lat: number;
+  lng: number;
+  radius?: number;
+  citySlug?: string;
+  from?: string;
+  to?: string;
+  type?: TransportType | "bus" | "live_alert" | "all";
+}
+
+export function fetchNearbyPins(
+  params: NearbyPinsParams,
+  token?: string | null
+): Promise<{ pins: PinDTO[] }> {
+  const qs = new URLSearchParams({
+    lat: String(params.lat),
+    lng: String(params.lng),
+    radius: String(params.radius ?? 8000),
+  });
+  if (params.citySlug) qs.set("citySlug", params.citySlug);
+  if (params.from?.trim()) qs.set("from", params.from.trim());
+  if (params.to?.trim()) qs.set("to", params.to.trim());
+  if (params.type && params.type !== "all") {
+    qs.set("type", params.type);
+    if (params.type === "live_alert") {
+      qs.set("kind", "live_alert");
+    } else if (params.type !== "bus") {
+      qs.set("transportType", params.type);
+    }
+  }
+  return requestJson<{ pins: PinDTO[] }>(
+    `/api/pins/nearby?${qs.toString()}`,
+    {},
+    token
+  );
+}
+
+export function fetchPinById(
+  pinId: string,
+  token?: string | null
+): Promise<{ pin: PinDTO }> {
+  return requestJson<{ pin: PinDTO }>(
+    `/api/pins/${encodeURIComponent(pinId)}`,
+    {},
+    token
+  );
+}
+
+export function fetchRouteSuggestions(
+  from: string,
+  to: string,
+  token?: string | null,
+  citySlug?: string
+): Promise<RouteSuggestionResult> {
+  const qs = new URLSearchParams({ from: from.trim(), to: to.trim() });
+  if (citySlug) qs.set("citySlug", citySlug);
+  return requestJson<RouteSuggestionResult>(
+    `/api/routes/suggest?${qs.toString()}`,
+    {},
+    token
+  );
+}
+
+export function fetchFareEstimate(
+  city: string,
+  from: string,
+  to: string,
+  type?: TransportType | "all"
+): Promise<FareEstimateDTO> {
+  const qs = new URLSearchParams({
+    city: city.trim(),
+    from: from.trim(),
+    to: to.trim(),
+  });
+  if (type && type !== "all") {
+    qs.set("type", type);
+  }
+  return requestJson<FareEstimateDTO>(
+    `/api/fares/estimate?${qs.toString()}`
+  );
+}
+
+export interface CreatePinPayload {
+  kind: PinKind;
+  citySlug?: string;
+  parentPinId?: string | null;
+  lat: number;
+  lng: number;
+  fromPlace: string;
+  toPlace: string;
+  landmark: string;
+  transportType: TransportType;
+  fareMinEtb: number | null;
+  fareMaxEtb: number | null;
+  timeWindows: TimeWindow[];
+  wellLitNight: boolean;
+  alertType?: LiveAlertType | null;
+  clientRequestId: string;
+}
+
+export function createPin(
+  payload: CreatePinPayload,
+  token: string
+): Promise<{ pin: PinDTO }> {
+  return requestJson<{ pin: PinDTO }>(
+    "/api/pins",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    token
+  );
+}
+
+export function reactToPin(
+  pinId: string,
+  type: ReactionType,
+  token: string
+): Promise<{ pin: PinDTO }> {
+  return requestJson<{ pin: PinDTO }>(
+    `/api/pins/${encodeURIComponent(pinId)}/react`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        type,
+        clientRequestId:
+          typeof crypto !== "undefined" && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random()}`,
+      }),
+    },
+    token
+  );
+}
+
+export interface FollowItemDTO {
+  id: string;
+  targetType: "user" | "route";
+  targetValue: string;
+  createdAt: string;
+}
+
+export interface FollowMutationResponse {
+  followerUsername: string;
+  targetType: "user" | "route";
+  targetValue: string;
+  following: boolean;
+}
+
+export function fetchFollows(
+  token: string
+): Promise<{ follows: FollowItemDTO[] }> {
+  return requestJson<{ follows: FollowItemDTO[] }>("/api/follow", {}, token);
+}
+
+export function followTarget(
+  targetType: "user" | "route",
+  targetValue: string,
+  token: string
+): Promise<FollowMutationResponse> {
+  return requestJson<FollowMutationResponse>(
+    "/api/follow",
+    {
+      method: "POST",
+      body: JSON.stringify({ targetType, targetValue }),
+    },
+    token
+  );
+}
+
+export function unfollowTarget(
+  targetType: "user" | "route",
+  targetValue: string,
+  token: string
+): Promise<FollowMutationResponse> {
+  return requestJson<FollowMutationResponse>(
+    "/api/follow",
+    {
+      method: "DELETE",
+      body: JSON.stringify({ targetType, targetValue }),
+    },
+    token
+  );
+}
+
+export function fetchNotifications(
+  token: string
+): Promise<{ notifications: NotificationDTO[]; unreadCount: number }> {
+  return requestJson<{ notifications: NotificationDTO[]; unreadCount: number }>(
+    "/api/notifications",
+    {},
+    token
+  );
+}
+
+export function markNotificationsRead(
+  token: string,
+  ids?: string[]
+): Promise<{ modifiedCount: number }> {
+  return requestJson<{ modifiedCount: number }>(
+    "/api/notifications",
+    {
+      method: "PATCH",
+      body: JSON.stringify(ids && ids.length > 0 ? { ids } : {}),
+    },
+    token
+  );
+}
+
+export function fetchChatMessages(
+  city: string,
+  limit = 40
+): Promise<{ messages: ChatMessageDTO[]; count: number; citySlug: string }> {
+  const qs = new URLSearchParams({
+    city: city.trim(),
+    limit: String(limit),
+  });
+  return requestJson<{
+    messages: ChatMessageDTO[];
+    count: number;
+    citySlug: string;
+  }>(`/api/chat?${qs.toString()}`);
+}
+
+export function postChatMessage(
+  city: string,
+  message: string,
+  token: string,
+  pinId?: string | null
+): Promise<{ message: ChatMessageDTO }> {
+  return requestJson<{ message: ChatMessageDTO }>(
+    "/api/chat",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        citySlug: city.trim(),
+        message,
+        pinId: pinId ?? null,
+      }),
+    },
+    token
+  );
+}
+
+export function fetchLatestApk(): Promise<AppReleaseInfo> {
+  return requestJson<AppReleaseInfo>("/api/app/latest");
+}
+
+export function fetchVapidPublicKey(): Promise<{
+  publicKey: string | null;
+  configured: boolean;
+}> {
+  return requestJson<{ publicKey: string | null; configured: boolean }>(
+    "/api/push/vapid-public-key"
+  );
+}
+
+export function subscribePush(
+  subscription: {
+    endpoint: string;
+    keys: {
+      p256dh: string;
+      auth: string;
+    };
+  },
+  token: string
+): Promise<{ ok: boolean }> {
+  return requestJson<{ ok: boolean }>(
+    "/api/push/subscribe",
+    {
+      method: "POST",
+      body: JSON.stringify(subscription),
+    },
+    token
+  );
+}
+
+export function unsubscribePush(
+  endpoint: string,
+  token: string
+): Promise<{ ok: boolean }> {
+  return requestJson<{ ok: boolean }>(
+    "/api/push/subscribe",
+    {
+      method: "DELETE",
+      body: JSON.stringify({ endpoint }),
+    },
+    token
+  );
+}
