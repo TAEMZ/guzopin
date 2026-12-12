@@ -71,6 +71,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   DateTime? _cachedAt;
   int _pendingQueueCount = 0;
   String? _username;
+  Set<String> _followedUsers = {};
+  Set<String> _followedRoutes = {};
 
   @override
   void initState() {
@@ -102,6 +104,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     await _loadCachedSnapshot();
     await _centerOnGps(moveMap: true, autoSelectCity: true);
     await _loadCities();
+    await _loadFollows();
     await _refreshNearby();
     await widget.notificationService.pollNow(showLocalAlerts: false);
   }
@@ -335,6 +338,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             _username = user?.username ??
                 widget.apiClient.cache.getAuthCredentials().username;
           });
+          _loadFollows();
           _refreshNearby();
         },
       ),
@@ -427,63 +431,159 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   }
 
+  Future<void> _loadFollows() async {
+    final creds = widget.apiClient.cache.getAuthCredentials();
+    if (creds.deviceToken == null || creds.deviceToken!.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _followedUsers = {};
+          _followedRoutes = {};
+        });
+      }
+      return;
+    }
+    try {
+      final result = await widget.apiClient.getFollows();
+      if (mounted) {
+        setState(() {
+          _followedUsers = result.users;
+          _followedRoutes = result.routes;
+        });
+      }
+    } catch (_) {
+      // Ignore offline follow load failures
+    }
+  }
+
+  String _routeFollowKey(String fromPlace, String toPlace) =>
+      '${fromPlace.trim().toLowerCase()}->${toPlace.trim().toLowerCase()}';
+
   Future<void> _openPinDetail(PinModel pin) async {
     if (mounted) {
       setState(() => _selectedPinId = pin.id);
     }
+    final userKey = pin.authorUsername.trim().toLowerCase();
+    final routeKey = _routeFollowKey(pin.fromPlace, pin.toPlace);
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetCtx) => PinDetailSheet(
-        pin: pin,
-        lang: widget.lang,
-        ethCalendarEnabled: widget.ethCalendarEnabled,
-        apiClient: widget.apiClient,
-        onReact: (reaction) async {
-          Navigator.of(sheetCtx).pop();
-          await _handleReaction(pin, reaction);
-        },
-        onFollowUser: () async {
-          try {
-            await widget.apiClient.followTarget(
-              targetType: 'user',
-              targetValue: pin.authorUsername,
-            );
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Following @${pin.authorUsername}')),
-              );
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) => PinDetailSheet(
+          pin: pin,
+          lang: widget.lang,
+          ethCalendarEnabled: widget.ethCalendarEnabled,
+          apiClient: widget.apiClient,
+          isFollowingUser: _followedUsers.contains(userKey),
+          isFollowingRoute: _followedRoutes.contains(routeKey),
+          onReact: (reaction) async {
+            Navigator.of(sheetCtx).pop();
+            await _handleReaction(pin, reaction);
+          },
+          onFollowUser: () async {
+            final authed = await _ensureAuthenticated();
+            if (!authed) return;
+            final wasFollowing = _followedUsers.contains(userKey);
+            setState(() {
+              if (wasFollowing) {
+                _followedUsers.remove(userKey);
+              } else {
+                _followedUsers.add(userKey);
+              }
+            });
+            setSheetState(() {});
+            try {
+              if (wasFollowing) {
+                await widget.apiClient.unfollowTarget(
+                  targetType: 'user',
+                  targetValue: pin.authorUsername,
+                );
+              } else {
+                await widget.apiClient.followTarget(
+                  targetType: 'user',
+                  targetValue: pin.authorUsername,
+                );
+              }
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      wasFollowing
+                          ? 'Unfollowed @${pin.authorUsername}'
+                          : 'Following @${pin.authorUsername}',
+                    ),
+                  ),
+                );
+              }
+            } catch (e) {
+              setState(() {
+                if (wasFollowing) {
+                  _followedUsers.add(userKey);
+                } else {
+                  _followedUsers.remove(userKey);
+                }
+              });
+              setSheetState(() {});
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Could not update follow: $e')),
+                );
+              }
             }
-          } catch (e) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Could not follow user: $e')),
-              );
+          },
+          onFollowRoute: () async {
+            final authed = await _ensureAuthenticated();
+            if (!authed) return;
+            final wasFollowing = _followedRoutes.contains(routeKey);
+            setState(() {
+              if (wasFollowing) {
+                _followedRoutes.remove(routeKey);
+              } else {
+                _followedRoutes.add(routeKey);
+              }
+            });
+            setSheetState(() {});
+            try {
+              if (wasFollowing) {
+                await widget.apiClient.unfollowTarget(
+                  targetType: 'route',
+                  targetValue: '${pin.fromPlace}->${pin.toPlace}',
+                );
+              } else {
+                await widget.apiClient.followTarget(
+                  targetType: 'route',
+                  targetValue: '${pin.fromPlace}->${pin.toPlace}',
+                );
+              }
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      wasFollowing
+                          ? 'Unfollowed ${pin.fromPlace} to ${pin.toPlace}'
+                          : 'Following ${pin.fromPlace} to ${pin.toPlace}',
+                    ),
+                  ),
+                );
+              }
+            } catch (e) {
+              setState(() {
+                if (wasFollowing) {
+                  _followedRoutes.add(routeKey);
+                } else {
+                  _followedRoutes.remove(routeKey);
+                }
+              });
+              setSheetState(() {});
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Could not update route follow: $e')),
+                );
+              }
             }
-          }
-        },
-        onFollowRoute: () async {
-          try {
-            await widget.apiClient.followTarget(
-              targetType: 'route',
-              targetValue: '${pin.fromPlace}->${pin.toPlace}',
-            );
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Following ${pin.fromPlace} to ${pin.toPlace}'),
-                ),
-              );
-            }
-          } catch (e) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Could not follow route: $e')),
-              );
-            }
-          }
-        },
+          },
+        ),
       ),
     );
   }

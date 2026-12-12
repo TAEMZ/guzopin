@@ -188,6 +188,32 @@ class GuzoPinApiClient {
     return PinModel.fromJson(pinJson);
   }
 
+  /// GET /api/follow
+  Future<({Set<String> users, Set<String> routes})> getFollows() async {
+    final uri = Uri.parse('$baseUrl/api/follow');
+    final res = await _http
+        .get(uri, headers: _headers(authenticated: true))
+        .timeout(timeout);
+    final data = _decodeResponse(res);
+    final users = <String>{};
+    final routes = <String>{};
+    if (data is Map<String, dynamic> && data['follows'] is List<dynamic>) {
+      for (final item in data['follows'] as List<dynamic>) {
+        if (item is Map<String, dynamic>) {
+          final type = item['targetType']?.toString() ?? '';
+          final value = (item['targetValue']?.toString() ?? '').trim().toLowerCase();
+          if (value.isEmpty) continue;
+          if (type == 'user') {
+            users.add(value);
+          } else if (type == 'route') {
+            routes.add(value);
+          }
+        }
+      }
+    }
+    return (users: users, routes: routes);
+  }
+
   /// POST /api/follow
   Future<bool> followTarget({
     required String targetType, // 'user' | 'route'
