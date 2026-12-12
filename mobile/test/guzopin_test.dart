@@ -674,7 +674,7 @@ void main() {
     });
 
     testWidgets(
-        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 18 and runs in-app updater',
+        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 19 and runs in-app updater',
         (tester) async {
       final cache = await LocalCache.create();
 
@@ -722,10 +722,10 @@ void main() {
         ),
       );
 
-      expect(find.text('v2.0.16'), findsOneWidget);
+      expect(find.text('v2.0.17'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Check APK update'));
-      await tester.tap(find.text('Check APK update'));
+      await tester.ensureVisible(find.text('Check'));
+      await tester.tap(find.text('Check'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -745,7 +745,7 @@ void main() {
     });
 
     testWidgets(
-        'ProfileOnboardingDialog shows Latest up to date (v2.0.16) and hides Download button when versionCode <= 18',
+        'ProfileOnboardingDialog shows Latest up to date (v2.0.17) and hides Download button when versionCode <= 19',
         (tester) async {
       final cache = await LocalCache.create();
 
@@ -754,7 +754,7 @@ void main() {
           return http.Response(
             jsonEncode({
               'version': '2.0.4',
-              'versionCode': 18,
+              'versionCode': 19,
               'buildDate': '2026-12-12',
               'sizeBytes': 25000000,
               'downloadUrl': '/api/app/apk',
@@ -782,14 +782,14 @@ void main() {
         ),
       );
 
-      expect(find.text('v2.0.16'), findsOneWidget);
+      expect(find.text('v2.0.17'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Check APK update'));
-      await tester.tap(find.text('Check APK update'));
+      await tester.ensureVisible(find.text('Check'));
+      await tester.tap(find.text('Check'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.text('Latest up to date (v2.0.16)'), findsOneWidget);
+      expect(find.text('Latest up to date (v2.0.17)'), findsOneWidget);
       expect(find.text('Download & Install Update'), findsNothing);
     });
 
@@ -824,8 +824,8 @@ void main() {
         ),
       );
 
-      await tester.ensureVisible(find.text('Check APK update'));
-      await tester.tap(find.text('Check APK update'));
+      await tester.ensureVisible(find.text('Check'));
+      await tester.tap(find.text('Check'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -834,7 +834,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.text('Check APK update'));
+      await tester.tap(find.text('Check'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
