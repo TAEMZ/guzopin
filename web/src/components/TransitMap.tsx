@@ -68,7 +68,7 @@ export function TransitMap({
   pins,
   selectedPinId,
   center,
-  zoom = 12.6,
+  zoom = 11.4,
   lang = "en",
   theme = "light",
   mobileSheetState = "collapsed",

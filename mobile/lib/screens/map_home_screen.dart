@@ -1306,28 +1306,71 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                           ),
                         ),
                   const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _FilterChip(
-                          label: strings.allFilter,
-                          selected: _selectedTransport == null,
-                          onTap: () {
-                            setState(() => _selectedTransport = null);
-                            _refreshNearby();
-                          },
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 7,
                         ),
-                        ...TransportType.values.map((t) => _FilterChip(
-                              label: strings.transportLabel(t),
-                              transportType: t,
-                              selected: _selectedTransport == t,
-                              onTap: () {
-                                setState(() => _selectedTransport = t);
-                                _refreshNearby();
-                              },
-                            )),
-                      ],
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: isDark
+                                ? [
+                                    const Color(0xFF0F1B33).withOpacity(0.84),
+                                    const Color(0xFF162447).withOpacity(0.76),
+                                  ]
+                                : [
+                                    const Color(0xFFF0F7FF).withOpacity(0.88),
+                                    const Color(0xFFE0EEFF).withOpacity(0.82),
+                                  ],
+                          ),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF60A5FA).withOpacity(0.24)
+                                : const Color(0xFF60A5FA).withOpacity(0.32),
+                            width: 1,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: isDark
+                                  ? Colors.black.withOpacity(0.28)
+                                  : const Color(0xFF2563EB).withOpacity(0.10),
+                              blurRadius: 14,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              _FilterChip(
+                                label: strings.allFilter,
+                                selected: _selectedTransport == null,
+                                onTap: () {
+                                  setState(() => _selectedTransport = null);
+                                  _refreshNearby();
+                                },
+                              ),
+                              ...TransportType.values.map((t) => _FilterChip(
+                                    label: strings.transportLabel(t),
+                                    transportType: t,
+                                    selected: _selectedTransport == t,
+                                    onTap: () {
+                                      setState(() => _selectedTransport = t);
+                                      _refreshNearby();
+                                    },
+                                  )),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   if (_activeCity.hubs.isNotEmpty) ...[

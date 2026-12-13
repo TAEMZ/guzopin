@@ -1077,42 +1077,44 @@ export function GuzoPinApp() {
             </button>
           </form>
 
-          {/* Horizontal vertical-tile transport filter cards */}
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            {FILTER_IDS.map((fid) => {
-              const active = activeFilter === fid;
-              return (
-                <button
-                  key={fid}
-                  type="button"
-                  onClick={() => setActiveFilter(fid)}
-                  className={`flex h-[54px] shrink-0 flex-col items-center justify-center rounded-xl border px-2 py-1 text-[10.5px] font-bold backdrop-blur-md transition-all ${
-                    fid === "all" ? "min-w-[50px]" : "min-w-[66px]"
-                  } ${
-                    active
-                      ? "border-[var(--minibus-cobalt)] bg-[var(--bg-card)] text-[var(--text-primary)] shadow-[0_0_0_1px_var(--minibus-cobalt)]"
-                      : "border-[var(--border-hairline)] bg-[var(--bg-glass)] text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
-                  }`}
-                >
-                  {fid === "all" ? (
-                    <span className="mb-0.5 text-sm leading-none">⊞</span>
-                  ) : fid === "live_alert" ? (
-                    <span className="mb-0.5 flex h-7 w-10 items-center justify-center">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-[#F59E0B] to-[#DC2626] text-white shadow-sm">
-                        <AlertTriangle className="h-3.5 w-3.5" />
+          {/* Horizontal vertical-tile transport filter cards inside glassmorph dock */}
+          <div className="rounded-2xl border border-[#60A5FA]/30 bg-gradient-to-r from-[#EFF6FF]/85 via-white/80 to-[#DBEAFE]/85 p-1.5 shadow-lg backdrop-blur-md dark:border-[#60A5FA]/25 dark:from-[#0F1B33]/85 dark:via-[#13223F]/80 dark:to-[#162447]/85">
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+              {FILTER_IDS.map((fid) => {
+                const active = activeFilter === fid;
+                return (
+                  <button
+                    key={fid}
+                    type="button"
+                    onClick={() => setActiveFilter(fid)}
+                    className={`flex h-[54px] shrink-0 flex-col items-center justify-center rounded-xl border px-2 py-1 text-[10.5px] font-bold backdrop-blur-md transition-all ${
+                      fid === "all" ? "min-w-[50px]" : "min-w-[66px]"
+                    } ${
+                      active
+                        ? "border-[var(--minibus-cobalt)] bg-[var(--bg-card)] text-[var(--text-primary)] shadow-[0_0_0_1px_var(--minibus-cobalt)]"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-glass)] text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+                    }`}
+                  >
+                    {fid === "all" ? (
+                      <span className="mb-0.5 text-sm leading-none">⊞</span>
+                    ) : fid === "live_alert" ? (
+                      <span className="mb-0.5 flex h-7 w-10 items-center justify-center">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-[#F59E0B] to-[#DC2626] text-white shadow-sm">
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                        </span>
                       </span>
-                    </span>
-                  ) : (
-                    <img
-                      src={`/icons/transport/${fid}.png`}
-                      alt=""
-                      className="mb-0.5 h-7 w-10 object-contain drop-shadow"
-                    />
-                  )}
-                  <span className="max-w-[74px] truncate">{t.filters[fid]}</span>
-                </button>
-              );
-            })}
+                    ) : (
+                      <img
+                        src={`/icons/transport/${fid}.png`}
+                        alt=""
+                        className="mb-0.5 h-7 w-10 object-contain drop-shadow"
+                      />
+                    )}
+                    <span className="max-w-[74px] truncate">{t.filters[fid]}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Dynamic 1-tap city hub chips */}

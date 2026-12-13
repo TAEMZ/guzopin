@@ -7,7 +7,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "አዲስ አበባ",
     region: "Addis Ababa",
     center: { lat: 9.025, lng: 38.7469 },
-    defaultZoom: 12,
+    defaultZoom: 11.2,
     defaultRadiusMeters: 8000,
     hubs: [
       { name: "Megenagna", nameAm: "መገናኛ", lat: 9.0205, lng: 38.8024 },
@@ -26,7 +26,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "አዳማ",
     region: "Oromia",
     center: { lat: 8.541, lng: 39.2705 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 6000,
     hubs: [
       { name: "Posta Bet", nameAm: "ፖስታ ቤት", lat: 8.5414, lng: 39.2689 },
@@ -42,7 +42,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ሀዋሳ",
     region: "Sidama",
     center: { lat: 7.0621, lng: 38.4763 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 6000,
     hubs: [
       { name: "Piassa Hawassa", nameAm: "ፒያሳ ሀዋሳ", lat: 7.0622, lng: 38.4765 },
@@ -58,7 +58,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ባሕር ዳር",
     region: "Amhara",
     center: { lat: 11.5936, lng: 37.3908 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 6000,
     hubs: [
       { name: "Giyorgis", nameAm: "ጊዮርጊስ", lat: 11.5944, lng: 37.3879 },
@@ -74,7 +74,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ጎንደር",
     region: "Amhara",
     center: { lat: 12.6, lng: 37.4667 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 6000,
     hubs: [
       { name: "Piassa Gondar", nameAm: "ፒያሳ ጎንደር", lat: 12.6031, lng: 37.4664 },
@@ -89,7 +89,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "መቐለ",
     region: "Tigray",
     center: { lat: 13.4967, lng: 39.4753 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 6000,
     hubs: [
       { name: "Romanat Square", nameAm: "ሮማናት አደባባይ", lat: 13.4962, lng: 39.4731 },
@@ -105,7 +105,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ድሬዳዋ",
     region: "Dire Dawa",
     center: { lat: 9.5931, lng: 41.8661 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 6000,
     hubs: [
       { name: "Kezira", nameAm: "ከዚራ", lat: 9.5968, lng: 41.8645 },
@@ -121,7 +121,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ጅማ",
     region: "Oromia",
     center: { lat: 7.6785, lng: 36.8384 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 6000,
     hubs: [
       { name: "Markato Jimma", nameAm: "መርካቶ ጅማ", lat: 7.6761, lng: 36.8342 },
@@ -136,7 +136,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ደሴ",
     region: "Amhara",
     center: { lat: 11.1333, lng: 39.6333 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 5000,
     hubs: [
       { name: "Piassa Dessie", nameAm: "ፒያሳ ደሴ", lat: 11.1338, lng: 39.6335 },
@@ -151,7 +151,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ቢሾፍቱ",
     region: "Oromia",
     center: { lat: 8.7523, lng: 38.9785 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 5000,
     hubs: [
       { name: "Bishoftu Bus Station", nameAm: "ቢሾፍቱ መናኸሪያ", lat: 8.7501, lng: 38.9821 },
@@ -166,7 +166,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ሻሸመኔ",
     region: "Oromia",
     center: { lat: 7.1973, lng: 38.6005 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 5000,
     hubs: [
       { name: "Arada Shashamane", nameAm: "አራዳ ሻሸመኔ", lat: 7.1975, lng: 38.5998 },
@@ -181,7 +181,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "አርባ ምንጭ",
     region: "South Ethiopia",
     center: { lat: 6.0333, lng: 37.55 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 5000,
     hubs: [
       { name: "Sikela", nameAm: "ሲቀላ", lat: 6.0335, lng: 37.5521 },
@@ -195,7 +195,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ሐረር",
     region: "Harari",
     center: { lat: 9.3139, lng: 42.1182 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 5000,
     hubs: [
       { name: "Feres Magala", nameAm: "ፈረስ መጋላ", lat: 9.3112, lng: 42.1375 },
@@ -210,7 +210,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ጅግጅጋ",
     region: "Somali",
     center: { lat: 9.35, lng: 42.8 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 5000,
     hubs: [
       { name: "Taiwan Market", nameAm: "ታይዋን ገበያ", lat: 9.3512, lng: 42.7965 },
@@ -224,7 +224,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ደብረ ብርሃን",
     region: "Amhara",
     center: { lat: 9.683, lng: 39.533 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 5000,
     hubs: [
       { name: "Tebassie", nameAm: "ጠባሴ", lat: 9.6712, lng: 39.5245 },
@@ -238,7 +238,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ነቀምት",
     region: "Oromia",
     center: { lat: 9.083, lng: 36.55 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 5000,
     hubs: [
       { name: "Bakanisa", nameAm: "ባካኒሳ", lat: 9.0852, lng: 36.5481 },
@@ -252,7 +252,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ወላይታ ሶዶ",
     region: "South Ethiopia",
     center: { lat: 6.9, lng: 37.75 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 5000,
     hubs: [
       { name: "Tona", nameAm: "ቶና", lat: 6.8965, lng: 37.7542 },
@@ -266,7 +266,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ሆሳዕና",
     region: "Central Ethiopia",
     center: { lat: 7.55, lng: 37.85 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 5000,
     hubs: [
       { name: "Hosaena Bus Station", nameAm: "ሆሳዕና መናኸሪያ", lat: 7.5492, lng: 37.8518 },
@@ -280,7 +280,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ሰመራ",
     region: "Afar",
     center: { lat: 11.792, lng: 41.009 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 5000,
     hubs: [
       { name: "Semera Center", nameAm: "ሰመራ መሃል", lat: 11.7925, lng: 41.0092 },
@@ -294,7 +294,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "ጋምቤላ",
     region: "Gambela",
     center: { lat: 8.25, lng: 34.583 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 5000,
     hubs: [
       { name: "Gambela Market", nameAm: "ጋምቤላ ገበያ", lat: 8.2512, lng: 34.5841 },
@@ -308,7 +308,7 @@ export const ETHIOPIAN_CITIES: CityDTO[] = [
     nameAm: "አሶሳ",
     region: "Benishangul-Gumuz",
     center: { lat: 10.067, lng: 34.517 },
-    defaultZoom: 13,
+    defaultZoom: 12,
     defaultRadiusMeters: 5000,
     hubs: [
       { name: "Assosa Center", nameAm: "አሶሳ መሃል", lat: 10.0672, lng: 34.5175 },

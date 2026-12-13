@@ -52,7 +52,7 @@ class EthiopianCity {
     required this.region,
     required this.lat,
     required this.lng,
-    this.defaultZoom = 13.5,
+    this.defaultZoom = 12.2,
     this.defaultRadiusMeters = 4000,
     this.hubs = const [],
   });
@@ -73,7 +73,7 @@ class EthiopianCity {
       lng: (center?['lng'] as num?)?.toDouble() ??
           (json['lng'] as num?)?.toDouble() ??
           38.7469,
-      defaultZoom: (json['defaultZoom'] as num?)?.toDouble() ?? 13.5,
+      defaultZoom: (json['defaultZoom'] as num?)?.toDouble() ?? 12.2,
       defaultRadiusMeters:
           (json['defaultRadiusMeters'] as num?)?.toInt() ?? 4000,
       hubs: rawHubs
@@ -103,7 +103,7 @@ const List<EthiopianCity> ethiopianCities = [
     region: 'Addis Ababa',
     lat: 9.0250,
     lng: 38.7469,
-    defaultZoom: 13.0,
+    defaultZoom: 11.8,
     defaultRadiusMeters: 5000,
     hubs: [
       CityHubModel(name: 'Megenagna', nameAm: 'መገናኛ', lat: 9.0204, lng: 38.7995),
