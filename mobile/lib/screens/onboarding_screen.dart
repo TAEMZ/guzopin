@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/ethiopian_cities.dart';
@@ -8,6 +6,7 @@ import '../models/guzopin_models.dart';
 import '../services/api_client.dart';
 import '../storage/local_cache.dart';
 import '../theme/guzopin_theme.dart';
+import '../widgets/chapa_checkout_dialog.dart';
 import '../widgets/pro_benefits_sheet.dart';
 
 /// Airy 4-page onboarding flow shown once after [SplashScreen] when
@@ -173,73 +172,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       );
       if (!mounted) return;
 
-      String? txRefToVerify;
-      if (checkout.mode == 'sandbox_sim') {
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Chapa Testnet Sandbox'),
-            content: Text(
-              'Confirm 1-Year Pro upgrade (${checkout.amountEtb} ETB/yr)?\n\nRef: ${checkout.txRef}\n\nUnlocks City Chat for 1 year + +25 Trust Boost.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _deepBlue,
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text('Confirm Testnet Payment'),
-              ),
-            ],
-          ),
-        );
-        if (confirmed == true) txRefToVerify = checkout.txRef;
-      } else {
-        final uri = Uri.tryParse(checkout.checkoutUrl);
-        if (uri != null) {
-          final launched = await launchUrl(
-            uri,
-            mode: LaunchMode.externalApplication,
-          );
-          if (!launched) {
-            await Clipboard.setData(ClipboardData(text: checkout.checkoutUrl));
-          }
-        }
-        if (!mounted) return;
-        final verifiedPrompt = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Complete Chapa Testnet Payment'),
-            content: Text(
-              'Complete the ${checkout.amountEtb} ETB payment in your browser, then tap Verify.\n\nRef: ${checkout.txRef}',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _deepBlue,
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text("I've Paid — Verify"),
-              ),
-            ],
-          ),
-        );
-        if (verifiedPrompt == true) txRefToVerify = checkout.txRef;
-      }
-
-      if (txRefToVerify != null) {
-        final res = await _apiClient.verifyProSubscription(txRefToVerify);
-        if (!mounted) return;
+      final res = await runChapaCheckoutFlow(
+        context: context,
+        apiClient: _apiClient,
+        checkout: checkout,
+        accentColor: _deepBlue,
+      );
+      if (!mounted) return;
+      if (res != null) {
         if (res.verified) {
           await _completeOnboarding();
         } else {

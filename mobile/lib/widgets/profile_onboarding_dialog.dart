@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/ethiopian_cities.dart';
@@ -12,6 +10,7 @@ import '../services/api_client.dart';
 import '../services/apk_updater.dart';
 import '../storage/local_cache.dart';
 import '../theme/guzopin_theme.dart';
+import 'chapa_checkout_dialog.dart';
 import 'pro_benefits_sheet.dart';
 
 class ProfileOnboardingDialog extends StatefulWidget {
@@ -58,8 +57,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 31;
-  static const String currentVersionName = '2.1.1';
+  static const int currentVersionCode = 32;
+  static const String currentVersionName = '2.1.2';
 
   // Lighter blue palette tokens
   static const Color _skyBlue = Color(0xFF60A5FA);
@@ -232,82 +231,20 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
         phoneNumber: phoneNumber.isEmpty ? null : phoneNumber,
       );
       if (!mounted) return;
-      String? txRefToVerify;
-      if (checkout.mode == 'sandbox_sim') {
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Chapa Testnet Sandbox'),
-            content: Text(
-              'Confirm 1-Year Pro upgrade (${checkout.amountEtb} ETB/yr)?\n\nRef: ${checkout.txRef}\n\nUnlocks City Chat for 1 year + +25 Trust Boost.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _deepBlue,
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text('Confirm Testnet Payment'),
-              ),
-            ],
+      final res = await runChapaCheckoutFlow(
+        context: context,
+        apiClient: widget.apiClient,
+        checkout: checkout,
+        accentColor: _deepBlue,
+      );
+      if (mounted && res != null && res.verified) {
+        setState(() => _profile = res.user);
+        widget.onAuthChanged(res.user);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('1-Year Pro unlocked! +25 Trust Boost applied.'),
           ),
         );
-        if (confirmed == true) txRefToVerify = checkout.txRef;
-      } else {
-        final uri = Uri.tryParse(checkout.checkoutUrl);
-        if (uri != null) {
-          final launched = await launchUrl(
-            uri,
-            mode: LaunchMode.externalApplication,
-          );
-          if (!launched) {
-            await Clipboard.setData(ClipboardData(text: checkout.checkoutUrl));
-          }
-        }
-        if (!mounted) return;
-        final verifiedPrompt = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Complete Chapa Testnet Payment'),
-            content: Text(
-              'Complete the ${checkout.amountEtb} ETB payment in your browser, then tap Verify.\n\nRef: ${checkout.txRef}',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _deepBlue,
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text("I've Paid — Verify"),
-              ),
-            ],
-          ),
-        );
-        if (verifiedPrompt == true) txRefToVerify = checkout.txRef;
-      }
-
-      if (txRefToVerify != null) {
-        final res =
-            await widget.apiClient.verifyProSubscription(txRefToVerify);
-        if (mounted && res.verified) {
-          setState(() => _profile = res.user);
-          widget.onAuthChanged(res.user);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('1-Year Pro unlocked! +25 Trust Boost applied.'),
-            ),
-          );
-        }
       }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);

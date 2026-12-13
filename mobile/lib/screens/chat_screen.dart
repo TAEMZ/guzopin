@@ -2,10 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/ethiopian_cities.dart';
@@ -13,6 +11,7 @@ import '../models/guzopin_models.dart';
 import '../services/api_client.dart';
 import '../theme/guzopin_theme.dart';
 import '../utils/ethiopian_calendar.dart';
+import '../widgets/chapa_checkout_dialog.dart';
 
 class ChatScreen extends StatefulWidget {
   final GuzoPinApiClient apiClient;
@@ -52,6 +51,7 @@ class _ChatScreenState extends State<ChatScreen> {
   static const Color _deepBlue = Color(0xFF2563EB);
 
   final TextEditingController _msgCtrl = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   final ImagePicker _imagePicker = ImagePicker();
 
   List<ChatMessageModel> _messages = const [];
@@ -80,7 +80,24 @@ class _ChatScreenState extends State<ChatScreen> {
   void dispose() {
     _msgCtrl.removeListener(_onTextChanged);
     _msgCtrl.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  void _scrollToBottom({bool animated = true}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final max = _scrollController.position.maxScrollExtent;
+      if (animated) {
+        _scrollController.animateTo(
+          max,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      } else {
+        _scrollController.jumpTo(max);
+      }
+    });
   }
 
   void _onTextChanged() {
@@ -130,6 +147,7 @@ class _ChatScreenState extends State<ChatScreen> {
           _messages = resp.messages;
           _chatAccess = resp.chatAccess;
         });
+        _scrollToBottom(animated: false);
       }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -319,13 +337,14 @@ class _ChatScreenState extends State<ChatScreen> {
         _msgCtrl.clear();
         _selectedMentions.clear();
         setState(() {
-          _messages = [created, ..._messages];
+          _messages = [..._messages, created];
           _replyingTo = null;
           _attachedImageDataUrl = null;
           _attachedLocation = null;
           _attachedPin = null;
           _mentionQuery = null;
         });
+        _scrollToBottom();
       }
     } on ApiException catch (e) {
       if (mounted) {
@@ -359,80 +378,21 @@ class _ChatScreenState extends State<ChatScreen> {
       final checkout = await widget.apiClient.startProCheckout();
       if (!mounted) return;
 
-      if (checkout.mode == 'sandbox_sim') {
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Chapa Testnet Sandbox'),
-            content: Text(
-              'Confirm 1-Year Pro upgrade (${checkout.amountEtb} ETB/yr)?\n\nRef: ${checkout.txRef}\n\nUnlocks City Chat for 1 year + +25 Trust Boost.',
+      final res = await runChapaCheckoutFlow(
+        context: context,
+        apiClient: widget.apiClient,
+        checkout: checkout,
+        accentColor: _deepBlue,
+      );
+      if (!mounted) return;
+      if (res != null && res.verified) {
+        await _fetchMessages();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('1-Year Pro unlocked! +25 Trust Boost applied.'),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _deepBlue,
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text('Confirm Testnet Payment'),
-              ),
-            ],
-          ),
-        );
-        if (confirmed == true) {
-          await _verifyTxRef(checkout.txRef);
-        }
-      } else {
-        // chapa_testnet: launch browser and present Verify dialog
-        final uri = Uri.tryParse(checkout.checkoutUrl);
-        if (uri != null) {
-          final launched = await launchUrl(
-            uri,
-            mode: LaunchMode.externalApplication,
           );
-          if (!launched) {
-            await Clipboard.setData(ClipboardData(text: checkout.checkoutUrl));
-          }
-        }
-        if (!mounted) return;
-        final shouldVerify = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Complete Chapa Testnet Payment'),
-            content: Text(
-              'Finish the ${checkout.amountEtb} ETB payment in your browser, then tap Verify Payment.\n\nRef: ${checkout.txRef}',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () async {
-                  await Clipboard.setData(
-                    ClipboardData(text: checkout.checkoutUrl),
-                  );
-                  if (ctx.mounted) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      const SnackBar(content: Text('Checkout URL copied')),
-                    );
-                  }
-                },
-                child: const Text('Copy URL'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _deepBlue,
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text("I've Paid — Verify"),
-              ),
-            ],
-          ),
-        );
-        if (shouldVerify == true) {
-          await _verifyTxRef(checkout.txRef);
         }
       }
     } on ApiException catch (e) {
@@ -449,25 +409,6 @@ class _ChatScreenState extends State<ChatScreen> {
       }
     } finally {
       if (mounted) setState(() => _upgrading = false);
-    }
-  }
-
-  Future<void> _verifyTxRef(String txRef) async {
-    final res = await widget.apiClient.verifyProSubscription(txRef);
-    if (!mounted) return;
-    if (res.verified) {
-      await _fetchMessages();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('1-Year Pro unlocked! +25 Trust Boost applied.'),
-          ),
-        );
-      }
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Payment not yet verified.')),
-      );
     }
   }
 
@@ -546,7 +487,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             ],
                           )
                         : ListView.separated(
-                            reverse: true,
+                            controller: _scrollController,
                             padding: const EdgeInsets.all(14),
                             itemCount: _messages.length,
                             separatorBuilder: (_, __) =>

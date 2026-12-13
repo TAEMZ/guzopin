@@ -135,6 +135,7 @@ export function ChatDrawer({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
 
   const cityName = lang === "am" ? city.nameAm : city.name;
 
@@ -171,6 +172,15 @@ export function ChatDrawer({
     if (!open) return;
     loadMessages();
   }, [open, loadMessages]);
+
+  useEffect(() => {
+    if (!open) return;
+    const el = listRef.current;
+    if (!el) return;
+    requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+  }, [open, messages.length]);
 
   const followedList = useMemo(
     () => Array.from(followedUsers).sort(),
@@ -348,7 +358,7 @@ export function ChatDrawer({
         </div>
 
         {/* Messages list */}
-        <div className="flex-1 overflow-y-auto">
+        <div ref={listRef} className="flex-1 overflow-y-auto">
           {loading && messages.length === 0 ? (
             <div className="divide-y divide-[var(--border-hairline)]">
               {[1, 2, 3].map((i) => (

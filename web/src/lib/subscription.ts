@@ -169,16 +169,19 @@ export async function verifyProSubscriptionByTxRef(
       message?: string;
       data?: { status?: string };
     };
+    const chapaStatus = data.data?.status;
     const verifiedOk =
-      res.ok && data.status === "success" && data.data?.status === "success";
+      res.ok && data.status === "success" && chapaStatus === "success";
     if (!verifiedOk) {
-      await subsCol.updateOne(
-        { _id: sub._id, status: "pending" },
-        { $set: { status: "failed", updatedAt: new Date() } }
-      );
+      if (chapaStatus === "failed" || chapaStatus === "cancelled") {
+        await subsCol.updateOne(
+          { _id: sub._id, status: "pending" },
+          { $set: { status: "failed", updatedAt: new Date() } }
+        );
+      }
       throw new HttpError(
         402,
-        data.message || "Chapa transaction verification failed"
+        data.message || "Payment not yet completed on Chapa"
       );
     }
   }
