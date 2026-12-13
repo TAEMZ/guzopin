@@ -89,9 +89,35 @@ function rewriteGebetaTileUrls(
     }
   }
 
+  const layers = Array.isArray(style.layers)
+    ? style.layers.map((layer) => {
+        if (!layer || typeof layer !== "object") return layer;
+        const l = { ...(layer as Record<string, unknown>) };
+        const id = typeof l.id === "string" ? l.id : "";
+        if (l.type === "symbol") {
+          if (typeof l.minzoom === "number") {
+            if (id.startsWith("place-")) {
+              l.minzoom = Math.min(l.minzoom, 11);
+            } else if (id === "highway-name-major") {
+              l.minzoom = Math.min(l.minzoom, 12);
+            }
+          }
+          if (l.layout && typeof l.layout === "object") {
+            const layout = { ...(l.layout as Record<string, unknown>) };
+            if (Array.isArray(layout["text-font"])) {
+              layout["text-font"] = ["JakartaSans"];
+            }
+            l.layout = layout;
+          }
+        }
+        return l;
+      })
+    : style.layers;
+
   return {
     ...style,
     sources: rewrittenSources,
+    layers,
   };
 }
 
