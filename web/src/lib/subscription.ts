@@ -57,6 +57,8 @@ export async function createProCheckout(
 
   if (chapaKey) {
     const cleanOrigin = origin.replace(/\/+$/, "");
+    const safeEmailUser =
+      user.username.toLowerCase().replace(/[^a-z0-9._-]/g, "") || "commuter";
     const res = await fetch("https://api.chapa.co/v1/transaction/initialize", {
       method: "POST",
       headers: {
@@ -66,17 +68,16 @@ export async function createProCheckout(
       body: JSON.stringify({
         amount: String(PRO_AMOUNT_ETB),
         currency: "ETB",
-        email: `${user.username}@guzopin.app`,
+        email: `${safeEmailUser}@gmail.com`,
         first_name: user.username,
         last_name: "Commuter",
         phone_number: chapaPhoneNumber,
         tx_ref: txRef,
         callback_url: `${cleanOrigin}/api/subscription/verify?tx_ref=${encodeURIComponent(txRef)}`,
         return_url: `${cleanOrigin}/?chapa_sim=${encodeURIComponent(txRef)}`,
-        customization: {
-          title: "GuzoPin Pro (1 Year)",
-          description: "Unlimited City Chat and +25 Trust Boost",
-        },
+        "customization[title]": "GuzoPin 1-Year Pro",
+        "customization[description]": "1-Year City Chat and Premium Trust",
+        "meta[hide_receipt]": "true",
       }),
     });
 
