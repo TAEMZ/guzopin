@@ -87,11 +87,12 @@ class _SplashScreenState extends State<SplashScreen>
           ),
           child: FadeTransition(
             opacity: _fadeAnimation,
-            child: Center(
+            child: SizedBox.expand(
               child: Image.asset(
                 'assets/splash/guzopin_splash.gif',
-                fit: BoxFit.contain,
+                fit: BoxFit.cover,
                 width: double.infinity,
+                height: double.infinity,
                 errorBuilder: (_, __, ___) => Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
