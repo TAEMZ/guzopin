@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/guzopin_models.dart';
@@ -104,11 +105,18 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
       ..writeln(timestamp)
       ..write('$baseUrl/?pin=${Uri.encodeComponent(pin.id)}');
 
-    await Clipboard.setData(ClipboardData(text: snippet.toString()));
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.copiedShareCard)),
+    try {
+      await Share.share(
+        snippet.toString(),
+        subject: '${pin.fromPlace} to ${pin.toPlace}',
       );
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: snippet.toString()));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.copiedShareCard)),
+        );
+      }
     }
   }
 

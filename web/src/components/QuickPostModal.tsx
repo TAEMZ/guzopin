@@ -46,6 +46,9 @@ const TRANSPORT_OPTIONS: TransportType[] = [
   "bajaj",
   "lada",
   "light_rail",
+  "ride",
+  "feres",
+  "yango",
   "ride_spot",
 ];
 

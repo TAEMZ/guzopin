@@ -13,6 +13,9 @@ export type TransportType =
   | "bajaj"
   | "lada"
   | "light_rail"
+  | "ride"
+  | "feres"
+  | "yango"
   | "ride_spot"
   | "intercity_bus";
 

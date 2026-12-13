@@ -80,19 +80,31 @@ import { ChatDrawer } from "./ChatDrawer";
 type FilterChip =
   | "all"
   | "minibus"
-  | "bus"
-  | "intercity_bus"
+  | "anbessa_bus"
+  | "sheger_bus"
   | "bajaj"
+  | "lada"
   | "light_rail"
+  | "intercity_bus"
+  | "ride"
+  | "feres"
+  | "yango"
+  | "ride_spot"
   | "live_alert";
 
 const FILTER_IDS: FilterChip[] = [
   "all",
   "minibus",
-  "bus",
-  "intercity_bus",
+  "anbessa_bus",
+  "sheger_bus",
   "bajaj",
+  "lada",
   "light_rail",
+  "intercity_bus",
+  "ride",
+  "feres",
+  "yango",
+  "ride_spot",
   "live_alert",
 ];
 
@@ -474,27 +486,13 @@ export function GuzoPinApp() {
   }, [refreshCommutes]);
 
   const visiblePins = useMemo(() => {
-    if (activeFilter === "minibus") {
-      return pins.filter((p) => p.transportType === "minibus");
-    }
-    if (activeFilter === "bajaj") {
-      return pins.filter((p) => p.transportType === "bajaj");
-    }
-    if (activeFilter === "light_rail") {
-      return pins.filter((p) => p.transportType === "light_rail");
-    }
-    if (activeFilter === "intercity_bus") {
-      return pins.filter((p) => p.transportType === "intercity_bus");
-    }
-    if (activeFilter === "bus") {
-      return pins.filter(
-        (p) => p.transportType === "anbessa_bus" || p.transportType === "sheger_bus"
-      );
+    if (activeFilter === "all") {
+      return pins;
     }
     if (activeFilter === "live_alert") {
       return pins.filter((p) => p.kind === "live_alert");
     }
-    return pins;
+    return pins.filter((p) => p.transportType === activeFilter);
   }, [pins, activeFilter]);
 
   const showSearchThisArea = useMemo(() => {
@@ -1106,7 +1104,7 @@ export function GuzoPinApp() {
                     </span>
                   ) : (
                     <img
-                      src={`/icons/transport/${fid === "bus" ? "anbessa_bus" : fid}.png`}
+                      src={`/icons/transport/${fid}.png`}
                       alt=""
                       className="mb-0.5 h-7 w-10 object-contain drop-shadow"
                     />
@@ -1356,6 +1354,7 @@ export function GuzoPinApp() {
           setAuthModalOpen(false);
           setChatOpen(true);
         }}
+        onSelectCity={handleSelectCity}
         onToggleFollowUser={handleToggleFollowUser}
         onSelectPin={(pin) => {
           setInspectUsername(null);

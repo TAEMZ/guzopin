@@ -2094,42 +2094,28 @@ class _PinListCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
+        color: cardBg,
         borderRadius: BorderRadius.circular(20),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: isDark
-              ? [
-                  const Color(0xFF17223B),
-                  const Color(0xFF0E1629),
-                  Color.lerp(const Color(0xFF0E1629), modeColor, 0.22) ??
-                      const Color(0xFF111C33),
-                ]
-              : [
-                  const Color(0xFFFFFFFF),
-                  Color.lerp(const Color(0xFFF8FAFC), modeColor, 0.08) ??
-                      const Color(0xFFF1F5F9),
-                  Color.lerp(const Color(0xFFEFF6FF), modeColor, 0.14) ??
-                      const Color(0xFFE2E8F0),
-                ],
+          colors: [
+            cardBg,
+            Color.alphaBlend(
+              modeColor.withOpacity(isDark ? 0.08 : 0.05),
+              cardBg,
+            ),
+          ],
         ),
         border: Border.all(
-          color: modeColor.withOpacity(isDark ? 0.45 : 0.30),
-          width: 1.4,
+          color: modeColor.withOpacity(isDark ? 0.26 : 0.18),
+          width: 1.2,
         ),
         boxShadow: [
-          // Deep 3D drop shadow
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.62 : 0.18),
-            blurRadius: 18,
-            spreadRadius: 1,
-            offset: const Offset(0, 10),
-          ),
-          // 3D bottom lip / bevel shadow
-          BoxShadow(
-            color: modeColor.withOpacity(isDark ? 0.28 : 0.18),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: Colors.black.withOpacity(isDark ? 0.42 : 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
           ),
         ],
       ),

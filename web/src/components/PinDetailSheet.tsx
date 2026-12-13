@@ -328,18 +328,28 @@ export function PinDetailSheet({
         : `GuzoPin (${modeLabel})\n${pin.fromPlace} to ${pin.toPlace}\nFare: ${fareText}\nLandmark: ${pin.landmark}\nConfirmed: ${timeText}\n${shareUrl}`;
 
     try {
-      if (typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(snippet);
-        onNotify?.(t.copiedShare);
-      } else if (typeof navigator !== "undefined" && navigator.share) {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
         await navigator.share({
           title: `${pin.fromPlace} to ${pin.toPlace}`,
           text: snippet,
           url: shareUrl,
         });
+      } else if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(snippet);
+        onNotify?.(t.copiedShare);
       }
-    } catch {
-      // Ignore share cancellation
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        try {
+          await navigator.clipboard.writeText(snippet);
+          onNotify?.(t.copiedShare);
+        } catch {
+          // Ignore clipboard failure
+        }
+      }
     }
   };
 

@@ -174,6 +174,12 @@ class AppStrings {
         return 'ራይድ መጠበቂያ';
       case TransportType.intercityBus:
         return 'የክልል አውቶቡስ';
+      case TransportType.ride:
+        return 'ራይድ';
+      case TransportType.feres:
+        return 'ፈረስ';
+      case TransportType.yango:
+        return 'ያንጎ';
     }
   }
 

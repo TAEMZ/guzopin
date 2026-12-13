@@ -293,6 +293,19 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                   return Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
+                      avatar: Image.asset(
+                        'assets/transport/${type.apiValue}.png',
+                        width: 20,
+                        height: 20,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => Icon(
+                          Icons.local_taxi_outlined,
+                          size: 16,
+                          color: selected
+                              ? GuzoPinColors.minibusCobalt
+                              : textColor,
+                        ),
+                      ),
                       label: Text(strings.transportLabel(type)),
                       selected: selected,
                       selectedColor:

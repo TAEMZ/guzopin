@@ -33,6 +33,9 @@ const VALID_TRANSPORT_TYPES: TransportType[] = [
   "bajaj",
   "lada",
   "light_rail",
+  "ride",
+  "feres",
+  "yango",
   "ride_spot",
   "intercity_bus",
 ];

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   BellRing,
   Calendar,
+  ChevronRight,
   Download,
   Eye,
   EyeOff,
@@ -14,7 +15,6 @@ import {
   Moon,
   Smartphone,
   Star,
-  Sun,
   User,
   UserCheck,
   UserPlus,
@@ -58,6 +58,7 @@ interface AuthAndProfileModalProps {
   onInstallPwa: () => Promise<void>;
   onDownloadApk: () => Promise<void>;
   onOpenChat?: () => void;
+  onSelectCity?: (city: CityDTO) => void;
   onToggleFollowUser?: (username: string) => Promise<void>;
   onSelectPin?: (pin: PinDTO) => void;
   onClose: () => void;
@@ -86,6 +87,7 @@ export function AuthAndProfileModal({
   onInstallPwa,
   onDownloadApk,
   onOpenChat,
+  onSelectCity,
   onToggleFollowUser,
   onSelectPin,
   onClose,
@@ -236,14 +238,13 @@ export function AuthAndProfileModal({
     userCity: string,
     tier: PublicUser["tier"],
     trustScore: number,
-    stats?: PublicUser["stats"],
-    followersCount?: number
+    stats?: PublicUser["stats"]
   ) => (
-    <div className="overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)]">
+    <div className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)]">
       {/* Curved lighter-blue hero header */}
-      <div className="relative rounded-b-[22px] bg-gradient-to-br from-[#60A5FA] via-[#3B82F6] to-[#2563EB] px-4 pb-5 pt-4 text-white">
+      <div className="relative rounded-b-[24px] bg-gradient-to-br from-[#60A5FA] via-[#3B82F6] to-[#2563EB] px-4 pb-5 pt-4 text-white">
         <div className="flex items-center gap-3.5">
-          <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-white/35 bg-white/20 backdrop-blur-sm">
+          <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-white/40 bg-white/20 backdrop-blur-sm">
             <User className="h-7 w-7 text-white" />
             <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#2563EB] bg-[#FBBF24] text-[#0F172A]">
               <Star className="h-2.5 w-2.5 fill-current" />
@@ -253,17 +254,19 @@ export function AuthAndProfileModal({
             <div className="truncate text-base font-extrabold tracking-tight">
               {display}
             </div>
-            <div className="truncate text-xs font-medium text-white/85">
-              @{handle} | {userCity}
+            <div className="truncate text-xs font-medium text-white/90">
+              @{handle} · {userCity}
             </div>
-            <div className="mt-1 tabular-nums text-[11px] font-bold text-white/95">
-              {t.trustLabel(trustScore)}
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-white/95">
+              <span>{t.commuterProfile}</span>
+              <span className="text-white/50">|</span>
+              <span className="tabular-nums">{t.trustLabel(trustScore)}</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Inline stats strip with clean | dividers (no SaaS 3-card grid) */}
+      {/* Centered inline | stats strip (Tier | X pins | Y likes) */}
       <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 px-4 py-2.5 text-xs">
         <span
           className="font-bold"
@@ -277,21 +280,14 @@ export function AuthAndProfileModal({
             <span className="tabular-nums font-semibold text-[var(--text-primary)]">
               {stats.pinsCreated}{" "}
               <span className="font-normal text-[var(--text-muted)]">
-                {t.spotsStat}
+                {t.pinsStat}
               </span>
             </span>
             <span className="text-[var(--border-hairline)]">|</span>
             <span className="tabular-nums font-semibold text-[var(--confirm-pine)]">
               {stats.likesReceived}{" "}
               <span className="font-normal text-[var(--text-muted)]">
-                {t.confirmedStat}
-              </span>
-            </span>
-            <span className="text-[var(--border-hairline)]">|</span>
-            <span className="tabular-nums font-semibold text-[#2563EB]">
-              {followersCount ?? 0}{" "}
-              <span className="font-normal text-[var(--text-muted)]">
-                {t.followersStat}
+                {t.likesStat}
               </span>
             </span>
           </>
@@ -420,8 +416,7 @@ export function AuthAndProfileModal({
                   profile.city,
                   profile.tier,
                   profile.trustScore,
-                  profile.stats,
-                  profile.followersCount
+                  profile.stats
                 )}
 
                 {currentUsername !== profile.username && onToggleFollowUser && (
@@ -463,23 +458,10 @@ export function AuthAndProfileModal({
                   profile?.city ?? auth.city,
                   profile?.tier ?? auth.tier,
                   profile?.trustScore ?? auth.trustScore,
-                  profile?.stats,
-                  profile?.followersCount
+                  profile?.stats
                 )}
 
                 {renderRecentPins()}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSignOut();
-                    onClose();
-                  }}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-4 py-2 text-xs font-semibold text-[var(--signal-crimson)] hover:bg-[var(--signal-crimson)]/10"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  {t.signOut}
-                </button>
               </div>
             ) : (
               <form onSubmit={handleQuickSignIn} className="space-y-3">
@@ -602,182 +584,254 @@ export function AuthAndProfileModal({
               </form>
             )}
 
-            {/* Preferences & App Utilities (Grouped Card) */}
-            <div className="space-y-2.5 border-t border-[var(--border-hairline)] pt-4">
-              <div className="text-xs font-bold text-[var(--text-primary)]">
-                {t.settingsTitle}
+            {/* Card 1: Preferences */}
+            <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
+              <div>
+                <div className="text-xs font-bold text-[var(--text-primary)]">
+                  {t.settingsTitle}
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {t.preferencesSubtitle}
+                </p>
               </div>
 
-              <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)]">
-                {/* City */}
-                <div className="flex items-center justify-between px-3 py-2.5">
-                  <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+              <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)]">
+                {/* Home City selector row */}
+                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+                  <label
+                    htmlFor="profile-home-city"
+                    className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]"
+                  >
                     <MapPin className="h-3.5 w-3.5 text-[#3B82F6]" />
-                    {t.cityLabel}
-                  </span>
-                  <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                    {lang === "am" ? activeCity.nameAm : activeCity.name}
-                  </span>
+                    {t.homeCityLabel}
+                  </label>
+                  {onSelectCity ? (
+                    <select
+                      id="profile-home-city"
+                      value={activeCity.slug}
+                      onChange={(e) => {
+                        const found = ETHIOPIAN_CITIES.find(
+                          (c) => c.slug === e.target.value
+                        );
+                        if (found) onSelectCity(found);
+                      }}
+                      className="max-w-[170px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] focus:border-[#3B82F6] focus:outline-none"
+                    >
+                      {ETHIOPIAN_CITIES.map((c) => (
+                        <option key={c.slug} value={c.slug}>
+                          {lang === "am" ? c.nameAm : c.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                      {lang === "am" ? activeCity.nameAm : activeCity.name}
+                    </span>
+                  )}
                 </div>
 
-                {/* Language Toggle */}
-                <div className="flex items-center justify-between px-3 py-2">
+                {/* Language toggle row */}
+                <div className="flex items-center justify-between px-3.5 py-2.5">
                   <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
                     <Globe className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                     {t.languageLabel}
                   </span>
-                  <div className="flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
+                  <div className="flex rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
                     <button
                       type="button"
                       onClick={() => onChangeLang("en")}
-                      className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
+                      className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
                         lang === "en"
-                          ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                          : "text-[var(--text-secondary)]"
+                          ? "bg-[#2563EB] text-white"
+                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                       }`}
                     >
-                      EN
+                      English
                     </button>
                     <button
                       type="button"
                       onClick={() => onChangeLang("am")}
-                      className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
+                      className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
                         lang === "am"
-                          ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                          : "text-[var(--text-secondary)]"
+                          ? "bg-[#2563EB] text-white"
+                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                       }`}
                     >
-                      አማ
+                      አማርኛ
                     </button>
                   </div>
                 </div>
 
-                {/* Ethiopian Calendar Toggle */}
-                <div className="flex items-center justify-between px-3 py-2">
+                {/* Ethiopian Calendar toggle switch */}
+                <div className="flex items-center justify-between px-3.5 py-2.5">
                   <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
                     <Calendar className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                     {t.ethCalendarLabel}
                   </span>
-                  <div className="flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => onChangeEthCalendar(true)}
-                      className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
-                        useEthCalendar
-                          ? "bg-[var(--confirm-pine)] text-white"
-                          : "text-[var(--text-secondary)]"
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={useEthCalendar}
+                    aria-label={t.ethCalendarLabel}
+                    onClick={() => onChangeEthCalendar(!useEthCalendar)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                      useEthCalendar
+                        ? "border-[#15803D] bg-[#15803D]"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        useEthCalendar ? "translate-x-5" : "translate-x-1"
                       }`}
-                    >
-                      {t.onLabel}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onChangeEthCalendar(false)}
-                      className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
-                        !useEthCalendar
-                          ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                          : "text-[var(--text-secondary)]"
-                      }`}
-                    >
-                      {t.offLabel}
-                    </button>
-                  </div>
+                    />
+                  </button>
                 </div>
 
-                {/* Theme Toggle */}
-                <div className="flex items-center justify-between px-3 py-2">
+                {/* Dark Theme toggle switch */}
+                <div className="flex items-center justify-between px-3.5 py-2.5">
                   <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
-                    {theme === "dark" ? (
-                      <Moon className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                    ) : (
-                      <Sun className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                    )}
-                    {t.themeLabel}
+                    <Moon className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    {t.darkThemeLabel}
                   </span>
-                  <div className="flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => onChangeTheme("light")}
-                      className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
-                        theme === "light"
-                          ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                          : "text-[var(--text-secondary)]"
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={theme === "dark"}
+                    aria-label={t.darkThemeLabel}
+                    onClick={() =>
+                      onChangeTheme(theme === "dark" ? "light" : "dark")
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                      theme === "dark"
+                        ? "border-[#2563EB] bg-[#2563EB]"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        theme === "dark" ? "translate-x-5" : "translate-x-1"
                       }`}
-                    >
-                      {t.themeLight}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onChangeTheme("dark")}
-                      className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
-                        theme === "dark"
-                          ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                          : "text-[var(--text-secondary)]"
-                      }`}
-                    >
-                      {t.themeDark}
-                    </button>
-                  </div>
+                    />
+                  </button>
                 </div>
 
-                {/* City Chat */}
+                {/* City Chat row (with chevron) */}
                 {onOpenChat && (
                   <button
                     type="button"
                     onClick={onOpenChat}
-                    className="flex w-full items-center justify-between px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]"
+                    className="flex w-full items-center justify-between px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]"
                   >
                     <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
-                      <MessageSquare className="h-3.5 w-3.5 text-[var(--minibus-cobalt)]" />
+                      <MessageSquare className="h-3.5 w-3.5 text-[#3B82F6]" />
                       {t.cityChatTitle(
                         lang === "am" ? activeCity.nameAm : activeCity.name
                       )}
                     </span>
-                    <span className="text-[11px] font-semibold text-[var(--minibus-cobalt)]">
-                      {t.viewLabel}
-                    </span>
+                    <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
                   </button>
                 )}
               </div>
+            </div>
 
-              {/* Push Notifications & App Install / APK */}
-              <div className="flex flex-wrap gap-2 pt-1">
-                {pushSupported && (
+            {/* Card 2: Application */}
+            <div className="space-y-2">
+              <div>
+                <div className="text-xs font-bold text-[var(--text-primary)]">
+                  {t.applicationTitle}
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {t.applicationSubtitle}
+                </p>
+              </div>
+
+              <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)]">
+                {/* Android App (v2.0.20) + Download APK */}
+                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <Smartphone className="h-4 w-4 text-[var(--anbessa-amber)]" />
+                    <div>
+                      <div className="text-xs font-semibold text-[var(--text-primary)]">
+                        {t.androidApk}
+                      </div>
+                      <div className="tabular-nums text-[11px] text-[var(--text-muted)]">
+                        v2.0.20
+                      </div>
+                    </div>
+                  </div>
                   <button
                     type="button"
-                    disabled={pushPermission === "granted"}
-                    onClick={onEnablePush}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
+                    onClick={onDownloadApk}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#3B82F6]/30 bg-[#3B82F6]/10 px-3 py-1.5 text-xs font-semibold text-[#2563EB] hover:bg-[#3B82F6]/20"
                   >
-                    <BellRing className="h-3.5 w-3.5 text-[var(--minibus-cobalt)]" />
-                    {pushPermission === "granted"
-                      ? t.alertsEnabled
-                      : pushPermission === "denied"
-                        ? t.alertsBlocked
-                        : t.enableAlerts}
+                    <Download className="h-3.5 w-3.5" />
+                    {t.downloadApkBtn}
                   </button>
+                </div>
+
+                {pushSupported && (
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+                    <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                      <BellRing className="h-3.5 w-3.5 text-[#3B82F6]" />
+                      {t.pushAlertsLabel}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={pushPermission === "granted"}
+                      onClick={onEnablePush}
+                      className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
+                    >
+                      {pushPermission === "granted"
+                        ? t.alertsEnabled
+                        : pushPermission === "denied"
+                          ? t.alertsBlocked
+                          : t.enableAlerts}
+                    </button>
+                  </div>
                 )}
 
                 {canInstallPwa && (
-                  <button
-                    type="button"
-                    onClick={onInstallPwa}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)]/10 px-3 py-2 text-xs font-semibold text-[var(--minibus-cobalt)] hover:bg-[var(--minibus-cobalt)]/20"
-                  >
-                    <Smartphone className="h-3.5 w-3.5" />
-                    {t.installApp}
-                  </button>
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+                    <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                      <Smartphone className="h-3.5 w-3.5 text-[#3B82F6]" />
+                      {t.installApp}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={onInstallPwa}
+                      className="rounded-full border border-[#2563EB] bg-[#2563EB]/10 px-3 py-1 text-[11px] font-semibold text-[#2563EB] hover:bg-[#2563EB]/20"
+                    >
+                      {t.installApp}
+                    </button>
+                  </div>
                 )}
+              </div>
+            </div>
 
+            {/* Bottom action pills */}
+            <div className="flex flex-col gap-2 pt-1">
+              {auth && (
                 <button
                   type="button"
-                  onClick={onDownloadApk}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                  onClick={() => {
+                    onSignOut();
+                    onClose();
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[var(--signal-crimson)]/40 bg-transparent px-4 py-2.5 text-xs font-semibold text-[var(--signal-crimson)] hover:bg-[var(--signal-crimson)]/10"
                 >
-                  <Download className="h-3.5 w-3.5 text-[var(--anbessa-amber)]" />
-                  {t.androidApk}
+                  <LogOut className="h-3.5 w-3.5" />
+                  {t.signOut}
                 </button>
-              </div>
+              )}
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full rounded-full bg-gradient-to-r from-[#60A5FA] via-[#3B82F6] to-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95"
+              >
+                {t.doneLabel}
+              </button>
             </div>
           </div>
         )}

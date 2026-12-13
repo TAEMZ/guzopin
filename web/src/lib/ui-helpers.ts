@@ -50,6 +50,24 @@ export const TRANSPORT_META: Record<
     color: "var(--minibus-cobalt)",
     bg: "var(--bg-subtle)",
   },
+  ride: {
+    label: "RIDE",
+    shortLabel: "RIDE",
+    color: "#16A34A",
+    bg: "var(--bg-subtle)",
+  },
+  feres: {
+    label: "Feres",
+    shortLabel: "Feres",
+    color: "#059669",
+    bg: "var(--bg-subtle)",
+  },
+  yango: {
+    label: "Yango",
+    shortLabel: "Yango",
+    color: "#EF4444",
+    bg: "var(--bg-subtle)",
+  },
   ride_spot: {
     label: "Ride Spot",
     shortLabel: "Ride",

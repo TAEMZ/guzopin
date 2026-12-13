@@ -51,7 +51,10 @@ enum TransportType {
   lada('lada', 'Lada', GuzoPinColors.asphaltInk),
   lightRail('light_rail', 'Light Rail', GuzoPinColors.minibusCobalt),
   rideSpot('ride_spot', 'Ride Spot', GuzoPinColors.mutedInk),
-  intercityBus('intercity_bus', 'Intercity Bus', GuzoPinColors.anbessaAmber);
+  intercityBus('intercity_bus', 'Intercity Bus', GuzoPinColors.anbessaAmber),
+  ride('ride', 'RIDE', Color(0xFF16A34A)),
+  feres('feres', 'Feres', Color(0xFF059669)),
+  yango('yango', 'Yango', Color(0xFFEF4444));
 
   const TransportType(this.apiValue, this.label, this.badgeColor);
   final String apiValue;

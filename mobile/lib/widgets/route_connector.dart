@@ -16,6 +16,9 @@ IconData transportModeIcon(TransportType type) {
       return Icons.electric_rickshaw_outlined;
     case TransportType.lada:
     case TransportType.rideSpot:
+    case TransportType.ride:
+    case TransportType.feres:
+    case TransportType.yango:
       return Icons.local_taxi_outlined;
     case TransportType.lightRail:
       return Icons.tram_outlined;
@@ -41,6 +44,12 @@ String transportShortLabel(TransportType type) {
       return 'Ride';
     case TransportType.intercityBus:
       return 'Bus';
+    case TransportType.ride:
+      return 'RIDE';
+    case TransportType.feres:
+      return 'Feres';
+    case TransportType.yango:
+      return 'Yango';
   }
 }
 

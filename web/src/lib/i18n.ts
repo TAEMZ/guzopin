@@ -60,10 +60,16 @@ export interface UiStrings {
   filters: {
     all: string;
     minibus: string;
-    bus: string;
-    intercity_bus: string;
+    anbessa_bus: string;
+    sheger_bus: string;
     bajaj: string;
+    lada: string;
     light_rail: string;
+    intercity_bus: string;
+    ride: string;
+    feres: string;
+    yango: string;
+    ride_spot: string;
     live_alert: string;
   };
   transport: Record<TransportType, { label: string; shortLabel: string }>;
@@ -202,6 +208,16 @@ export interface UiStrings {
   workLabel: string;
   recentPostsLabel: string;
   noRecentPosts: string;
+  // Profile UI
+  commuterProfile: string;
+  preferencesSubtitle: string;
+  applicationTitle: string;
+  applicationSubtitle: string;
+  darkThemeLabel: string;
+  doneLabel: string;
+  downloadApkBtn: string;
+  pinsStat: string;
+  likesStat: string;
 }
 
 const EN_STRINGS: UiStrings = {
@@ -254,10 +270,16 @@ const EN_STRINGS: UiStrings = {
   filters: {
     all: "All",
     minibus: "Minibus",
-    bus: "Bus",
-    intercity_bus: "Intercity",
+    anbessa_bus: "Anbessa",
+    sheger_bus: "Sheger",
     bajaj: "Bajaj",
+    lada: "Lada",
     light_rail: "Light Rail",
+    intercity_bus: "Intercity",
+    ride: "RIDE",
+    feres: "Feres",
+    yango: "Yango",
+    ride_spot: "Ride Spot",
     live_alert: "Live Alerts",
   },
   transport: {
@@ -267,6 +289,9 @@ const EN_STRINGS: UiStrings = {
     bajaj: { label: "Bajaj", shortLabel: "Bajaj" },
     lada: { label: "Lada Taxi", shortLabel: "Lada" },
     light_rail: { label: "Light Rail", shortLabel: "Rail" },
+    ride: { label: "RIDE", shortLabel: "RIDE" },
+    feres: { label: "Feres", shortLabel: "Feres" },
+    yango: { label: "Yango", shortLabel: "Yango" },
     ride_spot: { label: "Ride Spot", shortLabel: "Ride" },
     intercity_bus: { label: "Intercity Bus", shortLabel: "Intercity" },
   },
@@ -418,8 +443,17 @@ const EN_STRINGS: UiStrings = {
   commuteLabelPlaceholder: "Label (e.g. Home)",
   homeLabel: "Home",
   workLabel: "Work",
-  recentPostsLabel: "Recent spots",
+  recentPostsLabel: "Post History",
   noRecentPosts: "No spots posted yet.",
+  commuterProfile: "Commuter Profile",
+  preferencesSubtitle: "Customize your experience",
+  applicationTitle: "Application",
+  applicationSubtitle: "App configuration",
+  darkThemeLabel: "Dark Theme",
+  doneLabel: "Done",
+  downloadApkBtn: "Download APK",
+  pinsStat: "pins",
+  likesStat: "likes",
 };
 
 const AM_STRINGS: UiStrings = {
@@ -472,10 +506,16 @@ const AM_STRINGS: UiStrings = {
   filters: {
     all: "ሁሉም",
     minibus: "ሚኒባስ",
-    bus: "አውቶቡስ",
-    intercity_bus: "ሀገር አቋራጭ",
+    anbessa_bus: "አንበሳ",
+    sheger_bus: "ሸገር",
     bajaj: "ባጃጅ",
+    lada: "ላዳ",
     light_rail: "ቀላል ባቡር",
+    intercity_bus: "ሀገር አቋራጭ",
+    ride: "ራይድ",
+    feres: "ፈረስ",
+    yango: "ያንጎ",
+    ride_spot: "ራይድ መቆሚያ",
     live_alert: "ቀጥታ መረጃ",
   },
   transport: {
@@ -485,6 +525,9 @@ const AM_STRINGS: UiStrings = {
     bajaj: { label: "ባጃጅ", shortLabel: "ባጃጅ" },
     lada: { label: "ላዳ ታክሲ", shortLabel: "ላዳ" },
     light_rail: { label: "ቀላል ባቡር", shortLabel: "ባቡር" },
+    ride: { label: "ራይድ", shortLabel: "ራይድ" },
+    feres: { label: "ፈረስ", shortLabel: "ፈረስ" },
+    yango: { label: "ያንጎ", shortLabel: "ያንጎ" },
     ride_spot: { label: "ራይድ መቆሚያ", shortLabel: "ራይድ" },
     intercity_bus: { label: "ሀገር አቋራጭ ባስ", shortLabel: "ሀገር አቋራጭ" },
   },
@@ -636,8 +679,17 @@ const AM_STRINGS: UiStrings = {
   commuteLabelPlaceholder: "ስም (ለምሳሌ ቤት)",
   homeLabel: "ቤት",
   workLabel: "ስራ",
-  recentPostsLabel: "የቅርብ ጊዜ ቦታዎች",
+  recentPostsLabel: "የልጥፍ ታሪክ",
   noRecentPosts: "እስካሁን የተለጠፈ ቦታ የለም።",
+  commuterProfile: "የተጓዥ መገለጫ",
+  preferencesSubtitle: "ምርጫዎችዎን ያስተካክሉ",
+  applicationTitle: "መተግበሪያ",
+  applicationSubtitle: "የመተግበሪያ ቅንብር",
+  darkThemeLabel: "ጨለማ ገጽታ",
+  doneLabel: "ተጠናቋል",
+  downloadApkBtn: "APK አውርድ",
+  pinsStat: "ቦታዎች",
+  likesStat: "መውደዶች",
 };
 
 export function getStrings(lang: AppLang): UiStrings {
