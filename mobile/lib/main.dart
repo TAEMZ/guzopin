@@ -96,6 +96,7 @@ class _GuzoPinAppState extends State<GuzoPinApp> {
             ? _buildMapHome(ctx)
             : OnboardingScreen(
                 cache: cache,
+                apiClient: widget.apiClient,
                 lang: _lang,
                 nextScreenBuilder: _buildMapHome,
               ),

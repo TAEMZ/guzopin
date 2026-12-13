@@ -685,7 +685,7 @@ void main() {
     });
 
     testWidgets(
-        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 30 and runs in-app updater',
+        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 31 and runs in-app updater',
         (tester) async {
       final cache = await LocalCache.create();
 
@@ -694,7 +694,7 @@ void main() {
           return http.Response(
             jsonEncode({
               'version': '2.2.0',
-              'versionCode': 31,
+              'versionCode': 32,
               'buildDate': '2026-12-13',
               'sizeBytes': 25000000,
               'downloadUrl': '/api/app/apk',
@@ -733,7 +733,7 @@ void main() {
         ),
       );
 
-      expect(find.text('v2.1.0'), findsOneWidget);
+      expect(find.text('v2.1.1'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Check'));
       await tester.tap(find.text('Check'));
@@ -756,7 +756,7 @@ void main() {
     });
 
     testWidgets(
-        'ProfileOnboardingDialog shows Latest up to date (v2.1.0) and hides Download button when versionCode <= 30',
+        'ProfileOnboardingDialog shows Latest up to date (v2.1.1) and hides Download button when versionCode <= 31',
         (tester) async {
       final cache = await LocalCache.create();
 
@@ -764,8 +764,8 @@ void main() {
         if (request.url.path == '/api/app/latest') {
           return http.Response(
             jsonEncode({
-              'version': '2.1.0',
-              'versionCode': 30,
+              'version': '2.1.1',
+              'versionCode': 31,
               'buildDate': '2026-12-13',
               'sizeBytes': 25000000,
               'downloadUrl': '/api/app/apk',
@@ -793,14 +793,14 @@ void main() {
         ),
       );
 
-      expect(find.text('v2.1.0'), findsOneWidget);
+      expect(find.text('v2.1.1'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Check'));
       await tester.tap(find.text('Check'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.text('Latest up to date (v2.1.0)'), findsOneWidget);
+      expect(find.text('Latest up to date (v2.1.1)'), findsOneWidget);
       expect(find.text('Download & Install Update'), findsNothing);
     });
 
@@ -1276,6 +1276,8 @@ void main() {
           );
         }
         if (request.url.path == '/api/subscription/checkout') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(body['phoneNumber'], '0900123456');
           return http.Response(
             jsonEncode({
               'checkoutUrl': 'https://checkout.chapa.co/test/123',
@@ -1330,7 +1332,8 @@ void main() {
       );
       expect(posted.id, 'msg-2');
 
-      final checkout = await client.startProCheckout();
+      final checkout =
+          await client.startProCheckout(phoneNumber: '0900123456');
       expect(checkout.txRef, 'guzopin-pro-123');
       expect(checkout.amountEtb, 199);
 
@@ -1338,9 +1341,15 @@ void main() {
       expect(verified.verified, isTrue);
       expect(verified.plan, UserPlan.pro);
       expect(verified.user.points, 25);
+
+      final cachedUser = cache.getCachedUser();
+      expect(cachedUser, isNotNull);
+      expect(cachedUser!.plan, UserPlan.pro);
+      expect(cachedUser.chatUnlocked, isTrue);
     });
 
-    testWidgets('OnboardingScreen swipes 3 pages, persists onboardingSeen, and navigates',
+    testWidgets(
+        'OnboardingScreen swipes 4 pages with clickable Free & Pro cards, Pro Benefits modal, and navigates',
         (tester) async {
       final cache = await LocalCache.create();
       expect(cache.isOnboardingSeen(), isFalse);
@@ -1357,22 +1366,106 @@ void main() {
         ),
       );
 
-      expect(find.text('Live Taxi Pins & Queue Meter'), findsOneWidget);
+      // Page 1
+      expect(find.textContaining('Get Around with'), findsOneWidget);
+      expect(find.text('Ease'), findsOneWidget);
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
-      expect(find.text('2-Leg Routes & Trust Score'), findsOneWidget);
+      // Page 2
+      expect(find.text('Live Routes & Trust'), findsOneWidget);
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
+      // Page 3: Both Free & Pro cards clickable
       expect(find.text('Free (14-Day Chat Trial)'), findsOneWidget);
       expect(find.text('1-Year Pro'), findsOneWidget);
 
-      await tester.tap(find.text('Get Started'));
+      await tester.tap(find.byKey(const Key('onboarding_plan_free')));
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('onboarding_plan_pro')));
+      await tester.pumpAndSettle();
+
+      // Pro Benefits modal opens
+      expect(find.text('1-Year Pro Benefits'), findsOneWidget);
+      expect(find.text('Continue with 1-Year Pro'), findsOneWidget);
+
+      await tester.tap(find.text('Continue with 1-Year Pro'));
+      await tester.pumpAndSettle();
+
+      // Page 4: Account setup for Pro
+      expect(find.text('Set Up Your Pro Account'), findsOneWidget);
+      expect(find.byKey(const Key('onboarding_phone_field')), findsOneWidget);
+
+      await tester.tap(find.text('Skip for now'));
       await tester.pumpAndSettle();
 
       expect(cache.isOnboardingSeen(), isTrue);
       expect(find.text('HOME_AFTER_ONBOARDING'), findsOneWidget);
+    });
+
+    testWidgets(
+        'ProfileOnboardingDialog displays 1-Year Pro • Premium and hides Upgrade button for Pro users',
+        (tester) async {
+      final cache = await LocalCache.create();
+      await cache.saveAuthCredentials(
+        username: 'dawit',
+        deviceToken: 'tok-pro',
+        city: 'Addis Ababa',
+      );
+      final proUser = PublicUser.fromJson({
+        'username': 'dawit',
+        'displayName': 'Dawit',
+        'city': 'Addis Ababa',
+        'trustScore': 75,
+        'tier': 'Regular',
+        'plan': 'pro',
+        'proExpiresAt':
+            DateTime.now().toUtc().add(const Duration(days: 365)).toIso8601String(),
+        'chatUnlocked': true,
+        'points': 25,
+        'stats': {
+          'pinsCreated': 2,
+          'likesReceived': 5,
+          'dislikesReceived': 0,
+        },
+        'createdAt': '2026-12-13T00:00:00.000Z',
+      });
+      await cache.saveCachedUser(proUser);
+
+      final api = GuzoPinApiClient(
+        cache: cache,
+        httpClient: MockClient((request) async {
+          if (request.url.path == '/api/users/dawit') {
+            return http.Response(
+              jsonEncode({
+                'user': proUser.toJson(),
+                'recentPins': [],
+              }),
+              200,
+            );
+          }
+          fail('Unexpected ${request.url.path}');
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GuzoPinTheme.light(),
+          home: Scaffold(
+            body: ProfileOnboardingDialog(
+              apiClient: api,
+              onAuthChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('1-Year Pro • Premium'), findsOneWidget);
+      expect(find.text('+25 Trust Boost'), findsOneWidget);
+      expect(find.text('Upgrade to 1-Year Pro (Chapa)'), findsNothing);
     });
   });
 }

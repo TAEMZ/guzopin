@@ -23,6 +23,7 @@ class LocalCache {
   static const String _keySelectedCitySlug = 'guzopin_selected_city_slug';
   static const String _keyCityPackPrefix = 'guzopin_city_pack_';
   static const String _keyOnboardingSeen = 'guzopin_onboarding_seen';
+  static const String _keyCachedUser = 'guzopin_cached_user';
 
   final SharedPreferences _prefs;
 
@@ -86,6 +87,22 @@ class LocalCache {
   Future<void> clearAuth() async {
     await _prefs.remove(_keyUsername);
     await _prefs.remove(_keyDeviceToken);
+    await _prefs.remove(_keyCachedUser);
+  }
+
+  Future<void> saveCachedUser(PublicUser user) async {
+    await _prefs.setString(_keyCachedUser, jsonEncode(user.toJson()));
+  }
+
+  PublicUser? getCachedUser() {
+    final raw = _prefs.getString(_keyCachedUser);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return PublicUser.fromJson(decoded);
+    } catch (_) {
+      return null;
+    }
   }
 
   AppLang getPreferredLang() {

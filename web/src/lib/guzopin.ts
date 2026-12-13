@@ -344,18 +344,28 @@ async function hydratePins(
   const userDocs = await db
     .collection<UserDoc>("users")
     .find({ username: { $in: usernames } })
-    .project<{ username: string; trustScore: number; tier: UserTier }>({
+    .project<
+      Pick<
+        UserDoc,
+        "username" | "trustScore" | "tier" | "plan" | "proExpiresAt" | "createdAt" | "trialEndsAt"
+      >
+    >({
       username: 1,
       trustScore: 1,
       tier: 1,
+      plan: 1,
+      proExpiresAt: 1,
+      createdAt: 1,
+      trialEndsAt: 1,
     })
     .toArray();
 
   const authorMap = new Map<string, { trustScore: number; tier: UserTier }>();
   for (const u of userDocs) {
+    const isProActive = resolveUserTrialAndPlan(u).plan === "pro";
     authorMap.set(u.username, {
       trustScore: u.trustScore,
-      tier: computeUserTier(u.trustScore),
+      tier: computeUserTier(u.trustScore, isProActive),
     });
   }
 
@@ -2813,10 +2823,11 @@ export async function postChatMessage(
   }
 
   const expireAt = new Date(now.getTime() + CHAT_TTL_MS);
+  const isProActive = resolveUserTrialAndPlan(user, now).plan === "pro";
   const doc: Omit<ChatMessageDoc, "_id"> = {
     citySlug: city.slug,
     authorUsername: user.username,
-    authorTier: computeUserTier(user.trustScore),
+    authorTier: computeUserTier(user.trustScore, isProActive),
     message,
     pinId: resolvedPinId,
     pinSummary,

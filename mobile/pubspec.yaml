@@ -1,7 +1,7 @@
 name: guzopin_mobile
 description: GuzoPin — Ethiopia Crowdsourced Transport Map & Commuter Network
 publish_to: "none"
-version: 2.1.0+30
+version: 2.1.1+31
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -39,6 +39,7 @@ flutter_launcher_icons:
 flutter:
   uses-material-design: true
   assets:
+    - assets/onboarding/
     - assets/transport/
     - assets/icon/
     - assets/splash/guzopin_splash.gif

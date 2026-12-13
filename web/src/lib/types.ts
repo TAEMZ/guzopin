@@ -259,8 +259,11 @@ export interface SavedCommuteDTO {
   createdAt: string;
 }
 
-export function computeUserTier(trustScore: number): UserTier {
-  if (trustScore >= 250) return "City Navigator";
+export function computeUserTier(
+  trustScore: number,
+  isProActive = false
+): UserTier {
+  if (isProActive || trustScore >= 250) return "City Navigator";
   if (trustScore >= 100) return "Trusted Guide";
   if (trustScore >= 60) return "Regular";
   return "New Commuter";

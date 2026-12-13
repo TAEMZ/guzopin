@@ -94,6 +94,7 @@ class GuzoPinApiClient {
       deviceToken: returnedToken,
       city: user.city,
     );
+    await cache.saveCachedUser(user);
     return (user: user, deviceToken: returnedToken);
   }
 
@@ -103,7 +104,13 @@ class GuzoPinApiClient {
     final uri = Uri.parse('$baseUrl/api/users/$clean');
     final res = await _http.get(uri, headers: _headers()).timeout(timeout);
     final data = _decodeResponse(res) as Map<String, dynamic>;
-    return UserProfileResponse.fromJson(data);
+    final profile = UserProfileResponse.fromJson(data);
+    final currentUsername = cache.getAuthCredentials().username;
+    if (currentUsername != null &&
+        currentUsername.toLowerCase() == profile.user.username.toLowerCase()) {
+      await cache.saveCachedUser(profile.user);
+    }
+    return profile;
   }
 
   /// GET /api/users/[username]
@@ -462,13 +469,19 @@ class GuzoPinApiClient {
   }
 
   /// POST /api/subscription/checkout
-  Future<SubscriptionCheckoutResult> startProCheckout() async {
+  Future<SubscriptionCheckoutResult> startProCheckout({
+    String? phoneNumber,
+  }) async {
+    final cleanPhone = phoneNumber?.trim();
     final uri = Uri.parse('$baseUrl/api/subscription/checkout');
     final res = await _http
         .post(
           uri,
           headers: _headers(authenticated: true),
-          body: jsonEncode(const <String, dynamic>{}),
+          body: jsonEncode({
+            if (cleanPhone != null && cleanPhone.isNotEmpty)
+              'phoneNumber': cleanPhone,
+          }),
         )
         .timeout(timeout);
     final data = _decodeResponse(res) as Map<String, dynamic>;
@@ -486,7 +499,11 @@ class GuzoPinApiClient {
         )
         .timeout(timeout);
     final data = _decodeResponse(res) as Map<String, dynamic>;
-    return SubscriptionVerifyResult.fromJson(data);
+    final result = SubscriptionVerifyResult.fromJson(data);
+    if (result.verified) {
+      await cache.saveCachedUser(result.user);
+    }
+    return result;
   }
 
   /// GET /api/fares/estimate

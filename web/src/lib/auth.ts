@@ -85,13 +85,14 @@ export function resolveUserTrialAndPlan(
 
 export function toPublicUser(doc: UserDoc, followersCount?: number): PublicUser {
   const access = resolveUserTrialAndPlan(doc);
+  const isProActive = access.plan === "pro";
   return {
     username: doc.username,
     displayName: doc.displayName,
     city: doc.city,
     preferredLang: doc.preferredLang ?? "en",
     trustScore: Math.max(0, doc.trustScore ?? 50),
-    tier: computeUserTier(Math.max(0, doc.trustScore ?? 50)),
+    tier: computeUserTier(Math.max(0, doc.trustScore ?? 50), isProActive),
     plan: access.plan,
     trialEndsAt: access.trialEndsAt ?? new Date(doc.createdAt.getTime() + TRIAL_DURATION_MS).toISOString(),
     proExpiresAt: access.proExpiresAt,

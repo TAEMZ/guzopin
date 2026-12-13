@@ -31,13 +31,24 @@ export interface SubscriptionDoc {
 
 export async function createProCheckout(
   user: UserDoc,
-  origin: string
+  origin: string,
+  phoneNumber?: string
 ): Promise<SubscriptionCheckoutResponse> {
+  const cleanPhone = phoneNumber?.trim();
+  if (cleanPhone && !/^0[79]\d{8}$/.test(cleanPhone)) {
+    throw new HttpError(
+      400,
+      "Phone number must be a 10-digit Ethiopian number (09xxxxxxxx or 07xxxxxxxx)"
+    );
+  }
+
   const db = await getDb();
   const subsCol = db.collection<SubscriptionDoc>("subscriptions");
   const now = new Date();
   const txRef = `gzp-${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
   const chapaKey = process.env.CHAPA_SECRET_KEY?.trim() || "";
+  const isTestnet = chapaKey.startsWith("CHASECK_TEST-");
+  const chapaPhoneNumber = cleanPhone || (isTestnet ? "0900123456" : "0900123456");
   const mode: "chapa_testnet" | "sandbox_sim" = chapaKey
     ? "chapa_testnet"
     : "sandbox_sim";
@@ -56,8 +67,9 @@ export async function createProCheckout(
         amount: String(PRO_AMOUNT_ETB),
         currency: "ETB",
         email: `${user.username}@guzopin.app`,
-        first_name: user.displayName || user.username,
-        last_name: "GuzoPin",
+        first_name: user.username,
+        last_name: "Commuter",
+        phone_number: chapaPhoneNumber,
         tx_ref: txRef,
         callback_url: `${cleanOrigin}/api/subscription/verify?tx_ref=${encodeURIComponent(txRef)}`,
         return_url: `${cleanOrigin}/?chapa_sim=${encodeURIComponent(txRef)}`,
@@ -202,7 +214,7 @@ export async function verifyProSubscriptionByTxRef(
       0,
       (userDoc.trustScore ?? 50) + (shouldBoost ? 25 : 0)
     );
-    const nextTier = computeUserTier(nextTrustScore);
+    const nextTier = computeUserTier(nextTrustScore, true);
 
     await usersCol.updateOne(
       { _id: userDoc._id },

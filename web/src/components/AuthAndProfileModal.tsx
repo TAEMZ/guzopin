@@ -474,12 +474,23 @@ export function AuthAndProfileModal({
 
                 {/* Subscription Plan, Points, Trust & Upgrade */}
                 {(() => {
-                  const activePlan = profile?.plan ?? auth.plan ?? "free";
+                  const proExpiresAt =
+                    profile?.proExpiresAt ?? auth.proExpiresAt ?? null;
+                  const hasActiveProExpiry =
+                    !proExpiresAt ||
+                    new Date(proExpiresAt).getTime() > Date.now();
+                  const isProActive =
+                    (profile?.plan === "pro" || auth.plan === "pro") &&
+                    hasActiveProExpiry;
+                  const activePlan = isProActive ? "pro" : "free";
                   const points = profile?.points ?? auth.points ?? 0;
-                  const trust = profile?.trustScore ?? auth.trustScore;
+                  const trust = Math.max(
+                    profile?.trustScore ?? 0,
+                    auth.trustScore
+                  );
                   const expiryIso =
                     activePlan === "pro"
-                      ? (profile?.proExpiresAt ?? auth.proExpiresAt)
+                      ? proExpiresAt
                       : (profile?.trialEndsAt ?? auth.trialEndsAt);
                   const daysLeft = expiryIso
                     ? Math.max(
@@ -488,6 +499,16 @@ export function AuthAndProfileModal({
                           (new Date(expiryIso).getTime() - Date.now()) /
                             (1000 * 60 * 60 * 24)
                         )
+                      )
+                    : null;
+                  const formattedExpiry = expiryIso
+                    ? new Date(expiryIso).toLocaleDateString(
+                        lang === "am" ? "am-ET" : "en-US",
+                        {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                        }
                       )
                     : null;
 
@@ -502,11 +523,15 @@ export function AuthAndProfileModal({
                                 : "text-[var(--anbessa-amber)]"
                             }`}
                           />
-                          <span className="text-xs font-bold text-[var(--text-primary)]">
-                            {activePlan === "pro"
-                              ? t.planProBadge
-                              : t.planFreeTrialBadge}
-                          </span>
+                          {activePlan === "pro" ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2563EB]/10 px-2.5 py-0.5 text-xs font-extrabold text-[#2563EB]">
+                              1-Year Pro • Premium
+                            </span>
+                          ) : (
+                            <span className="text-xs font-bold text-[var(--text-primary)]">
+                              {t.planFreeTrialBadge}
+                            </span>
+                          )}
                         </div>
                         {daysLeft !== null && (
                           <span
@@ -516,9 +541,11 @@ export function AuthAndProfileModal({
                                 : "text-[var(--text-muted)]"
                             }`}
                           >
-                            {daysLeft === 0
-                              ? t.trialEndedLabel
-                              : t.daysRemaining(daysLeft)}
+                            {activePlan === "pro" && formattedExpiry
+                              ? `${lang === "am" ? "እስከ" : "Expires"} ${formattedExpiry}`
+                              : daysLeft === 0
+                                ? t.trialEndedLabel
+                                : t.daysRemaining(daysLeft)}
                           </span>
                         )}
                       </div>
@@ -542,7 +569,7 @@ export function AuthAndProfileModal({
                           }}
                           className="mt-3 w-full rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-bold text-white hover:bg-[#1D4ED8]"
                         >
-                          {t.upgradeChapaBtn}
+                          {t.upgradeProBtn}
                         </button>
                       )}
                     </div>

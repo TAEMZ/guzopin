@@ -83,6 +83,7 @@ import { NotificationsDrawer } from "./NotificationsDrawer";
 import { CityPickerModal } from "./CityPickerModal";
 import { ChatDrawer } from "./ChatDrawer";
 import { OnboardingModal } from "./OnboardingModal";
+import { ProBenefitsModal } from "./ProBenefitsModal";
 
 type FilterChip =
   | "all"
@@ -188,6 +189,10 @@ export function GuzoPinApp() {
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [proBenefitsOpen, setProBenefitsOpen] = useState(false);
+  const [proPhoneNumber, setProPhoneNumber] = useState("0900123456");
+  const [proCheckoutBusy, setProCheckoutBusy] = useState(false);
+  const [proCheckoutError, setProCheckoutError] = useState<string | null>(null);
   const [chapaCheckout, setChapaCheckout] =
     useState<SubscriptionCheckoutResponse | null>(null);
   const [chapaVerifying, setChapaVerifying] = useState(false);
@@ -1044,15 +1049,34 @@ export function GuzoPinApp() {
     }
   };
 
-  const handleStartProCheckoutWithToken = async (deviceToken: string) => {
+  const handleStartProCheckoutWithToken = async (
+    deviceToken: string,
+    phoneNumber?: string
+  ) => {
+    setProCheckoutBusy(true);
+    setProCheckoutError(null);
     try {
-      const res = await startProCheckout(deviceToken);
+      const trimmedPhone = phoneNumber?.trim();
+      if (trimmedPhone && !/^0[79]\d{8}$/.test(trimmedPhone)) {
+        setProCheckoutError(
+          lang === "am"
+            ? "እባክዎ ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ (09xxxxxxxx)"
+            : "Enter a valid 10-digit Ethiopian number (09xxxxxxxx)"
+        );
+        return;
+      }
+      const res = await startProCheckout(
+        deviceToken,
+        trimmedPhone || undefined
+      );
+      setProBenefitsOpen(false);
       setChapaCheckout(res);
     } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : t.chapaErrorToast,
-        "error"
-      );
+      const msg = err instanceof Error ? err.message : t.chapaErrorToast;
+      setProCheckoutError(msg);
+      showToast(msg, "error");
+    } finally {
+      setProCheckoutBusy(false);
     }
   };
 
@@ -1063,7 +1087,8 @@ export function GuzoPinApp() {
       showToast(t.signInToConfirm);
       return;
     }
-    await handleStartProCheckoutWithToken(auth.deviceToken);
+    setProCheckoutError(null);
+    setProBenefitsOpen(true);
   };
 
   const handleVerifyChapaPayment = async () => {
@@ -1527,7 +1552,8 @@ export function GuzoPinApp() {
           showToast(`Signed in as @${nextAuth.username}`);
           if (pendingProCheckoutAfterAuth) {
             setPendingProCheckoutAfterAuth(false);
-            handleStartProCheckoutWithToken(nextAuth.deviceToken);
+            setProCheckoutError(null);
+            setProBenefitsOpen(true);
           }
         }}
         onSignOut={() => {
@@ -1589,9 +1615,38 @@ export function GuzoPinApp() {
       <OnboardingModal
         open={onboardingOpen}
         lang={lang}
-        isPro={auth?.plan === "pro"}
+        auth={auth}
+        activeCity={activeCity}
+        gpsCoords={gpsCoords}
         onClose={handleCloseOnboarding}
-        onStartProCheckout={handleStartProCheckout}
+        onAuthSuccess={(nextAuth) => {
+          saveStoredAuth(nextAuth);
+          setAuth(nextAuth);
+        }}
+        onShowToast={showToast}
+      />
+
+      <ProBenefitsModal
+        open={proBenefitsOpen}
+        lang={lang}
+        mode="checkout"
+        phoneNumber={proPhoneNumber}
+        onChangePhoneNumber={setProPhoneNumber}
+        busy={proCheckoutBusy}
+        error={proCheckoutError}
+        onConfirm={() => {
+          if (!auth?.deviceToken) {
+            setProBenefitsOpen(false);
+            setPendingProCheckoutAfterAuth(true);
+            setAuthModalOpen(true);
+            return;
+          }
+          handleStartProCheckoutWithToken(auth.deviceToken, proPhoneNumber);
+        }}
+        onClose={() => {
+          setProBenefitsOpen(false);
+          setProCheckoutError(null);
+        }}
       />
 
       {chapaCheckout && (

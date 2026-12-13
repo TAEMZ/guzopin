@@ -12,6 +12,7 @@ import '../services/api_client.dart';
 import '../services/apk_updater.dart';
 import '../storage/local_cache.dart';
 import '../theme/guzopin_theme.dart';
+import 'pro_benefits_sheet.dart';
 
 class ProfileOnboardingDialog extends StatefulWidget {
   final GuzoPinApiClient apiClient;
@@ -57,8 +58,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 30;
-  static const String currentVersionName = '2.1.0';
+  static const int currentVersionCode = 31;
+  static const String currentVersionName = '2.1.1';
 
   // Lighter blue palette tokens
   static const Color _skyBlue = Color(0xFF60A5FA);
@@ -116,6 +117,9 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
     final targetUser = widget.inspectUsername?.trim().isNotEmpty == true
         ? widget.inspectUsername!.trim()
         : creds.username;
+    if (widget.inspectUsername == null) {
+      _profile = widget.apiClient.cache.getCachedUser();
+    }
     if (targetUser != null && targetUser.isNotEmpty) {
       _loadProfile(targetUser);
     }
@@ -211,12 +215,22 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
 
   Future<void> _upgradeToPro() async {
     if (_upgradingPro) return;
+    final phoneNumber = await showProBenefitsSheet(
+      context: context,
+      isAm: _lang == AppLang.am,
+      showPhoneInput: true,
+      initialPhone: '0900123456',
+    );
+    if (phoneNumber == null || !mounted) return;
+
     setState(() {
       _upgradingPro = true;
       _error = null;
     });
     try {
-      final checkout = await widget.apiClient.startProCheckout();
+      final checkout = await widget.apiClient.startProCheckout(
+        phoneNumber: phoneNumber.isEmpty ? null : phoneNumber,
+      );
       if (!mounted) return;
       String? txRefToVerify;
       if (checkout.mode == 'sandbox_sim') {
@@ -875,79 +889,115 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
               // Plan & Points Card
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: cardBg,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            _profile?.plan == UserPlan.pro
-                                ? Icons.workspace_premium_rounded
-                                : Icons.timelapse_rounded,
-                            size: 18,
-                            color: _deepBlue,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _profile?.plan.label ?? 'Free 14d Trial',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: textColor,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            '${_profile?.points ?? 0} pts',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: isDark ? _iceBlue : _deepBlue,
-                              fontFeatures: GuzoPinTheme.tabularNums,
-                            ),
-                          ),
-                        ],
+                child: Builder(
+                  builder: (context) {
+                    final isProActive = _profile?.plan == UserPlan.pro &&
+                        (_profile?.proExpiresAt == null ||
+                            _profile!.proExpiresAt!
+                                .isAfter(DateTime.now().toUtc()));
+                    return Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isProActive ? _brightBlue : borderColor,
+                          width: isProActive ? 1.4 : 1,
+                        ),
                       ),
-                      if (_profile?.plan != UserPlan.pro &&
-                          widget.inspectUsername == null) ...[
-                        const SizedBox(height: 10),
-                        OutlinedButton(
-                          onPressed: _upgradingPro ? null : _upgradeToPro,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: _deepBlue,
-                            side: const BorderSide(color: _brightBlue),
-                            padding: const EdgeInsets.symmetric(vertical: 9),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          child: _upgradingPro
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Text(
-                                  'Upgrade to 1-Year Pro (Chapa)',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                isProActive
+                                    ? Icons.workspace_premium_rounded
+                                    : Icons.timelapse_rounded,
+                                size: 18,
+                                color: _deepBlue,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  isProActive
+                                      ? '1-Year Pro • Premium'
+                                      : (_profile?.plan.label ??
+                                          'Free 14d Trial'),
                                   style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: isProActive ? _deepBlue : textColor,
                                   ),
                                 ),
-                        ),
-                      ],
-                    ],
-                  ),
+                              ),
+                              if (isProActive) ...[
+                                Container(
+                                  margin: const EdgeInsets.only(right: 8),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _brightBlue.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: const Text(
+                                    '+25 Trust Boost',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: _deepBlue,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              Text(
+                                '${_profile?.points ?? 0} pts',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark ? _iceBlue : _deepBlue,
+                                  fontFeatures: GuzoPinTheme.tabularNums,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (!isProActive &&
+                              widget.inspectUsername == null) ...[
+                            const SizedBox(height: 10),
+                            OutlinedButton(
+                              onPressed: _upgradingPro ? null : _upgradeToPro,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: _deepBlue,
+                                side: const BorderSide(color: _brightBlue),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 9),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: _upgradingPro
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Upgrade to 1-Year Pro (Chapa)',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ),
               // Post History (recentPins)

@@ -427,13 +427,17 @@ export function postChatMessage(
 }
 
 export function startProCheckout(
-  token: string
+  token: string,
+  phoneNumber?: string
 ): Promise<SubscriptionCheckoutResponse> {
+  const trimmedPhone = phoneNumber?.trim();
   return requestJson<SubscriptionCheckoutResponse>(
     "/api/subscription/checkout",
     {
       method: "POST",
-      body: JSON.stringify({}),
+      body: JSON.stringify(
+        trimmedPhone ? { phoneNumber: trimmedPhone } : {}
+      ),
     },
     token
   );
