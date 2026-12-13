@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -80,6 +80,202 @@ interface PinDetailSheetProps {
   onOpenQuickPost: (prefillPin?: PinDTO) => void;
   onInspectUser?: (username: string) => void;
   onNotify?: (message: string) => void;
+}
+
+interface PatronusSpotCardProps {
+  pin: PinDTO;
+  lang: AppLang;
+  useEthCalendar: boolean;
+  onSelect: (pin: PinDTO) => void;
+}
+
+function PatronusSpotCard({
+  pin,
+  lang,
+  useEthCalendar,
+  onSelect,
+}: PatronusSpotCardProps) {
+  const [tilt, setTilt] = useState({
+    rx: 0,
+    ry: 0,
+    px: 50,
+    py: 50,
+    active: false,
+  });
+
+  const t = getStrings(lang);
+  const tMeta = TRANSPORT_META[pin.transportType];
+  const fare = formatFareEtb(pin.fareMinEtb, pin.fareMaxEtb);
+  const dist = formatDistance(pin.distanceMeters);
+  const alertMeta =
+    pin.kind === "live_alert" && pin.alertType
+      ? LIVE_ALERT_META[pin.alertType]
+      : null;
+
+  function handlePointerMove(e: ReactPointerEvent<HTMLButtonElement>) {
+    if (e.pointerType === "touch") return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    const ny = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+    setTilt({
+      rx: (0.5 - ny) * 16,
+      ry: (nx - 0.5) * 16,
+      px: nx * 100,
+      py: ny * 100,
+      active: true,
+    });
+  }
+
+  function handlePointerLeave() {
+    setTilt({ rx: 0, ry: 0, px: 50, py: 50, active: false });
+  }
+
+  return (
+    <div style={{ perspective: "900px" }}>
+      <button
+        type="button"
+        onClick={() => onSelect(pin)}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
+        style={{
+          transform: `rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg)`,
+          transformStyle: "preserve-3d",
+          transition: tilt.active
+            ? "none"
+            : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+          backgroundColor: "var(--patronus-card-bg)",
+          borderColor: `color-mix(in srgb, ${tMeta.color} 38%, var(--border-hairline))`,
+          boxShadow: `0 12px 24px -8px rgba(15, 23, 42, 0.28), 0 4px 10px -2px color-mix(in srgb, ${tMeta.color} 22%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22)`,
+        }}
+        className="relative block w-full rounded-2xl border p-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+      >
+        {/* Back layer: full-bleed misty highway_bg + atmospheric gradient + mid-ground pointer mist */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"
+        >
+          <img
+            src="/icons/transport/highway_bg.jpg"
+            alt=""
+            className="h-full w-full object-cover"
+            style={{ opacity: "var(--patronus-bg-opacity)" }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{ background: "var(--patronus-overlay)" }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: `radial-gradient(circle 160px at ${tilt.px.toFixed(1)}% ${tilt.py.toFixed(1)}%, color-mix(in srgb, ${tMeta.color} 22%, transparent), transparent 72%)`,
+            }}
+          />
+        </div>
+
+        {/* Foreground 3D scene */}
+        <div
+          className="relative flex items-center gap-3"
+          style={{ transformStyle: "preserve-3d" }}
+        >
+          {/* Vehicle cutout stage floating forward at translateZ(26px) */}
+          <div
+            style={{
+              transformStyle: "preserve-3d",
+              borderColor: "var(--patronus-stage-border)",
+              background: `radial-gradient(circle at ${tilt.px.toFixed(1)}% ${tilt.py.toFixed(1)}%, color-mix(in srgb, ${tMeta.color} 22%, transparent), transparent 76%)`,
+            }}
+            className="relative h-[84px] w-[100px] shrink-0 rounded-xl border"
+          >
+            <img
+              src={`/icons/transport/${pin.transportType}.png`}
+              alt={t.transport[pin.transportType].shortLabel}
+              className="pointer-events-none absolute inset-0 m-auto h-[68px] w-[88px] object-contain"
+              style={{
+                transform: `translate3d(${((tilt.px - 50) * 0.14).toFixed(2)}px, ${((tilt.py - 50) * 0.14).toFixed(2)}px, 26px)`,
+                transition: tilt.active
+                  ? "none"
+                  : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+                filter: `drop-shadow(0 10px 14px rgba(10, 20, 36, 0.48)) drop-shadow(0 0 10px color-mix(in srgb, ${tMeta.color} 34%, transparent))`,
+              }}
+            />
+          </div>
+
+          {/* Typography layer */}
+          <div
+            className="min-w-0 flex-1"
+            style={{
+              transform: "translateZ(12px)",
+              transformStyle: "preserve-3d",
+            }}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span
+                style={{
+                  backgroundImage: `linear-gradient(90deg, ${tMeta.color}, var(--anbessa-amber))`,
+                }}
+                className="truncate bg-clip-text text-[15px] font-black tracking-wide text-transparent"
+              >
+                {t.transport[pin.transportType].shortLabel}
+              </span>
+              {dist && (
+                <span
+                  style={{ color: tMeta.color }}
+                  className="tabular-nums shrink-0 text-[11.5px] font-extrabold"
+                >
+                  {dist}
+                </span>
+              )}
+            </div>
+
+            {alertMeta && pin.alertType && (
+              <p
+                style={{ color: alertMeta.color }}
+                className="mt-0.5 text-[11px] font-extrabold"
+              >
+                {t.alerts[pin.alertType].label}
+              </p>
+            )}
+
+            <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)] tabular-nums">
+              {t.confirmedAgo(
+                formatPinTimestamp(pin.lastConfirmedAt, lang, useEthCalendar)
+              )}
+              {` | @${pin.authorUsername}`}
+              {pin.queueStatus && (
+                <>
+                  {" | "}
+                  <span
+                    style={{
+                      color: QUEUE_STATUS_META[pin.queueStatus].color,
+                    }}
+                    className="font-bold"
+                  >
+                    {t.queueStatuses[pin.queueStatus]}
+                  </span>
+                </>
+              )}
+            </p>
+
+            <p className="mt-1 truncate text-sm font-extrabold tracking-tight text-[var(--text-primary)]">
+              {pin.fromPlace} → {pin.toPlace}
+            </p>
+
+            <div className="mt-1 flex items-center gap-2.5">
+              {fare && (
+                <span className="tabular-nums shrink-0 bg-gradient-to-r from-[#2563EB] to-[#64748B] bg-clip-text text-[12.5px] font-black text-transparent">
+                  {fare}
+                </span>
+              )}
+              <span className="truncate text-[11.5px] text-[var(--text-secondary)]">
+                {pin.landmark}
+              </span>
+            </div>
+          </div>
+        </div>
+      </button>
+    </div>
+  );
 }
 
 interface RouteConnectorProps {
@@ -1153,125 +1349,16 @@ export function PinDetailSheet({
             {/* Pins list */}
             {!loading && pins.length > 0 && (
               <ul className="space-y-2.5 p-3">
-                {pins.map((pin) => {
-                  const tMeta = TRANSPORT_META[pin.transportType];
-                  const fare = formatFareEtb(pin.fareMinEtb, pin.fareMaxEtb);
-                  const dist = formatDistance(pin.distanceMeters);
-                  const alertMeta =
-                    pin.kind === "live_alert" && pin.alertType
-                      ? LIVE_ALERT_META[pin.alertType]
-                      : null;
-
-                  return (
-                    <li key={pin.id}>
-                      <button
-                        type="button"
-                        onClick={() => onSelectPin(pin)}
-                        style={{
-                          background: `linear-gradient(135deg, var(--bg-card) 0%, color-mix(in srgb, ${tMeta.color} 12%, var(--bg-card)) 100%)`,
-                          borderColor: `color-mix(in srgb, ${tMeta.color} 38%, var(--border-hairline))`,
-                          boxShadow: `0 12px 24px -8px rgba(15, 23, 42, 0.28), 0 4px 10px -2px color-mix(in srgb, ${tMeta.color} 22%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -2px 0 rgba(0, 0, 0, 0.12)`,
-                        }}
-                        className="group block w-full rounded-2xl border p-3 text-left transition-all duration-200 hover:-translate-y-0.5 focus:outline-none"
-                      >
-                        <div className="flex items-center gap-3">
-                          {/* Left scenic highway backdrop + floating transparent vehicle cutout */}
-                          <div
-                            style={{
-                              borderColor: `color-mix(in srgb, ${tMeta.color} 45%, transparent)`,
-                              boxShadow: `0 6px 14px -4px color-mix(in srgb, ${tMeta.color} 32%, transparent)`,
-                            }}
-                            className="relative h-[84px] w-[100px] shrink-0 overflow-hidden rounded-xl border bg-[#0F172A]"
-                          >
-                            <img
-                              src="/icons/transport/highway_bg.jpg"
-                              alt=""
-                              className="h-full w-full object-cover opacity-80"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/85 via-[#0F172A]/25 to-transparent" />
-                            <img
-                              src={`/icons/transport/${pin.transportType}.png`}
-                              alt={t.transport[pin.transportType].shortLabel}
-                              className="absolute inset-0 m-auto h-[66px] w-[86px] object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.6)] transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-105"
-                            />
-                          </div>
-
-                          {/* Right route details (zero pills — stylish gradient typography) */}
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-baseline justify-between gap-2">
-                              <span
-                                style={{
-                                  backgroundImage: `linear-gradient(90deg, ${tMeta.color}, var(--anbessa-amber))`,
-                                }}
-                                className="truncate bg-clip-text text-[15px] font-black tracking-wide text-transparent"
-                              >
-                                {t.transport[pin.transportType].shortLabel}
-                              </span>
-                              {dist && (
-                                <span
-                                  style={{ color: tMeta.color }}
-                                  className="tabular-nums shrink-0 text-[11.5px] font-extrabold"
-                                >
-                                  {dist}
-                                </span>
-                              )}
-                            </div>
-
-                            {alertMeta && pin.alertType && (
-                              <p
-                                style={{ color: alertMeta.color }}
-                                className="mt-0.5 text-[11px] font-extrabold"
-                              >
-                                {t.alerts[pin.alertType].label}
-                              </p>
-                            )}
-
-                            <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)] tabular-nums">
-                              {t.confirmedAgo(
-                                formatPinTimestamp(
-                                  pin.lastConfirmedAt,
-                                  lang,
-                                  useEthCalendar
-                                )
-                              )}
-                              {` | @${pin.authorUsername}`}
-                              {pin.queueStatus && (
-                                <>
-                                  {" | "}
-                                  <span
-                                    style={{
-                                      color:
-                                        QUEUE_STATUS_META[pin.queueStatus]
-                                          .color,
-                                    }}
-                                    className="font-bold"
-                                  >
-                                    {t.queueStatuses[pin.queueStatus]}
-                                  </span>
-                                </>
-                              )}
-                            </p>
-
-                            <p className="mt-1 truncate text-sm font-extrabold tracking-tight text-[var(--text-primary)]">
-                              {pin.fromPlace} → {pin.toPlace}
-                            </p>
-
-                            <div className="mt-1 flex items-center gap-2.5">
-                              {fare && (
-                                <span className="tabular-nums shrink-0 bg-gradient-to-r from-[#2563EB] to-[#64748B] bg-clip-text text-[12.5px] font-black text-transparent">
-                                  {fare}
-                                </span>
-                              )}
-                              <span className="truncate text-[11.5px] text-[var(--text-secondary)]">
-                                {pin.landmark}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </button>
-                    </li>
-                  );
-                })}
+                {pins.map((pin) => (
+                  <li key={pin.id}>
+                    <PatronusSpotCard
+                      pin={pin}
+                      lang={lang}
+                      useEthCalendar={useEthCalendar}
+                      onSelect={onSelectPin}
+                    />
+                  </li>
+                ))}
               </ul>
             )}
           </div>

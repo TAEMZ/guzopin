@@ -21,6 +21,10 @@
   --signal-crimson: #dc2626;
   --confirm-pine: #15803d;
   --intercity-teal: #0f766e;
+  --patronus-card-bg: #ffffff;
+  --patronus-bg-opacity: 0.14;
+  --patronus-overlay: linear-gradient(135deg, rgba(248, 250, 252, 0.90) 0%, rgba(226, 232, 240, 0.78) 55%, rgba(219, 234, 254, 0.84) 100%);
+  --patronus-stage-border: rgba(148, 163, 184, 0.35);
 }
 
 [data-theme="dark"] {
@@ -41,6 +45,10 @@
   --signal-crimson: #ef4444;
   --confirm-pine: #22c55e;
   --intercity-teal: #2dd4bf;
+  --patronus-card-bg: #0a1424;
+  --patronus-bg-opacity: 0.34;
+  --patronus-overlay: linear-gradient(135deg, rgba(10, 20, 36, 0.88) 0%, rgba(19, 38, 66, 0.78) 55%, rgba(10, 20, 36, 0.92) 100%);
+  --patronus-stage-border: rgba(148, 163, 184, 0.22);
 }
 
 html,
