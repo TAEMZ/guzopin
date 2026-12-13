@@ -1139,29 +1139,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                                 ],
                               ),
                             ),
-                            const SizedBox(width: 6),
-                            _GlassPill(
-                              glassBg: glassBg,
-                              borderColor: borderColor,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 6,
-                              ),
-                              onTap: () {
-                                final next = widget.lang == AppLang.en
-                                    ? AppLang.am
-                                    : AppLang.en;
-                                widget.onLangChanged?.call(next);
-                              },
-                              child: Text(
-                                widget.lang == AppLang.en ? 'አማ' : 'EN',
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: GuzoPinColors.minibusCobalt,
-                                ),
-                              ),
-                            ),
                             const SizedBox(width: 5),
                             Stack(
                               clipBehavior: Clip.none,

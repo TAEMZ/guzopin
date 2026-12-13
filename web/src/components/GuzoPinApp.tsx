@@ -1152,16 +1152,6 @@ export function GuzoPinApp() {
             <span>{t.androidApk}</span>
           </button>
 
-          {/* Language quick toggle (desktop; also in Profile modal) */}
-          <button
-            type="button"
-            onClick={() => handleChangeLang(lang === "en" ? "am" : "en")}
-            aria-label={t.languageLabel}
-            className="hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2.5 py-1.5 text-xs font-bold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] sm:inline-flex"
-          >
-            {lang === "en" ? "አማ" : "EN"}
-          </button>
-
           {/* Notifications Bell */}
           <button
             type="button"
