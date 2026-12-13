@@ -10,7 +10,6 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  CloudRain,
   MapPin,
   Moon,
   Navigation,
@@ -517,48 +516,12 @@ export function PinDetailSheet({
               )}
             />
 
-            {/* Pickup Spot Photo */}
-            {selectedPin.photoDataUrl && (
-              <div className="mt-3 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)]">
-                <img
-                  src={selectedPin.photoDataUrl}
-                  alt={selectedPin.landmark}
-                  className="max-h-48 w-full object-cover"
-                />
-              </div>
-            )}
-
-            {/* Landmark + Landmark Tags + Weather */}
+            {/* Landmark */}
             <div className="mt-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3 text-sm text-[var(--text-primary)]">
               <div className="flex items-start gap-2">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#3B82F6]" />
                 <span>{selectedPin.landmark}</span>
               </div>
-              {((selectedPin.landmarkTags && selectedPin.landmarkTags.length > 0) ||
-                (selectedPin.weatherTag && selectedPin.weatherTag !== "normal")) && (
-                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[var(--border-hairline)] pt-2 text-[11px] font-medium text-[var(--text-secondary)]">
-                  {selectedPin.weatherTag && selectedPin.weatherTag !== "normal" && (
-                    <span className="inline-flex items-center gap-1 font-semibold text-[#2563EB]">
-                      {selectedPin.weatherTag === "rain" ? (
-                        <CloudRain className="h-3 w-3" />
-                      ) : (
-                        <Moon className="h-3 w-3" />
-                      )}
-                      {t.weatherTags[selectedPin.weatherTag]}
-                    </span>
-                  )}
-                  {selectedPin.landmarkTags?.map((tag, idx) => (
-                    <span key={tag} className="inline-flex items-center gap-2">
-                      {(idx > 0 ||
-                        (selectedPin.weatherTag &&
-                          selectedPin.weatherTag !== "normal")) && (
-                        <span className="text-[var(--border-hairline)]">|</span>
-                      )}
-                      <span>#{tag}</span>
-                    </span>
-                  ))}
-                </div>
-              )}
             </div>
 
             {/* Key metrics: Fare, Distance, Confirmed time */}

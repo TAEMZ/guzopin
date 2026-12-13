@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -67,17 +64,6 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
       // Ignore if offline
     } finally {
       if (mounted) setState(() => _loadingFare = false);
-    }
-  }
-
-  Uint8List? _decodePhotoBytes(String? dataUrl) {
-    if (dataUrl == null || dataUrl.isEmpty) return null;
-    try {
-      final commaIdx = dataUrl.indexOf(',');
-      final b64 = commaIdx >= 0 ? dataUrl.substring(commaIdx + 1) : dataUrl;
-      return base64Decode(b64.trim());
-    } catch (_) {
-      return null;
     }
   }
 
@@ -343,54 +329,6 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                       ),
                     ],
                   ),
-                  if (pin.landmarkTags.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.label_outline,
-                          size: 15,
-                          color: mutedColor,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            pin.landmarkTags.join('  |  '),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: textColor,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                  if (pin.weatherTag != null &&
-                      pin.weatherTag != WeatherTag.normal) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Icon(
-                          pin.weatherTag == WeatherTag.rain
-                              ? Icons.water_drop_outlined
-                              : Icons.nightlight_outlined,
-                          size: 15,
-                          color: const Color(0xFF3B82F6),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          strings.weatherTagLabel(pin.weatherTag!),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF3B82F6),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
                   if (pin.wellLitNight) ...[
                     const SizedBox(height: 8),
                     Row(
@@ -415,26 +353,6 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                 ],
               ),
             ),
-            // Pickup Spot Photo (if uploaded via Web/API)
-            if (_decodePhotoBytes(pin.photoDataUrl) case final photoBytes?) ...[
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: borderColor),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Image.memory(
-                    photoBytes,
-                    height: 160,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
-                ),
-              ),
-            ],
             const SizedBox(height: 10),
             // Live Queue & Wait-Time Meter + Real Fare Check
             Container(

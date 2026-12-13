@@ -10,6 +10,7 @@ import {
   Globe,
   LogOut,
   MapPin,
+  MessageSquare,
   Moon,
   Smartphone,
   Star,
@@ -56,6 +57,7 @@ interface AuthAndProfileModalProps {
   onEnablePush: () => Promise<void>;
   onInstallPwa: () => Promise<void>;
   onDownloadApk: () => Promise<void>;
+  onOpenChat?: () => void;
   onToggleFollowUser?: (username: string) => Promise<void>;
   onSelectPin?: (pin: PinDTO) => void;
   onClose: () => void;
@@ -83,6 +85,7 @@ export function AuthAndProfileModal({
   onEnablePush,
   onInstallPwa,
   onDownloadApk,
+  onOpenChat,
   onToggleFollowUser,
   onSelectPin,
   onClose,
@@ -716,6 +719,25 @@ export function AuthAndProfileModal({
                     </button>
                   </div>
                 </div>
+
+                {/* City Chat */}
+                {onOpenChat && (
+                  <button
+                    type="button"
+                    onClick={onOpenChat}
+                    className="flex w-full items-center justify-between px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]"
+                  >
+                    <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                      <MessageSquare className="h-3.5 w-3.5 text-[var(--minibus-cobalt)]" />
+                      {t.cityChatTitle(
+                        lang === "am" ? activeCity.nameAm : activeCity.name
+                      )}
+                    </span>
+                    <span className="text-[11px] font-semibold text-[var(--minibus-cobalt)]">
+                      {t.viewLabel}
+                    </span>
+                  </button>
+                )}
               </div>
 
               {/* Push Notifications & App Install / APK */}

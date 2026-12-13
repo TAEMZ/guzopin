@@ -26,6 +26,7 @@ class ProfileOnboardingDialog extends StatefulWidget {
   final String? currentCityName;
   final String? inspectUsername;
   final ValueChanged<PinModel>? onSelectPin;
+  final VoidCallback? onOpenChat;
   final ApkUpdater? apkUpdater;
 
   const ProfileOnboardingDialog({
@@ -44,6 +45,7 @@ class ProfileOnboardingDialog extends StatefulWidget {
     this.currentCityName,
     this.inspectUsername,
     this.onSelectPin,
+    this.onOpenChat,
     this.apkUpdater,
   });
 
@@ -53,8 +55,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 20;
-  static const String currentVersionName = '2.0.18';
+  static const int currentVersionCode = 21;
+  static const String currentVersionName = '2.0.19';
 
   // Lighter blue palette tokens
   static const Color _skyBlue = Color(0xFF60A5FA);
@@ -978,6 +980,17 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                         final next = v ? ThemeMode.dark : ThemeMode.light;
                         setState(() => _themeMode = next);
                         widget.onThemeModeChanged?.call(next);
+                      },
+                    ),
+                    Divider(height: 1, indent: 50, color: dividerColor),
+                    _SettingsNavRow(
+                      icon: Icons.forum_outlined,
+                      title: strings.communityChat,
+                      textColor: textColor,
+                      mutedColor: mutedColor,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        widget.onOpenChat?.call();
                       },
                     ),
                   ],

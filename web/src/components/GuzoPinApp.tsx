@@ -8,11 +8,8 @@ import {
   ChevronDown,
   Download,
   LocateFixed,
-  MessageSquare,
-  Moon,
   Plus,
   Search,
-  Sun,
   User,
   X,
 } from "lucide-react";
@@ -1167,32 +1164,6 @@ export function GuzoPinApp() {
             {lang === "en" ? "አማ" : "EN"}
           </button>
 
-          {/* Theme quick toggle */}
-          <button
-            type="button"
-            onClick={() =>
-              handleChangeTheme(theme === "light" ? "dark" : "light")
-            }
-            aria-label={t.themeLabel}
-            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1.5 text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
-          >
-            {theme === "dark" ? (
-              <Sun className="h-4 w-4 text-[var(--anbessa-amber)]" />
-            ) : (
-              <Moon className="h-4 w-4 text-[var(--text-secondary)]" />
-            )}
-          </button>
-
-          {/* City Chat */}
-          <button
-            type="button"
-            onClick={() => setChatOpen(true)}
-            aria-label={t.cityChatTitle(cityDisplay)}
-            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1.5 text-[var(--minibus-cobalt)] backdrop-blur-md hover:bg-[var(--bg-card)]"
-          >
-            <MessageSquare className="h-4 w-4" />
-          </button>
-
           {/* Notifications Bell */}
           <button
             type="button"
@@ -1381,6 +1352,10 @@ export function GuzoPinApp() {
         onEnablePush={handleEnablePush}
         onInstallPwa={handleInstallPwa}
         onDownloadApk={handleDownloadApk}
+        onOpenChat={() => {
+          setAuthModalOpen(false);
+          setChatOpen(true);
+        }}
         onToggleFollowUser={handleToggleFollowUser}
         onSelectPin={(pin) => {
           setInspectUsername(null);

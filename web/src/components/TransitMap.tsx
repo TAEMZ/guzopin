@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Layers, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import type { AppLang, PinDTO, ThemeMode } from "@/lib/types";
 import type { MobileSheetState } from "./PinDetailSheet";
 import { getStrings } from "@/lib/i18n";
@@ -14,7 +14,6 @@ import {
   TRANSPORT_META,
 } from "@/lib/ui-helpers";
 
-type MapProvider = "gebeta" | "osm";
 type MapLayerMode = "vector" | "satellite";
 
 interface TransitMapProps {
@@ -33,7 +32,6 @@ interface TransitMapProps {
   onCenterChange?: (lat: number, lng: number) => void;
 }
 
-const GEBETA_VECTOR_STYLE_URL = "/api/map/style?kind=standard";
 const GEBETA_SATELLITE_STYLE_URL = "/api/map/style?kind=raster";
 const OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 
@@ -59,13 +57,11 @@ const OSM_RASTER_FALLBACK_STYLE: maplibregl.StyleSpecification = {
 };
 
 function getPrimaryStyle(
-  provider: MapProvider,
   layer: MapLayerMode
 ): string | maplibregl.StyleSpecification {
-  if (provider === "osm") return OSM_RASTER_FALLBACK_STYLE;
   return layer === "satellite"
     ? GEBETA_SATELLITE_STYLE_URL
-    : GEBETA_VECTOR_STYLE_URL;
+    : OSM_RASTER_FALLBACK_STYLE;
 }
 
 export function TransitMap({
@@ -91,15 +87,12 @@ export function TransitMap({
   const centerMarkerRef = useRef<maplibregl.Marker | null>(null);
   const fallbackStageRef = useRef<number>(0);
 
-  const [mapProvider, setMapProvider] = useState<MapProvider>("gebeta");
   const [mapLayer, setMapLayer] = useState<MapLayerMode>("vector");
   const [mapUnavailable, setMapUnavailable] = useState(false);
 
-  const mapProviderRef = useRef(mapProvider);
-  mapProviderRef.current = mapProvider;
   const mapLayerRef = useRef(mapLayer);
   mapLayerRef.current = mapLayer;
-  const prevStyleKeyRef = useRef<string>(`${mapProvider}:${mapLayer}`);
+  const prevStyleKeyRef = useRef<MapLayerMode>(mapLayer);
 
   const pickModeRef = useRef(pickMode);
   pickModeRef.current = pickMode;
@@ -117,7 +110,7 @@ export function TransitMap({
     try {
       map = new maplibregl.Map({
         container: containerRef.current,
-        style: getPrimaryStyle(mapProviderRef.current, mapLayerRef.current),
+        style: getPrimaryStyle(mapLayerRef.current),
         center: center || ADDIS_CENTER,
         zoom,
         attributionControl: false,
@@ -187,20 +180,19 @@ export function TransitMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Switch map style ONLY when Provider or Vector/Satellite toggle changes (never on theme change)
+  // Switch map style ONLY when Vector/Satellite toggle changes (never on theme change)
   useEffect(() => {
     const map = mapRef.current;
-    const styleKey = `${mapProvider}:${mapLayer}`;
-    if (!map || prevStyleKeyRef.current === styleKey) return;
-    prevStyleKeyRef.current = styleKey;
+    if (!map || prevStyleKeyRef.current === mapLayer) return;
+    prevStyleKeyRef.current = mapLayer;
     fallbackStageRef.current = 0;
     setMapUnavailable(false);
     try {
-      map.setStyle(getPrimaryStyle(mapProvider, mapLayer));
+      map.setStyle(getPrimaryStyle(mapLayer));
     } catch {
       setMapUnavailable(true);
     }
-  }, [mapProvider, mapLayer]);
+  }, [mapLayer]);
 
   // Keep map pins & center padded above the retractable Nearby spots drawer on mobile
   useEffect(() => {
@@ -393,8 +385,6 @@ export function TransitMap({
 
   const vectorLabel = lang === "am" ? "ቬክተር" : "Vector";
   const satelliteLabel = lang === "am" ? "ሳተላይት" : "Satellite";
-  const gebetaLabel = lang === "am" ? "ገበታ" : "Gebeta";
-  const osmLabel = "OSM";
 
   const sheetControlBottom =
     mobileSheetState === "collapsed"
@@ -417,62 +407,33 @@ export function TransitMap({
         className={`h-full w-full ${pickMode ? "cursor-crosshair" : ""}`}
       />
 
-      {/* Map Provider (Gebeta / OpenStreetMap) + Layer (Vector / Satellite) switcher — follows retractable sheet on mobile */}
+      {/* Map Layer (Vector / Satellite) switcher — follows retractable sheet on mobile */}
       <div
         className={`pointer-events-auto fixed left-3 z-20 transition-[bottom] duration-200 md:bottom-auto md:left-auto md:right-4 md:top-[64px] ${sheetControlBottom}`}
       >
-        <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1 shadow-lg backdrop-blur-md">
+        <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1 shadow-lg backdrop-blur-md">
           <button
             type="button"
-            onClick={() => setMapProvider("gebeta")}
-            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
-              mapProvider === "gebeta"
-                ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                : "text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+            onClick={() => setMapLayer("vector")}
+            className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+              mapLayer === "vector"
+                ? "bg-[var(--minibus-cobalt)] text-white"
+                : "text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
             }`}
           >
-            <Layers className="h-3.5 w-3.5" />
-            <span>{gebetaLabel}</span>
+            {vectorLabel}
           </button>
           <button
             type="button"
-            onClick={() => setMapProvider("osm")}
-            className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
-              mapProvider === "osm"
-                ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                : "text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
+            onClick={() => setMapLayer("satellite")}
+            className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+              mapLayer === "satellite"
+                ? "bg-[var(--minibus-cobalt)] text-white"
+                : "text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
             }`}
           >
-            {osmLabel}
+            {satelliteLabel}
           </button>
-
-          {mapProvider === "gebeta" && (
-            <>
-              <span className="mx-0.5 h-4 w-px bg-[var(--border-hairline)]" />
-              <button
-                type="button"
-                onClick={() => setMapLayer("vector")}
-                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
-                  mapLayer === "vector"
-                    ? "bg-[var(--minibus-cobalt)] text-white"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {vectorLabel}
-              </button>
-              <button
-                type="button"
-                onClick={() => setMapLayer("satellite")}
-                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
-                  mapLayer === "satellite"
-                    ? "bg-[var(--minibus-cobalt)] text-white"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {satelliteLabel}
-              </button>
-            </>
-          )}
         </div>
       </div>
 

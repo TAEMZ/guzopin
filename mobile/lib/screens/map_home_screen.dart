@@ -347,6 +347,19 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         currentCityName: _activeCity.name,
         inspectUsername: inspectUsername,
         onSelectPin: _focusPinOnMap,
+        onOpenChat: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ChatScreen(
+                apiClient: widget.apiClient,
+                city: _activeCity,
+                lang: widget.lang,
+                ethCalendarEnabled: widget.ethCalendarEnabled,
+                onRequireAuth: _ensureAuthenticated,
+              ),
+            ),
+          );
+        },
         onCityChanged: (cityName) {
           final target = _cities.firstWhere(
             (c) => c.name.toLowerCase() == cityName.trim().toLowerCase(),
@@ -1147,52 +1160,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                                   fontWeight: FontWeight.w700,
                                   color: GuzoPinColors.minibusCobalt,
                                 ),
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            _GlassIconButton(
-                              tooltip: strings.darkThemeLabel,
-                              glassBg: glassBg,
-                              borderColor: borderColor,
-                              onTap: () {
-                                final next = widget.themeMode == ThemeMode.dark
-                                    ? ThemeMode.light
-                                    : ThemeMode.dark;
-                                widget.onThemeModeChanged?.call(next);
-                              },
-                              icon: Icon(
-                                isDark
-                                    ? Icons.light_mode_outlined
-                                    : Icons.dark_mode_outlined,
-                                color: isDark
-                                    ? GuzoPinColors.anbessaAmber
-                                    : textColor,
-                                size: 18,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            _GlassIconButton(
-                              tooltip: strings.communityChat,
-                              glassBg: glassBg,
-                              borderColor: borderColor,
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => ChatScreen(
-                                      apiClient: widget.apiClient,
-                                      city: _activeCity,
-                                      lang: widget.lang,
-                                      ethCalendarEnabled:
-                                          widget.ethCalendarEnabled,
-                                      onRequireAuth: _ensureAuthenticated,
-                                    ),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(
-                                Icons.forum_outlined,
-                                color: GuzoPinColors.minibusCobalt,
-                                size: 18,
                               ),
                             ),
                             const SizedBox(width: 5),
