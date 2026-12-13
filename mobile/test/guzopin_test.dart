@@ -684,7 +684,7 @@ void main() {
     });
 
     testWidgets(
-        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 28 and runs in-app updater',
+        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 29 and runs in-app updater',
         (tester) async {
       final cache = await LocalCache.create();
 
@@ -693,7 +693,7 @@ void main() {
           return http.Response(
             jsonEncode({
               'version': '2.1.0',
-              'versionCode': 29,
+              'versionCode': 30,
               'buildDate': '2026-12-13',
               'sizeBytes': 25000000,
               'downloadUrl': '/api/app/apk',
@@ -732,7 +732,7 @@ void main() {
         ),
       );
 
-      expect(find.text('v2.0.26'), findsOneWidget);
+      expect(find.text('v2.0.27'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Check'));
       await tester.tap(find.text('Check'));
@@ -755,7 +755,7 @@ void main() {
     });
 
     testWidgets(
-        'ProfileOnboardingDialog shows Latest up to date (v2.0.26) and hides Download button when versionCode <= 28',
+        'ProfileOnboardingDialog shows Latest up to date (v2.0.27) and hides Download button when versionCode <= 29',
         (tester) async {
       final cache = await LocalCache.create();
 
@@ -764,7 +764,7 @@ void main() {
           return http.Response(
             jsonEncode({
               'version': '2.0.21',
-              'versionCode': 28,
+              'versionCode': 29,
               'buildDate': '2026-12-13',
               'sizeBytes': 25000000,
               'downloadUrl': '/api/app/apk',
@@ -792,14 +792,14 @@ void main() {
         ),
       );
 
-      expect(find.text('v2.0.26'), findsOneWidget);
+      expect(find.text('v2.0.27'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Check'));
       await tester.tap(find.text('Check'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.text('Latest up to date (v2.0.26)'), findsOneWidget);
+      expect(find.text('Latest up to date (v2.0.27)'), findsOneWidget);
       expect(find.text('Download & Install Update'), findsNothing);
     });
 

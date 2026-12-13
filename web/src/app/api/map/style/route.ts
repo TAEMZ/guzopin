@@ -64,7 +64,8 @@ function buildGebetaRasterStyle() {
 
 function rewriteGebetaTileUrls(
   style: Record<string, unknown>,
-  basePrefix = ""
+  basePrefix = "",
+  theme: "light" | "dark" = "light"
 ): Record<string, unknown> {
   const sources = style.sources;
   if (!sources || typeof sources !== "object") return style;
@@ -97,17 +98,39 @@ function rewriteGebetaTileUrls(
         if (l.type === "symbol") {
           if (typeof l.minzoom === "number") {
             if (id.startsWith("place-")) {
-              l.minzoom = Math.min(l.minzoom, 11);
+              l.minzoom = Math.min(l.minzoom, 10);
             } else if (id === "highway-name-major") {
               l.minzoom = Math.min(l.minzoom, 12);
             }
+          }
+          if (id === "place-squares") {
+            l.filter = ["==", "class", "square"];
           }
           if (l.layout && typeof l.layout === "object") {
             const layout = { ...(l.layout as Record<string, unknown>) };
             if (Array.isArray(layout["text-font"])) {
               layout["text-font"] = ["JakartaSans"];
             }
+            if (
+              id === "place-other" ||
+              id === "place-squares" ||
+              layout["text-field"] === "" ||
+              Array.isArray(layout["text-field"])
+            ) {
+              layout["text-field"] = "{name:latin}";
+            }
+            if (id === "place-suburb") {
+              layout["text-max-width"] = 10;
+            }
             l.layout = layout;
+          }
+          if (id.startsWith("place-") && (!l.paint || typeof l.paint !== "object" || !(l.paint as Record<string, unknown>)["text-color"])) {
+            l.paint = {
+              ...(l.paint && typeof l.paint === "object" ? (l.paint as Record<string, unknown>) : {}),
+              "text-color": theme === "dark" ? "#E2E8F0" : "#1E293B",
+              "text-halo-color": theme === "dark" ? "rgba(15, 23, 42, 0.92)" : "rgba(255, 255, 255, 0.92)",
+              "text-halo-width": 1.4,
+            };
           }
         }
         return l;
@@ -146,7 +169,7 @@ export async function GET(req: Request) {
 
     if (res.ok) {
       const styleJson = (await res.json()) as Record<string, unknown>;
-      return NextResponse.json(rewriteGebetaTileUrls(styleJson, basePrefix), {
+      return NextResponse.json(rewriteGebetaTileUrls(styleJson, basePrefix, theme), {
         headers: { "Cache-Control": "public, max-age=3600" },
       });
     }

@@ -902,7 +902,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                     theme: _gebetaSatelliteStyle!.theme,
                     sprites: _gebetaSatelliteStyle!.sprites,
                     tileProviders: _gebetaSatelliteStyle!.providers,
-                    maximumZoom: 18,
+                    maximumZoom: 16,
                   ),
               ] else if (_gebetaVectorStyle != null)
                 VectorTileLayer(
@@ -910,7 +910,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   theme: _gebetaVectorStyle!.theme,
                   sprites: _gebetaVectorStyle!.sprites,
                   tileProviders: _gebetaVectorStyle!.providers,
-                  maximumZoom: 18,
+                  maximumZoom: 16,
                 )
               else if (isDark)
                 ColorFiltered(

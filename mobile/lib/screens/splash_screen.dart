@@ -15,7 +15,7 @@ class SplashScreen extends StatefulWidget {
     super.key,
     required this.nextScreenBuilder,
     this.lang = AppLang.en,
-    this.displayDuration = const Duration(milliseconds: 4200),
+    this.displayDuration = const Duration(milliseconds: 2100),
   });
 
   @override
