@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:guzopin_mobile/l10n/app_strings.dart';
 import 'package:guzopin_mobile/models/ethiopian_cities.dart';
 import 'package:guzopin_mobile/models/guzopin_models.dart';
+import 'package:guzopin_mobile/screens/onboarding_screen.dart';
 import 'package:guzopin_mobile/screens/splash_screen.dart';
 import 'package:guzopin_mobile/services/api_client.dart';
 import 'package:guzopin_mobile/services/apk_updater.dart';
@@ -684,7 +685,7 @@ void main() {
     });
 
     testWidgets(
-        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 29 and runs in-app updater',
+        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 30 and runs in-app updater',
         (tester) async {
       final cache = await LocalCache.create();
 
@@ -692,8 +693,8 @@ void main() {
         if (request.url.path == '/api/app/latest') {
           return http.Response(
             jsonEncode({
-              'version': '2.1.0',
-              'versionCode': 30,
+              'version': '2.2.0',
+              'versionCode': 31,
               'buildDate': '2026-12-13',
               'sizeBytes': 25000000,
               'downloadUrl': '/api/app/apk',
@@ -732,7 +733,7 @@ void main() {
         ),
       );
 
-      expect(find.text('v2.0.27'), findsOneWidget);
+      expect(find.text('v2.1.0'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Check'));
       await tester.tap(find.text('Check'));
@@ -740,7 +741,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.text('Download & Install Update'), findsOneWidget);
-      expect(find.textContaining('Update available: v2.1.0'), findsOneWidget);
+      expect(find.textContaining('Update available: v2.2.0'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Download & Install Update'));
       await tester.tap(find.text('Download & Install Update'));
@@ -755,7 +756,7 @@ void main() {
     });
 
     testWidgets(
-        'ProfileOnboardingDialog shows Latest up to date (v2.0.27) and hides Download button when versionCode <= 29',
+        'ProfileOnboardingDialog shows Latest up to date (v2.1.0) and hides Download button when versionCode <= 30',
         (tester) async {
       final cache = await LocalCache.create();
 
@@ -763,8 +764,8 @@ void main() {
         if (request.url.path == '/api/app/latest') {
           return http.Response(
             jsonEncode({
-              'version': '2.0.21',
-              'versionCode': 29,
+              'version': '2.1.0',
+              'versionCode': 30,
               'buildDate': '2026-12-13',
               'sizeBytes': 25000000,
               'downloadUrl': '/api/app/apk',
@@ -792,14 +793,14 @@ void main() {
         ),
       );
 
-      expect(find.text('v2.0.27'), findsOneWidget);
+      expect(find.text('v2.1.0'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Check'));
       await tester.tap(find.text('Check'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.text('Latest up to date (v2.0.27)'), findsOneWidget);
+      expect(find.text('Latest up to date (v2.1.0)'), findsOneWidget);
       expect(find.text('Download & Install Update'), findsNothing);
     });
 
@@ -1142,6 +1143,236 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
       expect(find.text('HOME_SCREEN'), findsOneWidget);
+    });
+  });
+
+  group('Phase 4 Models, Subscription API & OnboardingScreen', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    test('PublicUser.fromJson & toJson handle trial, pro, chatUnlocked & points',
+        () {
+      final user = PublicUser.fromJson({
+        'username': 'dawit_addis',
+        'displayName': 'Dawit',
+        'city': 'Addis Ababa',
+        'trustScore': 125,
+        'tier': 'Trusted Guide',
+        'plan': 'pro',
+        'trialEndsAt': '2026-12-27T00:00:00.000Z',
+        'proExpiresAt': '2027-12-13T00:00:00.000Z',
+        'chatUnlocked': true,
+        'points': 25,
+        'stats': {
+          'pinsCreated': 5,
+          'likesReceived': 10,
+          'dislikesReceived': 0,
+        },
+        'createdAt': '2026-12-13T00:00:00.000Z',
+      });
+
+      expect(user.plan, UserPlan.pro);
+      expect(user.chatUnlocked, isTrue);
+      expect(user.points, 25);
+      expect(user.trialEndsAt, isNotNull);
+      expect(user.proExpiresAt, isNotNull);
+
+      final roundTrip = PublicUser.fromJson(user.toJson());
+      expect(roundTrip.plan, UserPlan.pro);
+      expect(roundTrip.chatUnlocked, isTrue);
+      expect(roundTrip.points, 25);
+    });
+
+    test('ChatMessageModel parses imageDataUrl, mentions, replyTo, sharedLocation & sharedPin',
+        () {
+      final msg = ChatMessageModel.fromJson({
+        'id': 'msg-42',
+        'citySlug': 'addis-ababa',
+        'authorUsername': 'selam',
+        'authorTier': 'Regular',
+        'message': '@abebe check this spot',
+        'imageDataUrl': 'data:image/jpeg;base64,/9j/4AAQ',
+        'mentions': ['abebe'],
+        'replyTo': {
+          'id': 'msg-41',
+          'username': 'abebe',
+          'text': 'Any taxis at Bole?',
+        },
+        'sharedLocation': {
+          'lat': 8.995,
+          'lng': 38.789,
+          'label': 'Bole Medhanialem',
+        },
+        'sharedPin': {
+          'id': 'pin-9',
+          'fromPlace': 'Bole',
+          'toPlace': 'Megenagna',
+          'transportType': 'minibus',
+          'fareLabel': '15–20 ETB',
+        },
+        'createdAt': '2026-12-13T12:00:00.000Z',
+        'expireAt': '2026-12-14T12:00:00.000Z',
+      });
+
+      expect(msg.imageDataUrl, 'data:image/jpeg;base64,/9j/4AAQ');
+      expect(msg.mentions, ['abebe']);
+      expect(msg.replyTo?.id, 'msg-41');
+      expect(msg.replyTo?.username, 'abebe');
+      expect(msg.sharedLocation?.label, 'Bole Medhanialem');
+      expect(msg.sharedPin?.id, 'pin-9');
+      expect(msg.sharedPin?.transportType, TransportType.minibus);
+
+      final roundTrip = ChatMessageModel.fromJson(msg.toJson());
+      expect(roundTrip.replyTo?.text, 'Any taxis at Bole?');
+      expect(roundTrip.sharedPin?.fareLabel, '15–20 ETB');
+      expect(roundTrip.mentions, ['abebe']);
+    });
+
+    test('API client handles fetchChatMessages, postChatMessage, startProCheckout & verifyProSubscription',
+        () async {
+      final cache = await LocalCache.create();
+      await cache.saveAuthCredentials(
+        username: 'dawit',
+        deviceToken: 'tok-999',
+        city: 'Addis Ababa',
+      );
+
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/chat' && request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'messages': [],
+              'count': 0,
+              'citySlug': 'addis-ababa',
+              'chatAccess': {
+                'unlocked': false,
+                'reason': 'trial_expired',
+                'plan': 'free',
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/chat' && request.method == 'POST') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(body['replyToId'], 'msg-1');
+          expect(body['mentions'], ['abebe']);
+          expect(body['sharedPinId'], 'pin-9');
+          return http.Response(
+            jsonEncode({
+              'message': {
+                'id': 'msg-2',
+                'citySlug': 'addis-ababa',
+                'authorUsername': 'dawit',
+                'authorTier': 'New Commuter',
+                'message': body['message'],
+                'mentions': body['mentions'],
+                'createdAt': '2026-12-13T12:05:00.000Z',
+                'expireAt': '2026-12-14T12:05:00.000Z',
+              },
+            }),
+            201,
+          );
+        }
+        if (request.url.path == '/api/subscription/checkout') {
+          return http.Response(
+            jsonEncode({
+              'checkoutUrl': 'https://checkout.chapa.co/test/123',
+              'txRef': 'guzopin-pro-123',
+              'mode': 'sandbox_sim',
+              'amountEtb': 199,
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/subscription/verify') {
+          return http.Response(
+            jsonEncode({
+              'verified': true,
+              'txRef': 'guzopin-pro-123',
+              'plan': 'pro',
+              'user': {
+                'username': 'dawit',
+                'displayName': 'Dawit',
+                'city': 'Addis Ababa',
+                'trustScore': 75,
+                'tier': 'Regular',
+                'plan': 'pro',
+                'chatUnlocked': true,
+                'points': 25,
+                'stats': {
+                  'pinsCreated': 0,
+                  'likesReceived': 0,
+                  'dislikesReceived': 0,
+                },
+                'createdAt': '2026-12-13T00:00:00.000Z',
+              },
+            }),
+            200,
+          );
+        }
+        fail('Unexpected ${request.method} ${request.url.path}');
+      });
+
+      final client = GuzoPinApiClient(cache: cache, httpClient: mockHttp);
+
+      final chatResp = await client.fetchChatMessages(citySlug: 'addis-ababa');
+      expect(chatResp.chatAccess.unlocked, isFalse);
+      expect(chatResp.chatAccess.reason, 'trial_expired');
+
+      final posted = await client.postChatMessage(
+        citySlug: 'addis-ababa',
+        message: '@abebe here',
+        replyToId: 'msg-1',
+        mentions: ['abebe'],
+        sharedPinId: 'pin-9',
+      );
+      expect(posted.id, 'msg-2');
+
+      final checkout = await client.startProCheckout();
+      expect(checkout.txRef, 'guzopin-pro-123');
+      expect(checkout.amountEtb, 199);
+
+      final verified = await client.verifyProSubscription(checkout.txRef);
+      expect(verified.verified, isTrue);
+      expect(verified.plan, UserPlan.pro);
+      expect(verified.user.points, 25);
+    });
+
+    testWidgets('OnboardingScreen swipes 3 pages, persists onboardingSeen, and navigates',
+        (tester) async {
+      final cache = await LocalCache.create();
+      expect(cache.isOnboardingSeen(), isFalse);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GuzoPinTheme.light(),
+          home: OnboardingScreen(
+            cache: cache,
+            nextScreenBuilder: (_) => const Scaffold(
+              body: Text('HOME_AFTER_ONBOARDING'),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Live Taxi Pins & Queue Meter'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('2-Leg Routes & Trust Score'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Free (14-Day Chat Trial)'), findsOneWidget);
+      expect(find.text('1-Year Pro'), findsOneWidget);
+
+      await tester.tap(find.text('Get Started'));
+      await tester.pumpAndSettle();
+
+      expect(cache.isOnboardingSeen(), isTrue);
+      expect(find.text('HOME_AFTER_ONBOARDING'), findsOneWidget);
     });
   });
 }

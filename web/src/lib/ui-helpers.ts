@@ -5,6 +5,7 @@ import type {
   QueueStatus,
   ThemeMode,
   TransportType,
+  UserPlan,
   UserTier,
 } from "./types";
 
@@ -192,6 +193,11 @@ export interface StoredAuth {
   deviceToken: string;
   trustScore: number;
   tier: UserTier;
+  plan?: UserPlan;
+  trialEndsAt?: string;
+  proExpiresAt?: string | null;
+  chatUnlocked?: boolean;
+  points?: number;
 }
 
 export const AUTH_STORAGE_KEY = "guzopin_auth";
@@ -200,6 +206,7 @@ export const THEME_STORAGE_KEY = "guzopin_theme";
 export const ETH_CAL_STORAGE_KEY = "guzopin_eth_calendar";
 export const CITY_STORAGE_KEY = "guzopin_city_slug";
 export const PIN_HERE_DISMISSED_KEY = "guzopin_pin_here_dismissed";
+export const ONBOARDING_DONE_KEY = "guzopin_onboarding_done_v1";
 
 export function loadStoredAuth(): StoredAuth | null {
   if (typeof window === "undefined") return null;

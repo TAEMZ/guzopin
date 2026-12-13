@@ -92,6 +92,11 @@ export async function ensureIndexes(db: Db): Promise<void> {
         db
           .collection("saved_commutes")
           .createIndex({ username: 1, createdAt: -1 }),
+
+        db.collection("subscriptions").createIndexes([
+          { key: { txRef: 1 }, unique: true },
+          { key: { username: 1, createdAt: -1 } },
+        ]),
       ]);
     })().catch((err) => {
       g._guzopinIndexesPromise = undefined;

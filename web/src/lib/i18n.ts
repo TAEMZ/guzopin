@@ -218,6 +218,67 @@ export interface UiStrings {
   downloadApkBtn: string;
   pinsStat: string;
   likesStat: string;
+  // Phase 4: Onboarding, Plans, Chapa Testnet & Slack/Telegram Chat
+  onboardingSkip: string;
+  onboardingNext: string;
+  onboardingBack: string;
+  onboardingGetStarted: string;
+  onboardingPage1Title: string;
+  onboardingPage1Body: string;
+  onboardingPage1Point1: string;
+  onboardingPage1Point2: string;
+  onboardingPage2Title: string;
+  onboardingPage2Body: string;
+  onboardingPage2Point1: string;
+  onboardingPage2Point2: string;
+  onboardingPage3Title: string;
+  onboardingPage3Body: string;
+  planFreeTitle: string;
+  planFreePrice: string;
+  planFreeFeature1: string;
+  planFreeFeature2: string;
+  planFreeFeature3: string;
+  planProTitle: string;
+  planProPrice: string;
+  planProFeature1: string;
+  planProFeature2: string;
+  planProFeature3: string;
+  upgradeProBtn: string;
+  viewGuideBtn: string;
+  planLabel: string;
+  planFreeTrialBadge: string;
+  planProBadge: string;
+  pointsLabel: (pts: number) => string;
+  daysRemaining: (days: number) => string;
+  trialEndedLabel: string;
+  upgradeChapaBtn: string;
+  chapaSimTitle: string;
+  chapaSimBody: string;
+  chapaTestnetBody: string;
+  chapaAmountLabel: string;
+  chapaTxRefLabel: string;
+  chapaConfirmPayBtn: string;
+  chapaOpenCheckoutBtn: string;
+  chapaVerifyBtn: string;
+  chapaVerifying: string;
+  chapaSuccessToast: string;
+  chapaErrorToast: string;
+  chatTrialEndedTitle: string;
+  chatTrialEndedBody: string;
+  unlockProChapaBtn: string;
+  replyAction: string;
+  replyingTo: (username: string) => string;
+  attachPhoto: string;
+  shareLocationBtn: string;
+  sharePinBtn: string;
+  selectPinToShare: string;
+  noFollowedToMention: string;
+  currentMapLocation: string;
+  myGpsLocation: string;
+  viewPinOnMap: string;
+  copyLinkBtn: string;
+  linkCopiedToast: string;
+  shareInChatBtn: string;
 }
 
 const EN_STRINGS: UiStrings = {
@@ -454,6 +515,76 @@ const EN_STRINGS: UiStrings = {
   downloadApkBtn: "Download APK",
   pinsStat: "pins",
   likesStat: "likes",
+  onboardingSkip: "Skip",
+  onboardingNext: "Next",
+  onboardingBack: "Back",
+  onboardingGetStarted: "Start Exploring",
+  onboardingPage1Title: "Live Transit Pins & Queue Meter",
+  onboardingPage1Body:
+    "See real-time minibus, Anbessa, Sheger, and Bajaj boarding spots across 21 Ethiopian cities, with live queue updates and fare checks from commuters.",
+  onboardingPage1Point1:
+    "Tap any pin for exact landmark hints and ETB fare ranges",
+  onboardingPage1Point2:
+    "Update queue status (No line, Moving, Long queue, No taxis) in one tap",
+  onboardingPage2Title: "2-Leg Routes & Trust Score",
+  onboardingPage2Body:
+    "No direct taxi? GuzoPin finds 2-leg hub transfers automatically. Every helpful pin, queue confirmation, and like grows your Trust Score.",
+  onboardingPage2Point1:
+    "Automatic 2-hop hub transfers with combined ETB fare estimates",
+  onboardingPage2Point2:
+    "Earn Trust Score and Points as commuters confirm your spots",
+  onboardingPage3Title: "Choose Your Commuter Plan",
+  onboardingPage3Body:
+    "Core map, pinning, search, and queue meter are free forever. Unlock full-year City Chat and a Trust boost with Pro.",
+  planFreeTitle: "Free (14-Day Chat Trial)",
+  planFreePrice: "0 ETB",
+  planFreeFeature1: "Core map, pinning, search & queue meter free forever",
+  planFreeFeature2: "14 days free City Chat access",
+  planFreeFeature3: "Trust Score grows from likes & interactions",
+  planProTitle: "1-Year Pro (Chapa Testnet)",
+  planProPrice: "199 ETB / yr",
+  planProFeature1: "Unlocks Slack/Telegram City Chat for 1 full year",
+  planProFeature2: "+25 Trust Score boost",
+  planProFeature3: "All core map, routes & queue tools included",
+  upgradeProBtn: "Upgrade to 1-Year Pro (199 ETB)",
+  viewGuideBtn: "App Guide & Plans",
+  planLabel: "Plan",
+  planFreeTrialBadge: "Free 14d Trial",
+  planProBadge: "Pro 1-Year",
+  pointsLabel: (pts) => `${pts} pts`,
+  daysRemaining: (days) => `${days}d left`,
+  trialEndedLabel: "Trial ended",
+  upgradeChapaBtn: "Upgrade to 1-Year Pro (Chapa)",
+  chapaSimTitle: "Chapa Testnet Checkout",
+  chapaSimBody:
+    "Sandbox simulation mode is active. Confirm below to simulate a 199 ETB Chapa Testnet payment and unlock 1-Year Pro +25 Trust Score.",
+  chapaTestnetBody:
+    "Complete payment in the Chapa Testnet tab, then click Verify Payment below.",
+  chapaAmountLabel: "Amount",
+  chapaTxRefLabel: "Reference",
+  chapaConfirmPayBtn: "Simulate & Verify Payment",
+  chapaOpenCheckoutBtn: "Open Chapa Checkout",
+  chapaVerifyBtn: "Verify Payment",
+  chapaVerifying: "Verifying payment...",
+  chapaSuccessToast: "1-Year Pro activated! +25 Trust Score added.",
+  chapaErrorToast: "Could not verify Chapa payment.",
+  chatTrialEndedTitle: "14-Day Free Trial Ended",
+  chatTrialEndedBody:
+    "Your 14-day free City Chat trial has expired. Unlock 1 full year of City Chat, photo sharing, @mentions, and +25 Trust Score for 199 ETB/yr.",
+  unlockProChapaBtn: "Unlock 1-Year Pro via Chapa Testnet",
+  replyAction: "Reply",
+  replyingTo: (username) => `Replying to @${username}`,
+  attachPhoto: "Attach photo",
+  shareLocationBtn: "Share location",
+  sharePinBtn: "Share pin",
+  selectPinToShare: "Select a nearby pin to share",
+  noFollowedToMention: "Follow commuters to @mention them here",
+  currentMapLocation: "Current map area",
+  myGpsLocation: "My GPS location",
+  viewPinOnMap: "View on map",
+  copyLinkBtn: "Copy Link",
+  linkCopiedToast: "Pin link copied to clipboard",
+  shareInChatBtn: "Share in Chat",
 };
 
 const AM_STRINGS: UiStrings = {
@@ -690,6 +821,76 @@ const AM_STRINGS: UiStrings = {
   downloadApkBtn: "APK አውርድ",
   pinsStat: "ቦታዎች",
   likesStat: "መውደዶች",
+  onboardingSkip: "ዝለል",
+  onboardingNext: "ቀጣይ",
+  onboardingBack: "ተመለስ",
+  onboardingGetStarted: "ጉዞ ጀምር",
+  onboardingPage1Title: "ቀጥታ የመሳፈሪያ ቦታዎች እና የሰልፍ መለኪያ",
+  onboardingPage1Body:
+    "በ21 የኢትዮጵያ ከተሞች የሚገኙ የሚኒባስ፣ አንበሳ፣ ሸገር እና ባጃጅ መሳፈሪያ ቦታዎችን ከቀጥታ የሰልፍ ሁኔታ እና የታሪፍ ግምገማ ጋር ይመልከቱ።",
+  onboardingPage1Point1:
+    "ትክክለኛ የአካባቢ ምልክት እና የብር ታሪፍ ለማየት ማንኛውንም ፒን ይንኩ",
+  onboardingPage1Point2:
+    "የሰልፍ ሁኔታን (ሰልፍ የለም፣ እየሄደ ነው፣ ረጅም ሰልፍ፣ ታክሲ የለም) በአንድ ንክኪ ያዘምኑ",
+  onboardingPage2Title: "ባለ 2-ክፍል መስመሮች እና የታማኝነት ነጥብ",
+  onboardingPage2Body:
+    "ቀጥታ ታክሲ ከሌለ ጉዞፒን የ2-ክፍል መቀየሪያ ቦታዎችን በራሱ ያገኛል። እያንዳንዱ ጠቃሚ ፒን እና ማረጋገጫ የታማኝነት ነጥብዎን ያሳድጋል።",
+  onboardingPage2Point1:
+    "የ2-መስመር መቀየሪያ እና አጠቃላይ የብር ታሪፍ ግምት",
+  onboardingPage2Point2:
+    "ተጓዦች ቦታዎችዎን ሲያረጋግጡ የታማኝነት ነጥብ እና ነጥቦችን ያግኙ",
+  onboardingPage3Title: "የተጓዥ እቅድዎን ይምረጡ",
+  onboardingPage3Body:
+    "ዋናው ካርታ፣ ቦታ ማስቀመጥ፣ ፍለጋ እና የሰልፍ መለኪያ ለዘላለም ነጻ ናቸው። በፕሮ የ1 ዓመት የከተማ ውይይት እና የታማኝነት ጭማሪ ይክፈቱ።",
+  planFreeTitle: "ነጻ (የ14 ቀን የውይይት ሙከራ)",
+  planFreePrice: "0 ብር",
+  planFreeFeature1: "ካርታ፣ ፒን፣ ፍለጋ እና የሰልፍ መለኪያ ለዘላለም ነጻ",
+  planFreeFeature2: "ለ14 ቀናት ነጻ የከተማ ውይይት",
+  planFreeFeature3: "በመውደዶች እና ተሳትፎ የሚያድግ የታማኝነት ነጥብ",
+  planProTitle: "የ1 ዓመት ፕሮ (ቻፓ ቴስትኔት)",
+  planProPrice: "199 ብር / ዓመት",
+  planProFeature1: "የከተማ ውይይትን ለ1 ሙሉ ዓመት ይከፍታል",
+  planProFeature2: "+25 የታማኝነት ነጥብ ጭማሪ",
+  planProFeature3: "ሁሉንም የካርታ እና የመስመር አገልግሎቶች ያካትታል",
+  upgradeProBtn: "ወደ 1 ዓመት ፕሮ አሳድግ (199 ብር)",
+  viewGuideBtn: "የመተግበሪያ መመሪያ እና እቅዶች",
+  planLabel: "እቅድ",
+  planFreeTrialBadge: "ነጻ 14 ቀን ሙከራ",
+  planProBadge: "ፕሮ 1 ዓመት",
+  pointsLabel: (pts) => `${pts} ነጥብ`,
+  daysRemaining: (days) => `${days} ቀን ቀረው`,
+  trialEndedLabel: "ሙከራው አልቋል",
+  upgradeChapaBtn: "ወደ 1 ዓመት ፕሮ አሳድግ (ቻፓ)",
+  chapaSimTitle: "የቻፓ ቴስትኔት ክፍያ",
+  chapaSimBody:
+    "የሙከራ ክፍያ ሁኔታ ንቁ ነው። 199 ብር የቻፓ ቴስትኔት ክፍያን ለማረጋገጥ እና የ1 ዓመት ፕሮ +25 የታማኝነት ነጥብ ለመክፈት ከታች ያረጋግጡ።",
+  chapaTestnetBody:
+    "በቻፓ ቴስትኔት ትር ላይ ክፍያውን ካጠናቀቁ በኋላ ከታች ክፍያውን ያረጋግጡ የሚለውን ይጫኑ።",
+  chapaAmountLabel: "መጠን",
+  chapaTxRefLabel: "መለያ ቁጥር",
+  chapaConfirmPayBtn: "ክፍያውን አረጋግጥ",
+  chapaOpenCheckoutBtn: "የቻፓ ክፍያ ክፈት",
+  chapaVerifyBtn: "ክፍያ አረጋግጥ",
+  chapaVerifying: "ክፍያ በመረጋገጥ ላይ...",
+  chapaSuccessToast: "የ1 ዓመት ፕሮ ነቅቷል! +25 የታማኝነት ነጥብ ታክሏል።",
+  chapaErrorToast: "የቻፓ ክፍያውን ማረጋገጥ አልተቻለም።",
+  chatTrialEndedTitle: "የ14 ቀን ነጻ ሙከራ አልቋል",
+  chatTrialEndedBody:
+    "የ14 ቀን ነጻ የከተማ ውይይት ሙከራዎ አልቋል። በዓመት 199 ብር የ1 ዓመት የከተማ ውይይት፣ ፎቶ መጋራት፣ @መጥቀስ እና +25 የታማኝነት ነጥብ ይክፈቱ።",
+  unlockProChapaBtn: "በቻፓ ቴስትኔት 1 ዓመት ፕሮ ክፈት",
+  replyAction: "መልስ",
+  replyingTo: (username) => `ለ@${username} በመመለስ ላይ`,
+  attachPhoto: "ፎቶ አያይዝ",
+  shareLocationBtn: "ቦታ አጋራ",
+  sharePinBtn: "ፒን አጋራ",
+  selectPinToShare: "የሚጋራ ፒን ይምረጡ",
+  noFollowedToMention: "ለመጥቀስ (@) ተጓዦችን ይከተሉ",
+  currentMapLocation: "የአሁኑ ካርታ ቦታ",
+  myGpsLocation: "የእኔ GPS ቦታ",
+  viewPinOnMap: "በካርታ ላይ ይመልከቱ",
+  copyLinkBtn: "ሊንክ ቅዳ",
+  linkCopiedToast: "የፒን ሊንክ ተቀድቷል",
+  shareInChatBtn: "በውይይት አጋራ",
 };
 
 export function getStrings(lang: AppLang): UiStrings {

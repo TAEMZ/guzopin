@@ -6,7 +6,9 @@ import {
   ArrowLeftRight,
   Bell,
   ChevronDown,
+  Crown,
   Download,
+  ExternalLink,
   LocateFixed,
   Plus,
   Search,
@@ -24,6 +26,7 @@ import {
   type ReactionType,
   type RouteSuggestionResult,
   type SavedCommuteDTO,
+  type SubscriptionCheckoutResponse,
   type ThemeMode,
 } from "@/lib/types";
 import {
@@ -48,12 +51,15 @@ import {
   markNotificationsRead,
   reactToPin,
   saveCommute,
+  startProCheckout,
   subscribePush,
   unfollowTarget,
+  verifyProSubscription,
   type CreatePinPayload,
 } from "@/lib/api";
 import { getStrings } from "@/lib/i18n";
 import {
+  ONBOARDING_DONE_KEY,
   loadPinHereDismissed,
   loadStoredAuth,
   loadStoredCitySlug,
@@ -76,6 +82,7 @@ import { AuthAndProfileModal } from "./AuthAndProfileModal";
 import { NotificationsDrawer } from "./NotificationsDrawer";
 import { CityPickerModal } from "./CityPickerModal";
 import { ChatDrawer } from "./ChatDrawer";
+import { OnboardingModal } from "./OnboardingModal";
 
 type FilterChip =
   | "all"
@@ -180,6 +187,15 @@ export function GuzoPinApp() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [chapaCheckout, setChapaCheckout] =
+    useState<SubscriptionCheckoutResponse | null>(null);
+  const [chapaVerifying, setChapaVerifying] = useState(false);
+  const [pendingProCheckoutAfterAuth, setPendingProCheckoutAfterAuth] =
+    useState(false);
+  const [pendingChatSharePin, setPendingChatSharePin] = useState<PinDTO | null>(
+    null
+  );
 
   // PWA & Web Push
   const [deferredInstallPrompt, setDeferredInstallPrompt] =
@@ -314,8 +330,52 @@ export function GuzoPinApp() {
       };
       window.addEventListener("beforeinstallprompt", handleBeforeInstall);
 
-      // Check deep-link ?pin=<id>
+      // Onboarding on first visit
+      if (window.localStorage.getItem(ONBOARDING_DONE_KEY) !== "true") {
+        setOnboardingOpen(true);
+      }
+
+      // Check deep-link ?pin=<id> and ?chapa_sim=<txRef> / ?tx_ref=<txRef>
       const params = new URLSearchParams(window.location.search);
+      const chapaTxRef = params.get("chapa_sim") || params.get("tx_ref");
+      if (chapaTxRef) {
+        verifyProSubscription(chapaTxRef, storedAuth?.deviceToken)
+          .then((res) => {
+            if (res.verified && res.user) {
+              setAuth((curr) => {
+                const token = curr?.deviceToken ?? storedAuth?.deviceToken;
+                if (!token) return curr;
+                const updated: StoredAuth = {
+                  username: res.user.username,
+                  displayName: res.user.displayName,
+                  city: res.user.city,
+                  preferredLang: res.user.preferredLang ?? curr?.preferredLang,
+                  deviceToken: token,
+                  trustScore: res.user.trustScore,
+                  tier: res.user.tier,
+                  plan: res.user.plan,
+                  trialEndsAt: res.user.trialEndsAt,
+                  proExpiresAt: res.user.proExpiresAt ?? null,
+                  chatUnlocked: res.user.chatUnlocked,
+                  points: res.user.points,
+                };
+                saveStoredAuth(updated);
+                return updated;
+              });
+              showToast(getStrings(initialLang).chapaSuccessToast);
+            }
+          })
+          .catch(() => {
+            showToast(getStrings(initialLang).chapaErrorToast, "error");
+          })
+          .finally(() => {
+            const url = new URL(window.location.href);
+            url.searchParams.delete("chapa_sim");
+            url.searchParams.delete("tx_ref");
+            window.history.replaceState(null, "", url.toString());
+          });
+      }
+
       const deepPinId = params.get("pin");
       if (deepPinId) {
         fetchPinById(deepPinId, storedAuth?.deviceToken)
@@ -977,6 +1037,104 @@ export function GuzoPinApp() {
     }
   };
 
+  const handleCloseOnboarding = () => {
+    setOnboardingOpen(false);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(ONBOARDING_DONE_KEY, "true");
+    }
+  };
+
+  const handleStartProCheckoutWithToken = async (deviceToken: string) => {
+    try {
+      const res = await startProCheckout(deviceToken);
+      setChapaCheckout(res);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : t.chapaErrorToast,
+        "error"
+      );
+    }
+  };
+
+  const handleStartProCheckout = async () => {
+    if (!auth?.deviceToken) {
+      setPendingProCheckoutAfterAuth(true);
+      setAuthModalOpen(true);
+      showToast(t.signInToConfirm);
+      return;
+    }
+    await handleStartProCheckoutWithToken(auth.deviceToken);
+  };
+
+  const handleVerifyChapaPayment = async () => {
+    if (!chapaCheckout) return;
+    setChapaVerifying(true);
+    try {
+      const res = await verifyProSubscription(
+        chapaCheckout.txRef,
+        auth?.deviceToken
+      );
+      if (res.verified && res.user && auth?.deviceToken) {
+        const updated: StoredAuth = {
+          ...auth,
+          trustScore: res.user.trustScore,
+          tier: res.user.tier,
+          plan: res.user.plan,
+          trialEndsAt: res.user.trialEndsAt,
+          proExpiresAt: res.user.proExpiresAt ?? null,
+          chatUnlocked: res.user.chatUnlocked,
+          points: res.user.points,
+        };
+        saveStoredAuth(updated);
+        setAuth(updated);
+        setChapaCheckout(null);
+        showToast(t.chapaSuccessToast);
+      } else {
+        showToast(t.chapaErrorToast, "error");
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : t.chapaErrorToast,
+        "error"
+      );
+    } finally {
+      setChapaVerifying(false);
+    }
+  };
+
+  const handleJumpToPinFromChat = async (
+    pinId: string,
+    lat?: number,
+    lng?: number
+  ) => {
+    if (pinId) {
+      const existing = pins.find((p) => p.id === pinId);
+      if (existing) {
+        handleSelectPin(existing);
+        return;
+      }
+      try {
+        const res = await fetchPinById(pinId, auth?.deviceToken);
+        if (res.pin) {
+          setPins((curr) =>
+            curr.some((p) => p.id === res.pin.id) ? curr : [res.pin, ...curr]
+          );
+          handleSelectPin(res.pin);
+          return;
+        }
+      } catch {
+        showToast(t.errSpotExpired, "error");
+      }
+    }
+    if (typeof lat === "number" && typeof lng === "number") {
+      setSelectedPin(null);
+      setCenter([lng, lat]);
+      setMapZoom((z) => Math.max(z, 15));
+      setLastQueriedCenter([lng, lat]);
+      setMovedCenter(null);
+    }
+  };
+
   const cityDisplay = lang === "am" ? activeCity.nameAm : activeCity.name;
 
   return (
@@ -1209,6 +1367,10 @@ export function GuzoPinApp() {
         onDeleteCommute={handleDeleteCommute}
         onOpenQuickPost={handleOpenQuickPost}
         onInspectUser={(username) => setInspectUsername(username)}
+        onShareInChat={(pin) => {
+          setPendingChatSharePin(pin);
+          setChatOpen(true);
+        }}
         onNotify={(msg) => showToast(msg)}
       />
 
@@ -1346,6 +1508,8 @@ export function GuzoPinApp() {
           setAuthModalOpen(false);
           setChatOpen(true);
         }}
+        onStartProCheckout={handleStartProCheckout}
+        onOpenOnboarding={() => setOnboardingOpen(true)}
         onSelectCity={handleSelectCity}
         onToggleFollowUser={handleToggleFollowUser}
         onSelectPin={(pin) => {
@@ -1361,6 +1525,10 @@ export function GuzoPinApp() {
           saveStoredAuth(nextAuth);
           setAuth(nextAuth);
           showToast(`Signed in as @${nextAuth.username}`);
+          if (pendingProCheckoutAfterAuth) {
+            setPendingProCheckoutAfterAuth(false);
+            handleStartProCheckoutWithToken(nextAuth.deviceToken);
+          }
         }}
         onSignOut={() => {
           saveStoredAuth(null);
@@ -1405,10 +1573,112 @@ export function GuzoPinApp() {
         useEthCalendar={useEthCalendar}
         token={auth?.deviceToken ?? null}
         currentUsername={auth?.username ?? null}
+        followedUsers={followedUsers}
+        nearbyPins={visiblePins}
+        gpsCoords={gpsCoords}
+        mapCenter={center}
+        initialSharePin={pendingChatSharePin}
+        onClearInitialSharePin={() => setPendingChatSharePin(null)}
         onClose={() => setChatOpen(false)}
         onOpenAuth={() => setAuthModalOpen(true)}
         onInspectUser={(username) => setInspectUsername(username)}
+        onJumpToPin={handleJumpToPinFromChat}
+        onStartProCheckout={handleStartProCheckout}
       />
+
+      <OnboardingModal
+        open={onboardingOpen}
+        lang={lang}
+        isPro={auth?.plan === "pro"}
+        onClose={handleCloseOnboarding}
+        onStartProCheckout={handleStartProCheckout}
+      />
+
+      {chapaCheckout && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.chapaSimTitle}
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 p-0 md:items-center md:p-4"
+        >
+          <div className="w-full rounded-t-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 md:max-w-md md:rounded-2xl">
+            <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3">
+              <div className="flex items-center gap-2">
+                <Crown className="h-5 w-5 text-[#2563EB]" />
+                <h2 className="text-base font-extrabold text-[var(--text-primary)]">
+                  {t.chapaSimTitle}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChapaCheckout(null)}
+                aria-label={t.cancel}
+                className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+              {chapaCheckout.mode === "sandbox_sim"
+                ? t.chapaSimBody
+                : t.chapaTestnetBody}
+            </p>
+
+            <div className="mt-3.5 space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">
+                  {t.chapaAmountLabel}
+                </span>
+                <span className="tabular-nums font-extrabold text-[#2563EB]">
+                  {chapaCheckout.amountEtb} ETB
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-muted)]">
+                  {t.chapaTxRefLabel}
+                </span>
+                <span className="tabular-nums truncate font-mono text-[11px] font-semibold text-[var(--text-primary)]">
+                  {chapaCheckout.txRef}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-col gap-2">
+              {chapaCheckout.mode === "chapa_testnet" &&
+                chapaCheckout.checkoutUrl && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      window.open(
+                        chapaCheckout.checkoutUrl,
+                        "_blank",
+                        "noopener,noreferrer"
+                      )
+                    }
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#3B82F6] bg-[#3B82F6]/10 px-4 py-2.5 text-xs font-bold text-[#2563EB] hover:bg-[#3B82F6]/20"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>{t.chapaOpenCheckoutBtn}</span>
+                  </button>
+                )}
+
+              <button
+                type="button"
+                disabled={chapaVerifying}
+                onClick={handleVerifyChapaPayment}
+                className="w-full rounded-lg bg-[#2563EB] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#1D4ED8] disabled:opacity-50"
+              >
+                {chapaVerifying
+                  ? t.chapaVerifying
+                  : chapaCheckout.mode === "sandbox_sim"
+                    ? t.chapaConfirmPayBtn
+                    : t.chapaVerifyBtn}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

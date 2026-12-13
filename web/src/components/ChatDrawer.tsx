@@ -1,11 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { MessageSquare, RefreshCw, Send, X } from "lucide-react";
-import type { AppLang, ChatMessageDTO, CityDTO } from "@/lib/types";
-import { fetchChatMessages, postChatMessage } from "@/lib/api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ImagePlus,
+  Lock,
+  MapPin,
+  MessageSquare,
+  Navigation,
+  RefreshCw,
+  Reply,
+  Send,
+  X,
+} from "lucide-react";
+import type {
+  AppLang,
+  ChatAccessInfo,
+  ChatMessageDTO,
+  ChatReplySnippet,
+  ChatSharedLocation,
+  CityDTO,
+  PinDTO,
+} from "@/lib/types";
+import { ApiError, fetchChatMessages, postChatMessage } from "@/lib/api";
 import { formatPinTimestamp, getStrings } from "@/lib/i18n";
-import { getTierColor } from "@/lib/ui-helpers";
+import { formatFareEtb, getTierColor, TRANSPORT_META } from "@/lib/ui-helpers";
 
 interface ChatDrawerProps {
   open: boolean;
@@ -14,9 +32,67 @@ interface ChatDrawerProps {
   useEthCalendar: boolean;
   token: string | null;
   currentUsername: string | null;
+  followedUsers: Set<string>;
+  nearbyPins: PinDTO[];
+  gpsCoords: [number, number] | null; // [lat, lng]
+  mapCenter: [number, number]; // [lng, lat]
+  initialSharePin?: PinDTO | null;
+  onClearInitialSharePin?: () => void;
   onClose: () => void;
   onOpenAuth: () => void;
   onInspectUser?: (username: string) => void;
+  onJumpToPin?: (pinId: string, lat?: number, lng?: number) => void;
+  onStartProCheckout?: () => void;
+}
+
+async function compressChatImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file"));
+      img.onload = () => {
+        const maxDim = 720;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Canvas unavailable"));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderMessageWithMentions(text: string) {
+  const parts = text.split(/(@[a-zA-Z0-9_]{3,24})/g);
+  return parts.map((part, idx) => {
+    if (/^@[a-zA-Z0-9_]{3,24}$/.test(part)) {
+      return (
+        <span key={idx} className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+          {part}
+        </span>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
 }
 
 export function ChatDrawer({
@@ -26,38 +102,148 @@ export function ChatDrawer({
   useEthCalendar,
   token,
   currentUsername,
+  followedUsers,
+  nearbyPins,
+  gpsCoords,
+  mapCenter,
+  initialSharePin,
+  onClearInitialSharePin,
   onClose,
   onOpenAuth,
   onInspectUser,
+  onJumpToPin,
+  onStartProCheckout,
 }: ChatDrawerProps) {
   const t = getStrings(lang);
   const [messages, setMessages] = useState<ChatMessageDTO[]>([]);
+  const [chatAccess, setChatAccess] = useState<ChatAccessInfo | null>(null);
+  const [chatLocked, setChatLocked] = useState(false);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  // Slack + Telegram composer attachments & reply
+  const [replyTo, setReplyTo] = useState<ChatReplySnippet | null>(null);
+  const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
+  const [compressingImg, setCompressingImg] = useState(false);
+  const [sharedLocation, setSharedLocation] =
+    useState<ChatSharedLocation | null>(null);
+  const [sharedPin, setSharedPin] = useState<PinDTO | null>(null);
+  const [pinPickerOpen, setPinPickerOpen] = useState(false);
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
   const cityName = lang === "am" ? city.nameAm : city.name;
+
+  useEffect(() => {
+    if (open && initialSharePin) {
+      setSharedPin(initialSharePin);
+      setPinPickerOpen(false);
+      onClearInitialSharePin?.();
+    }
+  }, [open, initialSharePin, onClearInitialSharePin]);
 
   const loadMessages = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchChatMessages(city.slug, 50);
+      const res = await fetchChatMessages(city.slug, 50, token);
       setMessages(res.messages ?? []);
+      setChatAccess(res.chatAccess ?? null);
+      setChatLocked(
+        Boolean(
+          res.chatAccess &&
+            !res.chatAccess.unlocked &&
+            res.chatAccess.reason === "trial_expired"
+        )
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load chat.");
     } finally {
       setLoading(false);
     }
-  }, [city.slug]);
+  }, [city.slug, token]);
 
   useEffect(() => {
     if (!open) return;
     loadMessages();
   }, [open, loadMessages]);
 
+  const followedList = useMemo(
+    () => Array.from(followedUsers).sort(),
+    [followedUsers]
+  );
+
+  const mentionCandidates = useMemo(() => {
+    if (mentionQuery === null) return [];
+    const q = mentionQuery.toLowerCase();
+    return followedList.filter((u) => u.includes(q)).slice(0, 6);
+  }, [followedList, mentionQuery]);
+
   if (!open) return null;
+
+  const isTrialExpired =
+    chatLocked ||
+    (chatAccess !== null &&
+      !chatAccess.unlocked &&
+      chatAccess.reason === "trial_expired");
+
+  const handleDraftChange = (val: string) => {
+    setDraft(val);
+    const match = val.match(/(?:^|\s)@([a-zA-Z0-9_]{0,24})$/);
+    if (match) {
+      setMentionQuery(match[1]);
+    } else {
+      setMentionQuery(null);
+    }
+  };
+
+  const handleInsertMention = (username: string) => {
+    const next = draft.replace(
+      /(?:^|\s)@([a-zA-Z0-9_]{0,24})$/,
+      (full) => `${full.startsWith(" ") ? " " : ""}@${username} `
+    );
+    setDraft(next);
+    setMentionQuery(null);
+    inputRef.current?.focus();
+  };
+
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCompressingImg(true);
+    setError(null);
+    try {
+      const dataUrl = await compressChatImage(file);
+      setImageDataUrl(dataUrl);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not process image."
+      );
+    } finally {
+      setCompressingImg(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleAttachLocation = () => {
+    if (gpsCoords) {
+      setSharedLocation({
+        lat: gpsCoords[0],
+        lng: gpsCoords[1],
+        label: t.myGpsLocation,
+      });
+    } else {
+      setSharedLocation({
+        lat: mapCenter[1],
+        lng: mapCenter[0],
+        label: t.currentMapLocation,
+      });
+    }
+  };
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,20 +252,55 @@ export function ChatDrawer({
       return;
     }
     const text = draft.trim();
-    if (!text) return;
+    if (!text && !imageDataUrl && !sharedLocation && !sharedPin) return;
+
+    // Extract @mentions restricted to followedUsers
+    const foundMentions = Array.from(
+      new Set(
+        (text.match(/@([a-zA-Z0-9_]{3,24})/g) ?? [])
+          .map((m) => m.slice(1).toLowerCase())
+          .filter((u) => followedUsers.has(u))
+      )
+    );
 
     setSending(true);
     setError(null);
     try {
-      const res = await postChatMessage(city.slug, text, token);
+      const res = await postChatMessage(city.slug, text, token, {
+        replyToId: replyTo?.id ?? null,
+        imageDataUrl: imageDataUrl ?? null,
+        mentions: foundMentions,
+        sharedLocation: sharedLocation ?? null,
+        sharedPinId: sharedPin?.id ?? null,
+      });
       setMessages((curr) => [res.message, ...curr]);
       setDraft("");
+      setReplyTo(null);
+      setImageDataUrl(null);
+      setSharedLocation(null);
+      setSharedPin(null);
+      setMentionQuery(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send message.");
+      if (
+        err instanceof ApiError &&
+        err.status === 403 &&
+        err.code === "CHAT_LOCKED"
+      ) {
+        setChatLocked(true);
+      } else {
+        setError(
+          err instanceof Error ? err.message : "Could not send message."
+        );
+      }
     } finally {
       setSending(false);
     }
   };
+
+  const canSend =
+    Boolean(draft.trim() || imageDataUrl || sharedLocation || sharedPin) &&
+    !sending &&
+    !compressingImg;
 
   return (
     <div
@@ -88,12 +309,12 @@ export function ChatDrawer({
       aria-label={t.cityChatTitle(cityName)}
       className="fixed inset-0 z-50 flex justify-end bg-black/40"
     >
-      <div className="flex h-full w-full max-w-sm flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+      <div className="flex h-full w-full max-w-md flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-surface)]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 shrink-0 text-[var(--minibus-cobalt)]" />
+              <MessageSquare className="h-4 w-4 shrink-0 text-[#2563EB]" />
               <h2 className="truncate text-sm font-bold text-[var(--text-primary)]">
                 {t.cityChatTitle(cityName)}
               </h2>
@@ -111,7 +332,9 @@ export function ChatDrawer({
               aria-label={t.refresh}
               className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+              />
             </button>
             <button
               type="button"
@@ -151,29 +374,159 @@ export function ChatDrawer({
                 return (
                   <li key={msg.id} className="px-4 py-3">
                     <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onInspectUser?.(msg.authorUsername)}
+                          className="truncate text-left text-xs font-bold text-[var(--text-primary)] hover:text-[#2563EB]"
+                        >
+                          @{msg.authorUsername}
+                          {isMe ? " (you)" : ""}
+                        </button>
+                        <span
+                          className="shrink-0 text-[10px] font-semibold"
+                          style={{ color: getTierColor(msg.authorTier) }}
+                        >
+                          {t.tiers[msg.authorTier] ?? msg.authorTier}
+                        </span>
+                      </div>
+                      {token && !isTrialExpired && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplyTo({
+                              id: msg.id,
+                              username: msg.authorUsername,
+                              text:
+                                msg.message ||
+                                (msg.sharedPin
+                                  ? `${msg.sharedPin.fromPlace} - ${msg.sharedPin.toPlace}`
+                                  : msg.sharedLocation
+                                    ? msg.sharedLocation.label
+                                    : "[Photo]"),
+                            });
+                            inputRef.current?.focus();
+                          }}
+                          aria-label={t.replyAction}
+                          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[#2563EB]"
+                        >
+                          <Reply className="h-3 w-3" />
+                          <span>{t.replyAction}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Quoted reply bar */}
+                    {msg.replyTo && (
+                      <div className="mt-1.5 rounded-r-md border-l-2 border-[#3B82F6] bg-[var(--bg-card)] px-2.5 py-1 text-[11px]">
+                        <div className="font-bold text-[#2563EB] dark:text-[#60A5FA]">
+                          @{msg.replyTo.username}
+                        </div>
+                        <div className="truncate text-[var(--text-secondary)]">
+                          {msg.replyTo.text}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Message text */}
+                    {msg.message && (
+                      <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--text-primary)]">
+                        {renderMessageWithMentions(msg.message)}
+                      </p>
+                    )}
+
+                    {/* Image attachment */}
+                    {msg.imageDataUrl && (
+                      <div className="mt-2 overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)]">
+                        <img
+                          src={msg.imageDataUrl}
+                          alt="Chat attachment"
+                          className="max-h-56 w-full object-cover"
+                        />
+                      </div>
+                    )}
+
+                    {/* Shared Location card */}
+                    {msg.sharedLocation && (
                       <button
                         type="button"
-                        onClick={() => onInspectUser?.(msg.authorUsername)}
-                        className="text-left text-xs font-bold text-[var(--text-primary)] hover:text-[var(--minibus-cobalt)]"
+                        onClick={() => {
+                          onJumpToPin?.(
+                            "",
+                            msg.sharedLocation!.lat,
+                            msg.sharedLocation!.lng
+                          );
+                          onClose();
+                        }}
+                        className="mt-2 flex w-full items-center justify-between gap-2 rounded-lg border border-[#3B82F6]/35 bg-[#3B82F6]/10 px-2.5 py-2 text-left text-xs hover:bg-[#3B82F6]/15"
                       >
-                        @{msg.authorUsername}
-                        {isMe ? " (you)" : ""}
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Navigation className="h-3.5 w-3.5 shrink-0 text-[#2563EB]" />
+                          <div className="min-w-0">
+                            <div className="truncate font-bold text-[var(--text-primary)]">
+                              {msg.sharedLocation.label}
+                            </div>
+                            <div className="tabular-nums text-[10px] text-[var(--text-muted)]">
+                              {msg.sharedLocation.lat.toFixed(4)},{" "}
+                              {msg.sharedLocation.lng.toFixed(4)}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-[10px] font-bold text-[#2563EB]">
+                          {t.viewPinOnMap}
+                        </span>
                       </button>
-                      <span
-                        className="text-[10px] font-semibold"
-                        style={{ color: getTierColor(msg.authorTier) }}
+                    )}
+
+                    {/* Shared Transit Pin card */}
+                    {msg.sharedPin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onJumpToPin?.(msg.sharedPin!.id);
+                          onClose();
+                        }}
+                        className="mt-2 flex w-full items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-2 text-left text-xs hover:border-[#3B82F6]"
                       >
-                        {t.tiers[msg.authorTier] ?? msg.authorTier}
-                      </span>
-                    </div>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--text-primary)]">
-                      {msg.message}
-                    </p>
-                    {msg.pinSummary && (
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#2563EB]" />
+                            <span className="truncate font-bold text-[var(--text-primary)]">
+                              {msg.sharedPin.fromPlace} to{" "}
+                              {msg.sharedPin.toPlace}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
+                            <span
+                              className="font-semibold"
+                              style={{
+                                color:
+                                  TRANSPORT_META[msg.sharedPin.transportType]
+                                    ?.color ?? "#2563EB",
+                              }}
+                            >
+                              {t.transport[msg.sharedPin.transportType]
+                                ?.shortLabel ?? msg.sharedPin.transportType}
+                            </span>
+                            {msg.sharedPin.fareLabel && (
+                              <span className="tabular-nums font-bold text-[var(--anbessa-amber)]">
+                                {msg.sharedPin.fareLabel}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-[10px] font-bold text-[#2563EB]">
+                          {t.viewPinOnMap}
+                        </span>
+                      </button>
+                    )}
+
+                    {msg.pinSummary && !msg.sharedPin && (
                       <div className="mt-1.5 break-words rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-[11px] text-[var(--text-secondary)]">
                         {msg.pinSummary}
                       </div>
                     )}
+
                     <div className="tabular-nums mt-1 text-[10px] text-[var(--text-muted)]">
                       {formatPinTimestamp(msg.createdAt, lang, useEthCalendar)}
                     </div>
@@ -184,13 +537,14 @@ export function ChatDrawer({
           )}
         </div>
 
-        {/* Compose bar */}
-        <div className="border-t border-[var(--border-hairline)] bg-[var(--bg-card)] p-3">
+        {/* Compose / Lock Footer */}
+        <div className="relative border-t border-[var(--border-hairline)] bg-[var(--bg-card)] p-3">
           {error && (
             <p className="mb-2 rounded border border-[var(--signal-crimson)]/40 bg-[var(--signal-crimson)]/10 px-2.5 py-1.5 text-[11px] font-medium text-[var(--signal-crimson)]">
               {error}
             </p>
           )}
+
           {!token ? (
             <button
               type="button"
@@ -198,30 +552,235 @@ export function ChatDrawer({
                 onClose();
                 onOpenAuth();
               }}
-              className="w-full rounded-lg bg-[var(--minibus-cobalt)] px-3 py-2 text-xs font-semibold text-white hover:opacity-90"
+              className="w-full rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1D4ED8]"
             >
               {t.signInToChat}
             </button>
+          ) : isTrialExpired ? (
+            <div className="rounded-xl border border-[#3B82F6]/40 bg-[#3B82F6]/10 p-3.5">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--text-primary)]">
+                <Lock className="h-4 w-4 text-[#2563EB]" />
+                <span>{t.chatTrialEndedTitle}</span>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                {t.chatTrialEndedBody}
+              </p>
+              {onStartProCheckout && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onStartProCheckout();
+                  }}
+                  className="mt-2.5 w-full rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-bold text-white hover:bg-[#1D4ED8]"
+                >
+                  {t.unlockProChapaBtn}
+                </button>
+              )}
+            </div>
           ) : (
-            <form onSubmit={handleSend} className="flex items-center gap-2">
-              <input
-                type="text"
-                maxLength={280}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder={t.chatPlaceholder(cityName)}
-                className="min-w-0 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={sending || !draft.trim()}
-                aria-label={t.sendMessage}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--minibus-cobalt)] px-3 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
-              >
-                <Send className="h-3.5 w-3.5" />
-                <span>{sending ? "..." : t.sendMessage}</span>
-              </button>
-            </form>
+            <div className="space-y-2">
+              {/* @Mention autocomplete dropdown (Followed users only) */}
+              {mentionQuery !== null && (
+                <div className="absolute bottom-full left-3 right-3 mb-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-lg">
+                  {mentionCandidates.length === 0 ? (
+                    <div className="px-2.5 py-1.5 text-[11px] text-[var(--text-muted)]">
+                      {t.noFollowedToMention}
+                    </div>
+                  ) : (
+                    <ul className="divide-y divide-[var(--border-hairline)]">
+                      {mentionCandidates.map((u) => (
+                        <li key={u}>
+                          <button
+                            type="button"
+                            onClick={() => handleInsertMention(u)}
+                            className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-card)] hover:text-[#2563EB]"
+                          >
+                            <span>@{u}</span>
+                            <span className="text-[10px] text-[var(--text-muted)]">
+                              {t.following}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {/* Share Pin inline picker */}
+              {pinPickerOpen && (
+                <div className="max-h-40 overflow-y-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2">
+                  <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-[var(--text-primary)]">
+                    <span>{t.selectPinToShare}</span>
+                    <button
+                      type="button"
+                      onClick={() => setPinPickerOpen(false)}
+                      className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="space-y-1">
+                    {nearbyPins.slice(0, 10).map((pin) => (
+                      <button
+                        key={pin.id}
+                        type="button"
+                        onClick={() => {
+                          setSharedPin(pin);
+                          setPinPickerOpen(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 text-left text-[11px] hover:border-[#3B82F6]"
+                      >
+                        <span className="truncate font-semibold text-[var(--text-primary)]">
+                          {pin.fromPlace} - {pin.toPlace}
+                        </span>
+                        <span className="shrink-0 font-medium text-[#2563EB]">
+                          {formatFareEtb(pin.fareMinEtb, pin.fareMaxEtb) ??
+                            t.transport[pin.transportType].shortLabel}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Active reply / attachment previews */}
+              {replyTo && (
+                <div className="flex items-center justify-between gap-2 rounded-r-lg border-l-2 border-[#3B82F6] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px]">
+                  <div className="min-w-0">
+                    <div className="font-bold text-[#2563EB]">
+                      {t.replyingTo(replyTo.username)}
+                    </div>
+                    <div className="truncate text-[var(--text-secondary)]">
+                      {replyTo.text}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReplyTo(null)}
+                    aria-label={t.cancel}
+                    className="shrink-0 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {imageDataUrl && (
+                <div className="relative inline-block overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                  <img
+                    src={imageDataUrl}
+                    alt="Preview"
+                    className="h-20 w-28 object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setImageDataUrl(null)}
+                    aria-label={t.removePhotoLabel}
+                    className="absolute right-1 top-1 rounded-full bg-black/70 p-0.5 text-white"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              )}
+
+              {sharedLocation && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-[#3B82F6]/35 bg-[#3B82F6]/10 px-2.5 py-1.5 text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 truncate font-semibold text-[var(--text-primary)]">
+                    <Navigation className="h-3.5 w-3.5 shrink-0 text-[#2563EB]" />
+                    <span className="truncate">{sharedLocation.label}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSharedLocation(null)}
+                    aria-label={t.cancel}
+                    className="shrink-0 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {sharedPin && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 truncate font-semibold text-[var(--text-primary)]">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#2563EB]" />
+                    <span className="truncate">
+                      {sharedPin.fromPlace} - {sharedPin.toPlace}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSharedPin(null)}
+                    aria-label={t.cancel}
+                    className="shrink-0 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {/* Composer toolbar */}
+              <div className="flex items-center gap-1.5">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoSelect}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={compressingImg}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[#2563EB] disabled:opacity-50"
+                >
+                  <ImagePlus className="h-3.5 w-3.5 text-[#3B82F6]" />
+                  <span>
+                    {compressingImg ? t.photoCompressing : t.attachPhoto}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAttachLocation}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[#2563EB]"
+                >
+                  <Navigation className="h-3.5 w-3.5 text-[#3B82F6]" />
+                  <span>{t.shareLocationBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPinPickerOpen((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[#2563EB]"
+                >
+                  <MapPin className="h-3.5 w-3.5 text-[#3B82F6]" />
+                  <span>{t.sharePinBtn}</span>
+                </button>
+              </div>
+
+              {/* Text input + Send */}
+              <form onSubmit={handleSend} className="flex items-center gap-2">
+                <input
+                  ref={inputRef}
+                  type="text"
+                  maxLength={280}
+                  value={draft}
+                  onChange={(e) => handleDraftChange(e.target.value)}
+                  placeholder={t.chatPlaceholder(cityName)}
+                  className="min-w-0 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#2563EB] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!canSend}
+                  aria-label={t.sendMessage}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1D4ED8] disabled:opacity-50"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span>{sending ? "..." : t.sendMessage}</span>
+                </button>
+              </form>
+            </div>
           )}
         </div>
       </div>

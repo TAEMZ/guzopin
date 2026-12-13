@@ -225,6 +225,23 @@ class AppStrings {
     }
   }
 
+  // Phase 4 strings
+  String get onboardingSkip => isAm ? 'ዝለል' : 'Skip';
+  String get onboardingNext => isAm ? 'ቀጥል' : 'Next';
+  String get onboardingGetStarted => isAm ? 'ጀምር' : 'Get Started';
+  String get trialEndedTitle => isAm ? 'የ14 ቀን ነጻ ሙከራ አልቋል' : '14-Day Trial Ended';
+  String get upgradeProChapa =>
+      isAm ? 'ወደ 1-ዓመት Pro አሻሽል (Chapa 199 ብር)' : 'Upgrade to 1-Year Pro (199 ETB)';
+  String get replyAction => isAm ? 'መልስ' : 'Reply';
+  String get replyingTo => isAm ? 'ለዚህ መልስ' : 'Replying to';
+  String get shareLocation => isAm ? 'ቦታ አጋራ' : 'Share Location';
+  String get sharePin => isAm ? 'ቦታ ምረጥ' : 'Share Pin';
+  String get shareInChat => isAm ? 'በውይይት አጋራ' : 'Share in Chat';
+  String get copyLink => isAm ? 'ሊንክ ቅዳ' : 'Copy Link';
+  String get linkCopied => isAm ? 'ሊንክ ተቀድቷል' : 'Pin link copied';
+  String get followedMentionsOnly =>
+      isAm ? 'የሚከተሏቸውን ተጠቃሚዎች ይጥቀሱ' : 'Mention followed commuters';
+
   String ethiopianMonth(int month) {
     const enMonths = [
       'Meskerem',

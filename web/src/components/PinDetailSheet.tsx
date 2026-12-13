@@ -10,7 +10,9 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Link2,
   MapPin,
+  MessageSquare,
   Moon,
   Navigation,
   Plus,
@@ -79,6 +81,7 @@ interface PinDetailSheetProps {
   onDeleteCommute?: (id: string) => Promise<void>;
   onOpenQuickPost: (prefillPin?: PinDTO) => void;
   onInspectUser?: (username: string) => void;
+  onShareInChat?: (pin: PinDTO) => void;
   onNotify?: (message: string) => void;
 }
 
@@ -399,6 +402,7 @@ export function PinDetailSheet({
   onDeleteCommute,
   onOpenQuickPost,
   onInspectUser,
+  onShareInChat,
   onNotify,
 }: PinDetailSheetProps) {
   const t = getStrings(lang);
@@ -501,6 +505,21 @@ export function PinDetailSheet({
       await onToggleFollowRoute(fromPlace, toPlace);
     } finally {
       setFollowBusy(null);
+    }
+  };
+
+  const handleCopyPinLink = async (pin: PinDTO) => {
+    const shareUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/?pin=${encodeURIComponent(pin.id)}`
+        : `https://guzopin.app/?pin=${encodeURIComponent(pin.id)}`;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl);
+        onNotify?.(t.linkCopiedToast);
+      }
+    } catch {
+      // Ignore clipboard failure
     }
   };
 
@@ -642,8 +661,8 @@ export function PinDetailSheet({
       <div className="flex-1 overflow-y-auto">
         {selectedPin ? (
           <div className="p-4">
-            {/* Mobile back button + Share button */}
-            <div className="mb-3 flex items-center justify-between gap-2">
+            {/* Mobile back button + Share / Copy Link / Share in Chat buttons */}
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => onSelectPin(null)}
@@ -652,14 +671,34 @@ export function PinDetailSheet({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 {t.backToList}
               </button>
-              <button
-                type="button"
-                onClick={() => handleSharePin(selectedPin)}
-                className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-              >
-                <Share2 className="h-3.5 w-3.5 text-[var(--minibus-cobalt)]" />
-                <span>{t.shareSpot}</span>
-              </button>
+              <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleCopyPinLink(selectedPin)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <Link2 className="h-3.5 w-3.5 text-[#3B82F6]" />
+                  <span>{t.copyLinkBtn}</span>
+                </button>
+                {onShareInChat && (
+                  <button
+                    type="button"
+                    onClick={() => onShareInChat(selectedPin)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#3B82F6]/35 bg-[#3B82F6]/10 px-2 py-1 text-xs font-semibold text-[#2563EB] hover:bg-[#3B82F6]/20"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    <span>{t.shareInChatBtn}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleSharePin(selectedPin)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <Share2 className="h-3.5 w-3.5 text-[var(--minibus-cobalt)]" />
+                  <span>{t.shareSpot}</span>
+                </button>
+              </div>
             </div>
 
             {/* Badges row */}

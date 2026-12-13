@@ -1,7 +1,11 @@
 import type {
   AppLang,
   AppReleaseInfo,
+  ChatAccessInfo,
   ChatMessageDTO,
+  ChatReplySnippet,
+  ChatSharedLocation,
+  ChatSharedPin,
   CityDTO,
   FareEstimateDTO,
   FareVerdict,
@@ -14,25 +18,37 @@ import type {
   ReactionType,
   RouteSuggestionResult,
   SavedCommuteDTO,
+  SubscriptionCheckoutResponse,
+  SubscriptionVerifyResponse,
   TimeWindow,
   TransferRouteDTO,
   TransportType,
+  UserPlan,
   WeatherTag,
 } from "./types";
 
 export type {
+  ChatAccessInfo,
+  ChatReplySnippet,
+  ChatSharedLocation,
+  ChatSharedPin,
   FareVerdict,
   QueueStatus,
   SavedCommuteDTO,
+  SubscriptionCheckoutResponse,
+  SubscriptionVerifyResponse,
   TransferRouteDTO,
+  UserPlan,
   WeatherTag,
 };
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -65,7 +81,8 @@ async function requestJson<T>(
         : typeof data.message === "string"
           ? data.message
           : `Request failed (${res.status})`;
-    throw new ApiError(msg, res.status);
+    const code = typeof data.code === "string" ? data.code : undefined;
+    throw new ApiError(msg, res.status, code);
   }
 
   return data as unknown as T;
@@ -345,27 +362,49 @@ export function markNotificationsRead(
   );
 }
 
+export interface ChatMessagesResponse {
+  messages: ChatMessageDTO[];
+  count: number;
+  citySlug: string;
+  chatAccess?: ChatAccessInfo;
+}
+
 export function fetchChatMessages(
   city: string,
-  limit = 40
-): Promise<{ messages: ChatMessageDTO[]; count: number; citySlug: string }> {
+  limit = 40,
+  token?: string | null
+): Promise<ChatMessagesResponse> {
   const qs = new URLSearchParams({
     city: city.trim(),
     limit: String(limit),
   });
-  return requestJson<{
-    messages: ChatMessageDTO[];
-    count: number;
-    citySlug: string;
-  }>(`/api/chat?${qs.toString()}`);
+  return requestJson<ChatMessagesResponse>(
+    `/api/chat?${qs.toString()}`,
+    {},
+    token
+  );
+}
+
+export interface PostChatOptions {
+  pinId?: string | null;
+  sharedPinId?: string | null;
+  replyToId?: string | null;
+  imageDataUrl?: string | null;
+  mentions?: string[];
+  sharedLocation?: ChatSharedLocation | null;
 }
 
 export function postChatMessage(
   city: string,
   message: string,
   token: string,
-  pinId?: string | null
+  pinIdOrOptions?: string | null | PostChatOptions
 ): Promise<{ message: ChatMessageDTO }> {
+  const opts: PostChatOptions =
+    typeof pinIdOrOptions === "string"
+      ? { pinId: pinIdOrOptions }
+      : pinIdOrOptions ?? {};
+
   return requestJson<{ message: ChatMessageDTO }>(
     "/api/chat",
     {
@@ -373,8 +412,42 @@ export function postChatMessage(
       body: JSON.stringify({
         citySlug: city.trim(),
         message,
-        pinId: pinId ?? null,
+        pinId: opts.pinId ?? null,
+        ...(opts.sharedPinId ? { sharedPinId: opts.sharedPinId } : {}),
+        ...(opts.replyToId ? { replyToId: opts.replyToId } : {}),
+        ...(opts.imageDataUrl ? { imageDataUrl: opts.imageDataUrl } : {}),
+        ...(opts.mentions && opts.mentions.length > 0
+          ? { mentions: opts.mentions }
+          : {}),
+        ...(opts.sharedLocation ? { sharedLocation: opts.sharedLocation } : {}),
       }),
+    },
+    token
+  );
+}
+
+export function startProCheckout(
+  token: string
+): Promise<SubscriptionCheckoutResponse> {
+  return requestJson<SubscriptionCheckoutResponse>(
+    "/api/subscription/checkout",
+    {
+      method: "POST",
+      body: JSON.stringify({}),
+    },
+    token
+  );
+}
+
+export function verifyProSubscription(
+  txRef: string,
+  token?: string | null
+): Promise<SubscriptionVerifyResponse> {
+  return requestJson<SubscriptionVerifyResponse>(
+    "/api/subscription/verify",
+    {
+      method: "POST",
+      body: JSON.stringify({ txRef }),
     },
     token
   );

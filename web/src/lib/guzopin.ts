@@ -1,11 +1,19 @@
 import { Filter, ObjectId } from "mongodb";
 import { getDb } from "./mongodb";
-import { UserDoc, hashDeviceToken, toPublicUser } from "./auth";
+import {
+  UserDoc,
+  hashDeviceToken,
+  resolveUserTrialAndPlan,
+  toPublicUser,
+} from "./auth";
 import { HttpError } from "./errors";
 import { ETHIOPIAN_HUBS } from "./geocode";
 import { findNearestCity, getCityByNameOrSlug, getCityBySlug } from "./cities";
 import {
   ChatMessageDTO,
+  ChatReplySnippet,
+  ChatSharedLocation,
+  ChatSharedPin,
   FareEstimateDTO,
   FareVerdict,
   LiveAlertType,
@@ -170,6 +178,11 @@ interface ChatMessageDoc {
   message: string;
   pinId?: string | null;
   pinSummary?: string | null;
+  imageDataUrl?: string | null;
+  mentions?: string[];
+  replyTo?: ChatReplySnippet | null;
+  sharedLocation?: ChatSharedLocation | null;
+  sharedPin?: ChatSharedPin | null;
   createdAt: Date;
   expireAt: Date;
 }
@@ -1794,9 +1807,10 @@ export async function createPin(
     throw err;
   }
 
-  await db.collection<UserDoc>("users").updateOne(
-    { username: authorUser.username },
-    { $inc: { "stats.pinsCreated": 1 }, $set: { updatedAt: now } }
+  await applyTrustAndPointsUpdate(
+    authorUser.username,
+    { pinsCreatedDelta: 1, trustDelta: 3, pointsDelta: 2 },
+    now
   );
 
   // Fan out notifications to followers of authorUsername and route fromKey->toKey
@@ -1853,6 +1867,91 @@ export async function createPin(
   }
   const [dto] = await hydratePins([created], authorUser.username);
   return dto;
+}
+
+export function computeTrustScore(
+  stats: { pinsCreated: number; likesReceived: number; dislikesReceived: number },
+  isProActive: boolean,
+  baseScore = 50
+): number {
+  const raw =
+    baseScore +
+    (stats.pinsCreated ?? 0) * 3 +
+    (stats.likesReceived ?? 0) * 2 -
+    (stats.dislikesReceived ?? 0) * 3 +
+    (isProActive ? 25 : 0);
+  return Math.max(0, raw);
+}
+
+const TIER_SWITCH_EXPR = {
+  $switch: {
+    branches: [
+      { case: { $gte: ["$trustScore", 250] }, then: "City Navigator" },
+      { case: { $gte: ["$trustScore", 100] }, then: "Trusted Guide" },
+      { case: { $gte: ["$trustScore", 60] }, then: "Regular" },
+    ],
+    default: "New Commuter",
+  },
+};
+
+export async function applyTrustAndPointsUpdate(
+  username: string,
+  delta: {
+    trustDelta?: number;
+    pinsCreatedDelta?: number;
+    likesDelta?: number;
+    dislikesDelta?: number;
+    pointsDelta?: number;
+  },
+  now = new Date()
+): Promise<void> {
+  const trustDelta = delta.trustDelta ?? 0;
+  const pinsDelta = delta.pinsCreatedDelta ?? 0;
+  const likesDelta = delta.likesDelta ?? 0;
+  const dislikesDelta = delta.dislikesDelta ?? 0;
+  const pointsDelta = delta.pointsDelta ?? 0;
+
+  if (
+    trustDelta === 0 &&
+    pinsDelta === 0 &&
+    likesDelta === 0 &&
+    dislikesDelta === 0 &&
+    pointsDelta === 0
+  ) {
+    return;
+  }
+
+  const db = await getDb();
+  await db.collection<UserDoc>("users").updateOne(
+    { username },
+    [
+      {
+        $set: {
+          "stats.pinsCreated": {
+            $max: [0, { $add: [{ $ifNull: ["$stats.pinsCreated", 0] }, pinsDelta] }],
+          },
+          "stats.likesReceived": {
+            $max: [0, { $add: [{ $ifNull: ["$stats.likesReceived", 0] }, likesDelta] }],
+          },
+          "stats.dislikesReceived": {
+            $max: [0, { $add: [{ $ifNull: ["$stats.dislikesReceived", 0] }, dislikesDelta] }],
+          },
+          points: {
+            $max: [0, { $add: [{ $ifNull: ["$points", 0] }, pointsDelta] }],
+          },
+          trustScore: {
+            $max: [0, { $add: [{ $ifNull: ["$trustScore", 50] }, trustDelta] }],
+          },
+          updatedAt: now,
+        },
+      },
+      {
+        $set: {
+          tier: TIER_SWITCH_EXPR,
+        },
+      },
+    ]
+  );
 }
 
 function reactionContrib(type: ReactionType | null | undefined): {
@@ -2035,79 +2134,36 @@ export async function reactToPin(
     }
   }
 
-  if (trustDelta !== 0 || likesDelta !== 0 || dislikesDelta !== 0) {
-    await db.collection<UserDoc>("users").updateOne(
-      { username: pin.authorUsername },
-      [
-        {
-          $set: {
-            "stats.likesReceived": {
-              $max: [0, { $add: ["$stats.likesReceived", likesDelta] }],
-            },
-            "stats.dislikesReceived": {
-              $max: [0, { $add: ["$stats.dislikesReceived", dislikesDelta] }],
-            },
-            trustScore: {
-              $max: [0, { $add: ["$trustScore", trustDelta] }],
-            },
-            updatedAt: now,
-          },
-        },
-        {
-          $set: {
-            tier: {
-              $switch: {
-                branches: [
-                  {
-                    case: { $gte: ["$trustScore", 250] },
-                    then: "City Navigator",
-                  },
-                  {
-                    case: { $gte: ["$trustScore", 100] },
-                    then: "Trusted Guide",
-                  },
-                  { case: { $gte: ["$trustScore", 60] }, then: "Regular" },
-                ],
-                default: "New Commuter",
-              },
-            },
-          },
-        },
-      ]
+  const crossedTenLikesMilestone =
+    likesDelta > 0 &&
+    pin.likesCount < 10 &&
+    (updatedPin?.likesCount ?? pin.likesCount) >= 10;
+  const authorPointsDelta =
+    (likesDelta > 0 ? likesDelta : 0) + (crossedTenLikesMilestone ? 10 : 0);
+
+  if (
+    trustDelta !== 0 ||
+    likesDelta !== 0 ||
+    dislikesDelta !== 0 ||
+    authorPointsDelta !== 0
+  ) {
+    await applyTrustAndPointsUpdate(
+      pin.authorUsername,
+      {
+        trustDelta,
+        likesDelta,
+        dislikesDelta,
+        pointsDelta: authorPointsDelta,
+      },
+      now
     );
   }
 
   if (isStaleConfirm) {
-    await db.collection<UserDoc>("users").updateOne(
-      { username: user.username },
-      [
-        {
-          $set: {
-            trustScore: { $add: ["$trustScore", 3] },
-            updatedAt: now,
-          },
-        },
-        {
-          $set: {
-            tier: {
-              $switch: {
-                branches: [
-                  {
-                    case: { $gte: ["$trustScore", 250] },
-                    then: "City Navigator",
-                  },
-                  {
-                    case: { $gte: ["$trustScore", 100] },
-                    then: "Trusted Guide",
-                  },
-                  { case: { $gte: ["$trustScore", 60] }, then: "Regular" },
-                ],
-                default: "New Commuter",
-              },
-            },
-          },
-        },
-      ]
+    await applyTrustAndPointsUpdate(
+      user.username,
+      { trustDelta: 3, pointsDelta: 5 },
+      now
     );
   }
 
@@ -2532,6 +2588,25 @@ export async function getUserProfile(
   };
 }
 
+function toChatMessageDTO(d: ChatMessageDoc): ChatMessageDTO {
+  return {
+    id: String(d._id),
+    citySlug: d.citySlug,
+    authorUsername: d.authorUsername,
+    authorTier: d.authorTier,
+    message: d.message,
+    pinId: d.pinId ?? null,
+    pinSummary: d.pinSummary ?? null,
+    ...(d.imageDataUrl ? { imageDataUrl: d.imageDataUrl } : {}),
+    ...(d.mentions && d.mentions.length > 0 ? { mentions: d.mentions } : {}),
+    ...(d.replyTo ? { replyTo: d.replyTo } : {}),
+    ...(d.sharedLocation ? { sharedLocation: d.sharedLocation } : {}),
+    ...(d.sharedPin ? { sharedPin: d.sharedPin } : {}),
+    createdAt: d.createdAt.toISOString(),
+    expireAt: d.expireAt.toISOString(),
+  };
+}
+
 export async function listChatMessages(
   citySlug: string,
   limit = 40
@@ -2553,40 +2628,100 @@ export async function listChatMessages(
     .limit(safeLimit)
     .toArray();
 
-  return docs.reverse().map((d) => ({
-    id: String(d._id),
-    citySlug: d.citySlug,
-    authorUsername: d.authorUsername,
-    authorTier: d.authorTier,
-    message: d.message,
-    pinId: d.pinId ?? null,
-    pinSummary: d.pinSummary ?? null,
-    createdAt: d.createdAt.toISOString(),
-    expireAt: d.expireAt.toISOString(),
-  }));
+  return docs.reverse().map(toChatMessageDTO);
+}
+
+export interface PostChatMessageOptions {
+  pinId?: string | null;
+  sharedPinId?: string | null;
+  replyToId?: string | null;
+  imageDataUrl?: string | null;
+  mentions?: string[];
+  sharedLocation?: { lat: number; lng: number; label: string } | null;
+}
+
+function formatPinFareLabel(pin: PinDoc): string | null {
+  if (typeof pin.fareMinEtb === "number" && typeof pin.fareMaxEtb === "number") {
+    return pin.fareMinEtb === pin.fareMaxEtb
+      ? `${pin.fareMinEtb} ETB`
+      : `${pin.fareMinEtb}-${pin.fareMaxEtb} ETB`;
+  }
+  if (typeof pin.fareMinEtb === "number") return `${pin.fareMinEtb} ETB`;
+  if (typeof pin.fareMaxEtb === "number") return `${pin.fareMaxEtb} ETB`;
+  return null;
 }
 
 export async function postChatMessage(
   user: UserDoc,
   citySlug: string,
   rawMessage: string,
-  pinId?: string | null
+  pinIdOrOptions?: string | null | PostChatMessageOptions
 ): Promise<ChatMessageDTO> {
   await ensureSeeded();
+
+  const now = new Date();
+  const access = resolveUserTrialAndPlan(user, now);
+  if (!access.unlocked) {
+    throw new HttpError(
+      403,
+      "14-day chat trial ended. Upgrade to 1-Year Pro to unlock chat.",
+      "CHAT_LOCKED"
+    );
+  }
 
   const city = getCityByNameOrSlug(citySlug || "addis-ababa");
   if (!city) {
     throw new HttpError(400, `Unknown city: ${citySlug}`);
   }
 
-  const message = rawMessage?.trim();
-  if (!message || message.length > 280) {
-    throw new HttpError(400, "Message must be between 1 and 280 characters");
+  const opts: PostChatMessageOptions =
+    typeof pinIdOrOptions === "string"
+      ? { pinId: pinIdOrOptions }
+      : pinIdOrOptions ?? {};
+
+  const message = (rawMessage ?? "").trim();
+  if (message.length > 280) {
+    throw new HttpError(400, "Message must be at most 280 characters");
+  }
+
+  // Validate optional imageDataUrl
+  let cleanImageDataUrl: string | null = null;
+  if (typeof opts.imageDataUrl === "string" && opts.imageDataUrl.trim().length > 0) {
+    const trimmed = opts.imageDataUrl.trim();
+    if (trimmed.length > MAX_PHOTO_DATA_URL_LENGTH || !PHOTO_DATA_URL_RE.test(trimmed)) {
+      throw new HttpError(
+        400,
+        "Invalid imageDataUrl: must be a compressed jpeg/png/webp base64 data URL under 260KB"
+      );
+    }
+    cleanImageDataUrl = trimmed;
+  }
+
+  // Validate optional sharedLocation
+  let cleanSharedLocation: ChatSharedLocation | null = null;
+  if (opts.sharedLocation) {
+    const lat = Number(opts.sharedLocation.lat);
+    const lng = Number(opts.sharedLocation.lng);
+    const label = String(opts.sharedLocation.label ?? "").trim().slice(0, 120);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      throw new HttpError(400, "Invalid sharedLocation coordinates");
+    }
+    cleanSharedLocation = {
+      lat,
+      lng,
+      label: label || `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+    };
   }
 
   const db = await getDb();
   const chatCol = db.collection<ChatMessageDoc>("chat_messages");
-  const now = new Date();
 
   const recent = await chatCol.findOne({
     authorUsername: user.username,
@@ -2596,16 +2731,85 @@ export async function postChatMessage(
     throw new HttpError(429, "Please wait 3 seconds before sending another message");
   }
 
+  // Resolve optional shared pin
+  const targetPinId = opts.sharedPinId ?? opts.pinId ?? null;
   let resolvedPinId: string | null = null;
   let pinSummary: string | null = null;
-  if (pinId && ObjectId.isValid(pinId)) {
+  let sharedPin: ChatSharedPin | null = null;
+  if (targetPinId && ObjectId.isValid(targetPinId)) {
     const pin = await db.collection<PinDoc>("pins").findOne({
-      $and: [{ _id: new ObjectId(pinId) }, activePinFilter(now)],
+      $and: [{ _id: new ObjectId(targetPinId) }, activePinFilter(now)],
     });
     if (pin) {
       resolvedPinId = String(pin._id);
       pinSummary = `${pin.fromPlace} -> ${pin.toPlace} (${pin.landmark})`;
+      sharedPin = {
+        id: resolvedPinId,
+        fromPlace: pin.fromPlace,
+        toPlace: pin.toPlace,
+        transportType: pin.transportType,
+        fareLabel: formatPinFareLabel(pin),
+      };
     }
+  }
+
+  const hasAttachment = Boolean(cleanImageDataUrl || cleanSharedLocation || sharedPin);
+  if (!message && !hasAttachment) {
+    throw new HttpError(400, "Message must be between 1 and 280 characters");
+  }
+
+  // Resolve optional replyTo snippet
+  let replyTo: ChatReplySnippet | null = null;
+  if (opts.replyToId && ObjectId.isValid(opts.replyToId)) {
+    const parentMsg = await chatCol.findOne({
+      _id: new ObjectId(opts.replyToId),
+      expireAt: { $gt: now },
+    });
+    if (parentMsg) {
+      replyTo = {
+        id: String(parentMsg._id),
+        username: parentMsg.authorUsername,
+        text: parentMsg.message
+          ? parentMsg.message.slice(0, 140)
+          : parentMsg.imageDataUrl
+            ? "[Photo]"
+            : parentMsg.sharedLocation
+              ? `[Location: ${parentMsg.sharedLocation.label}]`
+              : "[Pin]",
+      };
+    }
+  }
+
+  // Validate mentions: user can ONLY mention users they follow
+  const candidateMentions = new Set<string>();
+  if (Array.isArray(opts.mentions)) {
+    for (const m of opts.mentions) {
+      const clean = String(m ?? "").trim().replace(/^@+/, "").toLowerCase();
+      if (/^[a-z0-9_]{3,24}$/.test(clean) && clean !== user.username) {
+        candidateMentions.add(clean);
+      }
+    }
+  }
+  for (const match of message.matchAll(/@([a-zA-Z0-9_]{3,24})/g)) {
+    const clean = match[1].toLowerCase();
+    if (clean !== user.username) {
+      candidateMentions.add(clean);
+    }
+  }
+
+  let validatedMentions: string[] = [];
+  if (candidateMentions.size > 0) {
+    const followDocs = await db
+      .collection<FollowDoc>("follows")
+      .find({
+        followerUsername: user.username,
+        targetType: "user",
+        targetValue: { $in: Array.from(candidateMentions).slice(0, 20) },
+      })
+      .toArray();
+    validatedMentions = Array.from(
+      new Set(followDocs.map((f) => f.targetValue))
+    ).slice(0, 10);
   }
 
   const expireAt = new Date(now.getTime() + CHAT_TTL_MS);
@@ -2616,22 +2820,17 @@ export async function postChatMessage(
     message,
     pinId: resolvedPinId,
     pinSummary,
+    ...(cleanImageDataUrl ? { imageDataUrl: cleanImageDataUrl } : {}),
+    ...(validatedMentions.length > 0 ? { mentions: validatedMentions } : {}),
+    ...(replyTo ? { replyTo } : {}),
+    ...(cleanSharedLocation ? { sharedLocation: cleanSharedLocation } : {}),
+    ...(sharedPin ? { sharedPin } : {}),
     createdAt: now,
     expireAt,
   };
 
   const res = await chatCol.insertOne(doc);
-  return {
-    id: String(res.insertedId),
-    citySlug: doc.citySlug,
-    authorUsername: doc.authorUsername,
-    authorTier: doc.authorTier,
-    message: doc.message,
-    pinId: doc.pinId,
-    pinSummary: doc.pinSummary,
-    createdAt: doc.createdAt.toISOString(),
-    expireAt: doc.expireAt.toISOString(),
-  };
+  return toChatMessageDTO({ ...doc, _id: res.insertedId });
 }
 
 export async function estimateCorridorFare(

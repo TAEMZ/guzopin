@@ -347,19 +347,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         currentCityName: _activeCity.name,
         inspectUsername: inspectUsername,
         onSelectPin: _focusPinOnMap,
-        onOpenChat: () {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => ChatScreen(
-                apiClient: widget.apiClient,
-                city: _activeCity,
-                lang: widget.lang,
-                ethCalendarEnabled: widget.ethCalendarEnabled,
-                onRequireAuth: _ensureAuthenticated,
-              ),
-            ),
-          );
-        },
+        onOpenChat: () => _openChat(),
         onCityChanged: (cityName) {
           final target = _cities.firstWhere(
             (c) => c.name.toLowerCase() == cityName.trim().toLowerCase(),
@@ -383,6 +371,35 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         },
       ),
     );
+  }
+
+  void _openChat({PinModel? initialSharedPin}) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatScreen(
+          apiClient: widget.apiClient,
+          city: _activeCity,
+          lang: widget.lang,
+          ethCalendarEnabled: widget.ethCalendarEnabled,
+          onRequireAuth: _ensureAuthenticated,
+          followedUsers: _followedUsers,
+          nearbyPins: _pins,
+          gpsLat: _gpsPosition?.latitude,
+          gpsLng: _gpsPosition?.longitude,
+          initialSharedPin: initialSharedPin,
+          onOpenPinById: _focusPinById,
+        ),
+      ),
+    );
+  }
+
+  void _focusPinById(String pinId) {
+    for (final p in _pins) {
+      if (p.id == pinId) {
+        _focusPinOnMap(p);
+        return;
+      }
+    }
   }
 
   void _focusPinOnMap(PinModel pin) {
@@ -655,6 +672,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           },
           onInspectUser: (username) =>
               _openOnboarding(inspectUsername: username),
+          onShareInChat: () => _openChat(initialSharedPin: currentPin),
           onFollowUser: () async {
             final authed = await _ensureAuthenticated();
             if (!authed) return;

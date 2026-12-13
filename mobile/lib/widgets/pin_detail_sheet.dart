@@ -21,6 +21,7 @@ class PinDetailSheet extends StatefulWidget {
   final ValueChanged<String>? onInspectUser;
   final VoidCallback? onFollowUser;
   final VoidCallback? onFollowRoute;
+  final VoidCallback? onShareInChat;
   final bool isFollowingUser;
   final bool isFollowingRoute;
   final AppLang lang;
@@ -35,6 +36,7 @@ class PinDetailSheet extends StatefulWidget {
     this.onInspectUser,
     this.onFollowUser,
     this.onFollowRoute,
+    this.onShareInChat,
     this.isFollowingUser = false,
     this.isFollowingRoute = false,
     this.lang = AppLang.en,
@@ -82,6 +84,19 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
       );
     } else {
       widget.onReact(type);
+    }
+  }
+
+  Future<void> _copyPinLink() async {
+    final strings = AppStrings.of(widget.lang);
+    final baseUrl =
+        widget.apiClient?.baseUrl ?? LocalCache.defaultApiBaseUrl;
+    final link = '$baseUrl/?pin=${Uri.encodeComponent(widget.pin.id)}';
+    await Clipboard.setData(ClipboardData(text: link));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(strings.linkCopied)),
+      );
     }
   }
 
@@ -640,6 +655,39 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                     ),
                   ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _copyPinLink,
+                    icon: const Icon(Icons.link_rounded, size: 16),
+                    label: Text(strings.copyLink),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: textColor,
+                      side: BorderSide(color: borderColor),
+                    ),
+                  ),
+                ),
+                if (widget.onShareInChat != null) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        widget.onShareInChat!();
+                      },
+                      icon: const Icon(Icons.forum_outlined, size: 16),
+                      label: Text(strings.shareInChat),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF2563EB),
+                        side: const BorderSide(color: Color(0xFF3B82F6)),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ],

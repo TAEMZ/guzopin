@@ -371,7 +371,7 @@ class GuzoPinApiClient {
   }
 
   /// GET /api/chat?city=<slug>&limit=<limit>
-  Future<List<ChatMessageModel>> getChatMessages({
+  Future<ChatMessagesResponse> fetchChatMessages({
     required String citySlug,
     int limit = 40,
   }) async {
@@ -381,19 +381,47 @@ class GuzoPinApiClient {
         'limit': limit.toString(),
       },
     );
-    final res = await _http.get(uri, headers: _headers()).timeout(timeout);
+    final res = await _http
+        .get(uri, headers: _headers(authenticated: true))
+        .timeout(timeout);
     final data = _decodeResponse(res);
-    final List<dynamic> rawList;
     if (data is List<dynamic>) {
-      rawList = data;
-    } else if (data is Map<String, dynamic>) {
-      rawList = (data['messages'] as List<dynamic>?) ?? const [];
-    } else {
-      rawList = const [];
+      final messages = data
+          .map((e) => ChatMessageModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+      return ChatMessagesResponse(
+        messages: messages,
+        chatAccess: const ChatAccessInfo(
+          unlocked: true,
+          reason: 'trial',
+          plan: UserPlan.free,
+        ),
+        count: messages.length,
+        citySlug: citySlug.trim(),
+      );
     }
-    return rawList
-        .map((e) => ChatMessageModel.fromJson(e as Map<String, dynamic>))
-        .toList();
+    if (data is Map<String, dynamic>) {
+      return ChatMessagesResponse.fromJson(data);
+    }
+    return ChatMessagesResponse(
+      messages: const [],
+      chatAccess: const ChatAccessInfo(
+        unlocked: false,
+        reason: 'unauthenticated',
+        plan: UserPlan.free,
+      ),
+      count: 0,
+      citySlug: citySlug.trim(),
+    );
+  }
+
+  /// GET /api/chat?city=<slug>&limit=<limit>
+  Future<List<ChatMessageModel>> getChatMessages({
+    required String citySlug,
+    int limit = 40,
+  }) async {
+    final resp = await fetchChatMessages(citySlug: citySlug, limit: limit);
+    return resp.messages;
   }
 
   /// POST /api/chat
@@ -401,6 +429,11 @@ class GuzoPinApiClient {
     required String citySlug,
     required String message,
     String? pinId,
+    String? sharedPinId,
+    String? replyToId,
+    String? imageDataUrl,
+    List<String>? mentions,
+    ChatSharedLocation? sharedLocation,
   }) async {
     final uri = Uri.parse('$baseUrl/api/chat');
     final res = await _http
@@ -411,12 +444,49 @@ class GuzoPinApiClient {
             'citySlug': citySlug.trim(),
             'message': message.trim(),
             if (pinId != null && pinId.isNotEmpty) 'pinId': pinId,
+            if (sharedPinId != null && sharedPinId.isNotEmpty)
+              'sharedPinId': sharedPinId,
+            if (replyToId != null && replyToId.isNotEmpty)
+              'replyToId': replyToId,
+            if (imageDataUrl != null && imageDataUrl.isNotEmpty)
+              'imageDataUrl': imageDataUrl,
+            if (mentions != null && mentions.isNotEmpty) 'mentions': mentions,
+            if (sharedLocation != null)
+              'sharedLocation': sharedLocation.toJson(),
           }),
         )
         .timeout(timeout);
     final data = _decodeResponse(res) as Map<String, dynamic>;
     final msgJson = (data['message'] as Map<String, dynamic>?) ?? data;
     return ChatMessageModel.fromJson(msgJson);
+  }
+
+  /// POST /api/subscription/checkout
+  Future<SubscriptionCheckoutResult> startProCheckout() async {
+    final uri = Uri.parse('$baseUrl/api/subscription/checkout');
+    final res = await _http
+        .post(
+          uri,
+          headers: _headers(authenticated: true),
+          body: jsonEncode(const <String, dynamic>{}),
+        )
+        .timeout(timeout);
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    return SubscriptionCheckoutResult.fromJson(data);
+  }
+
+  /// POST /api/subscription/verify
+  Future<SubscriptionVerifyResult> verifyProSubscription(String txRef) async {
+    final uri = Uri.parse('$baseUrl/api/subscription/verify');
+    final res = await _http
+        .post(
+          uri,
+          headers: _headers(authenticated: true),
+          body: jsonEncode({'txRef': txRef.trim()}),
+        )
+        .timeout(timeout);
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    return SubscriptionVerifyResult.fromJson(data);
   }
 
   /// GET /api/fares/estimate

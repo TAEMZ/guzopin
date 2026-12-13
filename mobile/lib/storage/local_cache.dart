@@ -22,6 +22,7 @@ class LocalCache {
   static const String _keyPinHereDismissed = 'guzopin_pin_here_dismissed';
   static const String _keySelectedCitySlug = 'guzopin_selected_city_slug';
   static const String _keyCityPackPrefix = 'guzopin_city_pack_';
+  static const String _keyOnboardingSeen = 'guzopin_onboarding_seen';
 
   final SharedPreferences _prefs;
 
@@ -121,6 +122,14 @@ class LocalCache {
 
   Future<void> setPinHerePromptDismissed(bool dismissed) async {
     await _prefs.setBool(_keyPinHereDismissed, dismissed);
+  }
+
+  bool isOnboardingSeen() {
+    return _prefs.getBool(_keyOnboardingSeen) ?? false;
+  }
+
+  Future<void> setOnboardingSeen(bool seen) async {
+    await _prefs.setBool(_keyOnboardingSeen, seen);
   }
 
   String getSelectedCitySlug() {

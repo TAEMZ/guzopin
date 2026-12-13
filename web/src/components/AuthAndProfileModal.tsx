@@ -5,6 +5,8 @@ import {
   BellRing,
   Calendar,
   ChevronRight,
+  Compass,
+  Crown,
   Download,
   Eye,
   EyeOff,
@@ -58,6 +60,8 @@ interface AuthAndProfileModalProps {
   onInstallPwa: () => Promise<void>;
   onDownloadApk: () => Promise<void>;
   onOpenChat?: () => void;
+  onStartProCheckout?: () => void;
+  onOpenOnboarding?: () => void;
   onSelectCity?: (city: CityDTO) => void;
   onToggleFollowUser?: (username: string) => Promise<void>;
   onSelectPin?: (pin: PinDTO) => void;
@@ -87,6 +91,8 @@ export function AuthAndProfileModal({
   onInstallPwa,
   onDownloadApk,
   onOpenChat,
+  onStartProCheckout,
+  onOpenOnboarding,
   onSelectCity,
   onToggleFollowUser,
   onSelectPin,
@@ -200,6 +206,11 @@ export function AuthAndProfileModal({
         deviceToken: res.deviceToken || generatedToken,
         trustScore: res.user.trustScore,
         tier: res.user.tier,
+        plan: res.user.plan,
+        trialEndsAt: res.user.trialEndsAt,
+        proExpiresAt: res.user.proExpiresAt ?? null,
+        chatUnlocked: res.user.chatUnlocked,
+        points: res.user.points,
       };
       onAuthSuccess(nextAuth);
       onClose();
@@ -460,6 +471,83 @@ export function AuthAndProfileModal({
                   profile?.trustScore ?? auth.trustScore,
                   profile?.stats
                 )}
+
+                {/* Subscription Plan, Points, Trust & Upgrade */}
+                {(() => {
+                  const activePlan = profile?.plan ?? auth.plan ?? "free";
+                  const points = profile?.points ?? auth.points ?? 0;
+                  const trust = profile?.trustScore ?? auth.trustScore;
+                  const expiryIso =
+                    activePlan === "pro"
+                      ? (profile?.proExpiresAt ?? auth.proExpiresAt)
+                      : (profile?.trialEndsAt ?? auth.trialEndsAt);
+                  const daysLeft = expiryIso
+                    ? Math.max(
+                        0,
+                        Math.ceil(
+                          (new Date(expiryIso).getTime() - Date.now()) /
+                            (1000 * 60 * 60 * 24)
+                        )
+                      )
+                    : null;
+
+                  return (
+                    <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Crown
+                            className={`h-4 w-4 ${
+                              activePlan === "pro"
+                                ? "text-[#2563EB]"
+                                : "text-[var(--anbessa-amber)]"
+                            }`}
+                          />
+                          <span className="text-xs font-bold text-[var(--text-primary)]">
+                            {activePlan === "pro"
+                              ? t.planProBadge
+                              : t.planFreeTrialBadge}
+                          </span>
+                        </div>
+                        {daysLeft !== null && (
+                          <span
+                            className={`tabular-nums text-[11px] font-semibold ${
+                              daysLeft === 0
+                                ? "text-[var(--signal-crimson)]"
+                                : "text-[var(--text-muted)]"
+                            }`}
+                          >
+                            {daysLeft === 0
+                              ? t.trialEndedLabel
+                              : t.daysRemaining(daysLeft)}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-2.5 flex items-center gap-3 text-xs">
+                        <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+                          {t.trustLabel(trust)}
+                        </span>
+                        <span className="text-[var(--border-hairline)]">|</span>
+                        <span className="tabular-nums font-semibold text-[#2563EB]">
+                          {t.pointsLabel(points)}
+                        </span>
+                      </div>
+
+                      {activePlan !== "pro" && onStartProCheckout && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onStartProCheckout();
+                          }}
+                          className="mt-3 w-full rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-bold text-white hover:bg-[#1D4ED8]"
+                        >
+                          {t.upgradeChapaBtn}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {renderRecentPins()}
               </div>
@@ -805,6 +893,23 @@ export function AuthAndProfileModal({
                       {t.installApp}
                     </button>
                   </div>
+                )}
+
+                {onOpenOnboarding && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenOnboarding();
+                    }}
+                    className="flex w-full items-center justify-between px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]"
+                  >
+                    <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                      <Compass className="h-3.5 w-3.5 text-[#3B82F6]" />
+                      {t.viewGuideBtn}
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+                  </button>
                 )}
               </div>
             </div>

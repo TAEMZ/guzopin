@@ -2,10 +2,18 @@ import crypto from "node:crypto";
 import { ObjectId } from "mongodb";
 import { getDb } from "./mongodb";
 import { HttpError } from "./errors";
-import { AppLang, PublicUser, UserTier, computeUserTier } from "./types";
+import {
+  AppLang,
+  ChatAccessInfo,
+  PublicUser,
+  UserPlan,
+  UserTier,
+  computeUserTier,
+} from "./types";
 import { findNearestCity, isInsideEthiopia } from "./cities";
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,24}$/;
+export const TRIAL_DURATION_MS = 14 * 24 * 60 * 60 * 1000;
 
 export interface UserDoc {
   _id?: ObjectId;
@@ -17,6 +25,11 @@ export interface UserDoc {
   passphraseHash?: string;
   trustScore: number;
   tier: UserTier;
+  plan?: UserPlan;
+  trialEndsAt?: Date;
+  proExpiresAt?: Date | null;
+  points?: number;
+  proBoostApplied?: boolean;
   stats: {
     pinsCreated: number;
     likesReceived: number;
@@ -42,14 +55,48 @@ function safeEqualHex(a: string, b: string): boolean {
   return crypto.timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
 }
 
+export function resolveUserTrialAndPlan(
+  doc: Pick<UserDoc, "plan" | "trialEndsAt" | "proExpiresAt" | "createdAt">,
+  now = new Date()
+): ChatAccessInfo {
+  const createdMs = doc.createdAt instanceof Date ? doc.createdAt.getTime() : now.getTime();
+  const trialEndsAtDate =
+    doc.trialEndsAt instanceof Date
+      ? doc.trialEndsAt
+      : new Date(createdMs + TRIAL_DURATION_MS);
+  const proExpiresAtDate =
+    doc.proExpiresAt instanceof Date ? doc.proExpiresAt : null;
+
+  const isProActive =
+    doc.plan === "pro" &&
+    proExpiresAtDate !== null &&
+    now.getTime() < proExpiresAtDate.getTime();
+  const isTrialActive = now.getTime() < trialEndsAtDate.getTime();
+  const unlocked = isProActive || isTrialActive;
+
+  return {
+    unlocked,
+    reason: isProActive ? "pro" : isTrialActive ? "trial" : "trial_expired",
+    trialEndsAt: trialEndsAtDate.toISOString(),
+    proExpiresAt: proExpiresAtDate ? proExpiresAtDate.toISOString() : null,
+    plan: isProActive ? "pro" : "free",
+  };
+}
+
 export function toPublicUser(doc: UserDoc, followersCount?: number): PublicUser {
+  const access = resolveUserTrialAndPlan(doc);
   return {
     username: doc.username,
     displayName: doc.displayName,
     city: doc.city,
     preferredLang: doc.preferredLang ?? "en",
-    trustScore: doc.trustScore,
-    tier: computeUserTier(doc.trustScore),
+    trustScore: Math.max(0, doc.trustScore ?? 50),
+    tier: computeUserTier(Math.max(0, doc.trustScore ?? 50)),
+    plan: access.plan,
+    trialEndsAt: access.trialEndsAt ?? new Date(doc.createdAt.getTime() + TRIAL_DURATION_MS).toISOString(),
+    proExpiresAt: access.proExpiresAt,
+    chatUnlocked: access.unlocked,
+    points: doc.points ?? 0,
     stats: {
       pinsCreated: doc.stats?.pinsCreated ?? 0,
       likesReceived: doc.stats?.likesReceived ?? 0,
@@ -156,6 +203,10 @@ export async function quickAuth(
       : {}),
     trustScore: 50,
     tier: "New Commuter",
+    plan: "free",
+    trialEndsAt: new Date(now.getTime() + TRIAL_DURATION_MS),
+    proExpiresAt: null,
+    points: 0,
     stats: {
       pinsCreated: 0,
       likesReceived: 0,

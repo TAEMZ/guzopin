@@ -60,6 +60,31 @@ export interface CityDTO {
   hubs: CityHub[];
 }
 
+export type UserPlan = "free" | "pro";
+
+export interface ChatAccessInfo {
+  unlocked: boolean;
+  reason: "trial" | "pro" | "trial_expired" | "unauthenticated";
+  trialEndsAt: string | null;
+  proExpiresAt: string | null;
+  plan: UserPlan;
+}
+
+export interface SubscriptionCheckoutResponse {
+  checkoutUrl: string;
+  txRef: string;
+  mode: "chapa_testnet" | "sandbox_sim";
+  amountEtb: number;
+}
+
+export interface SubscriptionVerifyResponse {
+  verified: boolean;
+  alreadyVerified?: boolean;
+  txRef: string;
+  plan: UserPlan;
+  user: PublicUser;
+}
+
 export interface PublicUser {
   username: string;
   displayName: string;
@@ -67,6 +92,11 @@ export interface PublicUser {
   preferredLang?: AppLang;
   trustScore: number;
   tier: UserTier;
+  plan: UserPlan;
+  trialEndsAt: string;
+  proExpiresAt?: string | null;
+  chatUnlocked: boolean;
+  points: number;
   stats: {
     pinsCreated: number;
     likesReceived: number;
@@ -129,6 +159,26 @@ export interface NotificationDTO {
   createdAt: string;
 }
 
+export interface ChatReplySnippet {
+  id: string;
+  username: string;
+  text: string;
+}
+
+export interface ChatSharedLocation {
+  lat: number;
+  lng: number;
+  label: string;
+}
+
+export interface ChatSharedPin {
+  id: string;
+  fromPlace: string;
+  toPlace: string;
+  transportType: TransportType;
+  fareLabel?: string | null;
+}
+
 export interface ChatMessageDTO {
   id: string;
   citySlug: string;
@@ -137,6 +187,11 @@ export interface ChatMessageDTO {
   message: string;
   pinId?: string | null;
   pinSummary?: string | null;
+  imageDataUrl?: string | null;
+  mentions?: string[];
+  replyTo?: ChatReplySnippet | null;
+  sharedLocation?: ChatSharedLocation | null;
+  sharedPin?: ChatSharedPin | null;
   createdAt: string;
   expireAt: string;
 }

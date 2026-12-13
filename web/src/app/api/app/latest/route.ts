@@ -26,14 +26,14 @@ export async function GET() {
   }
 
   const info: AppReleaseInfo = {
-    version: process.env.GUZOPIN_APP_VERSION || "2.0.27",
-    versionCode: Number(process.env.GUZOPIN_APP_VERSION_CODE || "29"),
+    version: process.env.GUZOPIN_APP_VERSION || "2.1.0",
+    versionCode: Number(process.env.GUZOPIN_APP_VERSION_CODE || "30"),
     buildDate,
     sizeBytes,
     downloadUrl: "/api/app/apk",
     githubReleaseUrl: GITHUB_RELEASE_URL,
     releaseNotes:
-      "Phase 3: Animated splash screen, 2-leg transfer finder, live queue meter, fare check, saved commutes, pickup tags & post history.",
+      "Phase 4: 3-page onboarding, 14-day free chat trial, 1-year Chapa Testnet Pro, trust algorithm & Slack/Telegram City Chat.",
     available,
   };
 

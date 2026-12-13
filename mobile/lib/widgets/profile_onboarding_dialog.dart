@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/ethiopian_cities.dart';
@@ -55,8 +57,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 29;
-  static const String currentVersionName = '2.0.27';
+  static const int currentVersionCode = 30;
+  static const String currentVersionName = '2.1.0';
 
   // Lighter blue palette tokens
   static const Color _skyBlue = Color(0xFF60A5FA);
@@ -73,6 +75,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
   late ThemeMode _themeMode;
   late bool _ethCalendarEnabled;
   bool _loading = false;
+  bool _upgradingPro = false;
   bool _obscurePassphrase = true;
   bool _downloadingApk = false;
   double? _downloadProgress;
@@ -204,6 +207,101 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
     await widget.apiClient.cache.clearAuth();
     widget.onAuthChanged(null);
     if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _upgradeToPro() async {
+    if (_upgradingPro) return;
+    setState(() {
+      _upgradingPro = true;
+      _error = null;
+    });
+    try {
+      final checkout = await widget.apiClient.startProCheckout();
+      if (!mounted) return;
+      String? txRefToVerify;
+      if (checkout.mode == 'sandbox_sim') {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Chapa Testnet Sandbox'),
+            content: Text(
+              'Confirm 1-Year Pro upgrade (${checkout.amountEtb} ETB/yr)?\n\nRef: ${checkout.txRef}\n\nUnlocks City Chat for 1 year + +25 Trust Boost.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _deepBlue,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Confirm Testnet Payment'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed == true) txRefToVerify = checkout.txRef;
+      } else {
+        final uri = Uri.tryParse(checkout.checkoutUrl);
+        if (uri != null) {
+          final launched = await launchUrl(
+            uri,
+            mode: LaunchMode.externalApplication,
+          );
+          if (!launched) {
+            await Clipboard.setData(ClipboardData(text: checkout.checkoutUrl));
+          }
+        }
+        if (!mounted) return;
+        final verifiedPrompt = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Complete Chapa Testnet Payment'),
+            content: Text(
+              'Complete the ${checkout.amountEtb} ETB payment in your browser, then tap Verify.\n\nRef: ${checkout.txRef}',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _deepBlue,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text("I've Paid — Verify"),
+              ),
+            ],
+          ),
+        );
+        if (verifiedPrompt == true) txRefToVerify = checkout.txRef;
+      }
+
+      if (txRefToVerify != null) {
+        final res =
+            await widget.apiClient.verifyProSubscription(txRefToVerify);
+        if (mounted && res.verified) {
+          setState(() => _profile = res.user);
+          widget.onAuthChanged(res.user);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('1-Year Pro unlocked! +25 Trust Boost applied.'),
+            ),
+          );
+        }
+      }
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Checkout failed: $e');
+    } finally {
+      if (mounted) setState(() => _upgradingPro = false);
+    }
   }
 
   Future<void> _checkApkUpdate() async {
@@ -772,6 +870,84 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                       mutedColor: mutedColor,
                     ),
                   ],
+                ),
+              ),
+              // Plan & Points Card
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            _profile?.plan == UserPlan.pro
+                                ? Icons.workspace_premium_rounded
+                                : Icons.timelapse_rounded,
+                            size: 18,
+                            color: _deepBlue,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _profile?.plan.label ?? 'Free 14d Trial',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: textColor,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '${_profile?.points ?? 0} pts',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? _iceBlue : _deepBlue,
+                              fontFeatures: GuzoPinTheme.tabularNums,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_profile?.plan != UserPlan.pro &&
+                          widget.inspectUsername == null) ...[
+                        const SizedBox(height: 10),
+                        OutlinedButton(
+                          onPressed: _upgradingPro ? null : _upgradeToPro,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _deepBlue,
+                            side: const BorderSide(color: _brightBlue),
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          child: _upgradingPro
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text(
+                                  'Upgrade to 1-Year Pro (Chapa)',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
               // Post History (recentPins)

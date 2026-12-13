@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'l10n/app_strings.dart';
 import 'screens/map_home_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/api_client.dart';
 import 'services/notification_service.dart';
@@ -67,8 +68,22 @@ class _GuzoPinAppState extends State<GuzoPinApp> {
     if (mounted) setState(() => _ethCalendarEnabled = enabled);
   }
 
+  Widget _buildMapHome(BuildContext context) {
+    return MapHomeScreen(
+      apiClient: widget.apiClient,
+      notificationService: widget.notificationService,
+      lang: _lang,
+      themeMode: _themeMode,
+      ethCalendarEnabled: _ethCalendarEnabled,
+      onLangChanged: _setLang,
+      onThemeModeChanged: _setThemeMode,
+      onEthCalendarChanged: _setEthCalendar,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final cache = widget.apiClient.cache;
     return MaterialApp(
       title: 'GuzoPin',
       debugShowCheckedModeBanner: false,
@@ -77,16 +92,13 @@ class _GuzoPinAppState extends State<GuzoPinApp> {
       themeMode: _themeMode,
       home: SplashScreen(
         lang: _lang,
-        nextScreenBuilder: (_) => MapHomeScreen(
-          apiClient: widget.apiClient,
-          notificationService: widget.notificationService,
-          lang: _lang,
-          themeMode: _themeMode,
-          ethCalendarEnabled: _ethCalendarEnabled,
-          onLangChanged: _setLang,
-          onThemeModeChanged: _setThemeMode,
-          onEthCalendarChanged: _setEthCalendar,
-        ),
+        nextScreenBuilder: (ctx) => cache.isOnboardingSeen()
+            ? _buildMapHome(ctx)
+            : OnboardingScreen(
+                cache: cache,
+                lang: _lang,
+                nextScreenBuilder: _buildMapHome,
+              ),
       ),
     );
   }

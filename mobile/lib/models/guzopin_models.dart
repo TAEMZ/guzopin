@@ -205,6 +205,19 @@ enum NotificationType {
   }
 }
 
+enum UserPlan {
+  free('free', 'Free 14d Trial'),
+  pro('pro', '1-Year Pro');
+
+  const UserPlan(this.apiValue, this.label);
+  final String apiValue;
+  final String label;
+
+  static UserPlan fromJson(String? value) {
+    return value == 'pro' ? UserPlan.pro : UserPlan.free;
+  }
+}
+
 class UserStats {
   final int pinsCreated;
   final int likesReceived;
@@ -238,6 +251,11 @@ class PublicUser {
   final AppLang? preferredLang;
   final int trustScore;
   final UserTier tier;
+  final UserPlan plan;
+  final DateTime? trialEndsAt;
+  final DateTime? proExpiresAt;
+  final bool chatUnlocked;
+  final int points;
   final UserStats stats;
   final int? followersCount;
   final DateTime createdAt;
@@ -249,6 +267,11 @@ class PublicUser {
     this.preferredLang,
     required this.trustScore,
     required this.tier,
+    this.plan = UserPlan.free,
+    this.trialEndsAt,
+    this.proExpiresAt,
+    this.chatUnlocked = false,
+    this.points = 0,
     required this.stats,
     this.followersCount,
     required this.createdAt,
@@ -267,6 +290,11 @@ class PublicUser {
       tier: json['tier'] != null
           ? UserTier.fromJson(json['tier'] as String?)
           : computeUserTier(score),
+      plan: UserPlan.fromJson(json['plan'] as String?),
+      trialEndsAt: _parseDate(json['trialEndsAt']),
+      proExpiresAt: _parseDate(json['proExpiresAt']),
+      chatUnlocked: json['chatUnlocked'] as bool? ?? false,
+      points: (json['points'] as num?)?.toInt() ?? 0,
       stats: UserStats.fromJson(
         (json['stats'] as Map<String, dynamic>?) ?? const {},
       ),
@@ -282,6 +310,11 @@ class PublicUser {
         if (preferredLang != null) 'preferredLang': preferredLang!.code,
         'trustScore': trustScore,
         'tier': tier.label,
+        'plan': plan.apiValue,
+        if (trialEndsAt != null) 'trialEndsAt': trialEndsAt!.toUtc().toIso8601String(),
+        if (proExpiresAt != null) 'proExpiresAt': proExpiresAt!.toUtc().toIso8601String(),
+        'chatUnlocked': chatUnlocked,
+        'points': points,
         'stats': stats.toJson(),
         if (followersCount != null) 'followersCount': followersCount,
         'createdAt': createdAt.toUtc().toIso8601String(),
@@ -780,6 +813,126 @@ class QueuedAction {
       };
 }
 
+class ChatAccessInfo {
+  final bool unlocked;
+  final String reason; // 'trial' | 'pro' | 'trial_expired' | 'unauthenticated'
+  final DateTime? trialEndsAt;
+  final DateTime? proExpiresAt;
+  final UserPlan plan;
+
+  const ChatAccessInfo({
+    required this.unlocked,
+    required this.reason,
+    this.trialEndsAt,
+    this.proExpiresAt,
+    this.plan = UserPlan.free,
+  });
+
+  factory ChatAccessInfo.fromJson(Map<String, dynamic> json) {
+    return ChatAccessInfo(
+      unlocked: json['unlocked'] as bool? ?? false,
+      reason: json['reason'] as String? ?? 'unauthenticated',
+      trialEndsAt: _parseDate(json['trialEndsAt']),
+      proExpiresAt: _parseDate(json['proExpiresAt']),
+      plan: UserPlan.fromJson(json['plan'] as String?),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'unlocked': unlocked,
+        'reason': reason,
+        'trialEndsAt': trialEndsAt?.toUtc().toIso8601String(),
+        'proExpiresAt': proExpiresAt?.toUtc().toIso8601String(),
+        'plan': plan.apiValue,
+      };
+}
+
+class ChatReplySnippet {
+  final String id;
+  final String username;
+  final String text;
+
+  const ChatReplySnippet({
+    required this.id,
+    required this.username,
+    required this.text,
+  });
+
+  factory ChatReplySnippet.fromJson(Map<String, dynamic> json) {
+    return ChatReplySnippet(
+      id: json['id'] as String? ?? '',
+      username: json['username'] as String? ?? '',
+      text: json['text'] as String? ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'username': username,
+        'text': text,
+      };
+}
+
+class ChatSharedLocation {
+  final double lat;
+  final double lng;
+  final String label;
+
+  const ChatSharedLocation({
+    required this.lat,
+    required this.lng,
+    required this.label,
+  });
+
+  factory ChatSharedLocation.fromJson(Map<String, dynamic> json) {
+    return ChatSharedLocation(
+      lat: (json['lat'] as num?)?.toDouble() ?? 9.0204,
+      lng: (json['lng'] as num?)?.toDouble() ?? 38.7525,
+      label: json['label'] as String? ?? 'Shared Location',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'lat': lat,
+        'lng': lng,
+        'label': label,
+      };
+}
+
+class ChatSharedPin {
+  final String id;
+  final String fromPlace;
+  final String toPlace;
+  final TransportType transportType;
+  final String? fareLabel;
+
+  const ChatSharedPin({
+    required this.id,
+    required this.fromPlace,
+    required this.toPlace,
+    required this.transportType,
+    this.fareLabel,
+  });
+
+  factory ChatSharedPin.fromJson(Map<String, dynamic> json) {
+    return ChatSharedPin(
+      id: json['id'] as String? ?? '',
+      fromPlace: json['fromPlace'] as String? ?? '',
+      toPlace: json['toPlace'] as String? ?? '',
+      transportType: TransportType.fromJson(json['transportType'] as String?),
+      fareLabel: json['fareLabel'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'fromPlace': fromPlace,
+        'toPlace': toPlace,
+        'transportType': transportType.apiValue,
+        if (fareLabel != null) 'fareLabel': fareLabel,
+      };
+}
+
 class ChatMessageModel {
   final String id;
   final String citySlug;
@@ -788,6 +941,11 @@ class ChatMessageModel {
   final String message;
   final String? pinId;
   final String? pinSummary;
+  final String? imageDataUrl;
+  final List<String> mentions;
+  final ChatReplySnippet? replyTo;
+  final ChatSharedLocation? sharedLocation;
+  final ChatSharedPin? sharedPin;
   final DateTime createdAt;
   final DateTime expireAt;
 
@@ -799,11 +957,17 @@ class ChatMessageModel {
     required this.message,
     this.pinId,
     this.pinSummary,
+    this.imageDataUrl,
+    this.mentions = const [],
+    this.replyTo,
+    this.sharedLocation,
+    this.sharedPin,
     required this.createdAt,
     required this.expireAt,
   });
 
   factory ChatMessageModel.fromJson(Map<String, dynamic> json) {
+    final rawMentions = (json['mentions'] as List<dynamic>?) ?? const [];
     return ChatMessageModel(
       id: (json['id'] ?? json['_id'] ?? '') as String,
       citySlug: json['citySlug'] as String? ?? 'addis-ababa',
@@ -812,6 +976,19 @@ class ChatMessageModel {
       message: json['message'] as String? ?? '',
       pinId: json['pinId'] as String?,
       pinSummary: json['pinSummary'] as String?,
+      imageDataUrl: json['imageDataUrl'] as String?,
+      mentions: rawMentions.map((e) => e.toString()).toList(),
+      replyTo: json['replyTo'] is Map<String, dynamic>
+          ? ChatReplySnippet.fromJson(json['replyTo'] as Map<String, dynamic>)
+          : null,
+      sharedLocation: json['sharedLocation'] is Map<String, dynamic>
+          ? ChatSharedLocation.fromJson(
+              json['sharedLocation'] as Map<String, dynamic>,
+            )
+          : null,
+      sharedPin: json['sharedPin'] is Map<String, dynamic>
+          ? ChatSharedPin.fromJson(json['sharedPin'] as Map<String, dynamic>)
+          : null,
       createdAt: _parseDate(json['createdAt']) ?? DateTime.now().toUtc(),
       expireAt: _parseDate(json['expireAt']) ??
           DateTime.now().toUtc().add(const Duration(hours: 24)),
@@ -826,9 +1003,99 @@ class ChatMessageModel {
         'message': message,
         if (pinId != null) 'pinId': pinId,
         if (pinSummary != null) 'pinSummary': pinSummary,
+        if (imageDataUrl != null) 'imageDataUrl': imageDataUrl,
+        if (mentions.isNotEmpty) 'mentions': mentions,
+        if (replyTo != null) 'replyTo': replyTo!.toJson(),
+        if (sharedLocation != null) 'sharedLocation': sharedLocation!.toJson(),
+        if (sharedPin != null) 'sharedPin': sharedPin!.toJson(),
         'createdAt': createdAt.toUtc().toIso8601String(),
         'expireAt': expireAt.toUtc().toIso8601String(),
       };
+}
+
+class ChatMessagesResponse {
+  final List<ChatMessageModel> messages;
+  final ChatAccessInfo chatAccess;
+  final int count;
+  final String citySlug;
+
+  const ChatMessagesResponse({
+    required this.messages,
+    required this.chatAccess,
+    required this.count,
+    required this.citySlug,
+  });
+
+  factory ChatMessagesResponse.fromJson(Map<String, dynamic> json) {
+    final rawList = (json['messages'] as List<dynamic>?) ?? const [];
+    final messages = rawList
+        .map((e) => ChatMessageModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final accessJson = json['chatAccess'] as Map<String, dynamic>?;
+    return ChatMessagesResponse(
+      messages: messages,
+      chatAccess: accessJson != null
+          ? ChatAccessInfo.fromJson(accessJson)
+          : const ChatAccessInfo(
+              unlocked: true,
+              reason: 'trial',
+              plan: UserPlan.free,
+            ),
+      count: (json['count'] as num?)?.toInt() ?? messages.length,
+      citySlug: json['citySlug'] as String? ?? 'addis-ababa',
+    );
+  }
+}
+
+class SubscriptionCheckoutResult {
+  final String checkoutUrl;
+  final String txRef;
+  final String mode; // 'chapa_testnet' | 'sandbox_sim'
+  final int amountEtb;
+
+  const SubscriptionCheckoutResult({
+    required this.checkoutUrl,
+    required this.txRef,
+    required this.mode,
+    required this.amountEtb,
+  });
+
+  factory SubscriptionCheckoutResult.fromJson(Map<String, dynamic> json) {
+    return SubscriptionCheckoutResult(
+      checkoutUrl: json['checkoutUrl'] as String? ?? '',
+      txRef: json['txRef'] as String? ?? '',
+      mode: json['mode'] as String? ?? 'sandbox_sim',
+      amountEtb: (json['amountEtb'] as num?)?.toInt() ?? 199,
+    );
+  }
+}
+
+class SubscriptionVerifyResult {
+  final bool verified;
+  final bool alreadyVerified;
+  final String txRef;
+  final UserPlan plan;
+  final PublicUser user;
+
+  const SubscriptionVerifyResult({
+    required this.verified,
+    this.alreadyVerified = false,
+    required this.txRef,
+    required this.plan,
+    required this.user,
+  });
+
+  factory SubscriptionVerifyResult.fromJson(Map<String, dynamic> json) {
+    return SubscriptionVerifyResult(
+      verified: json['verified'] as bool? ?? false,
+      alreadyVerified: json['alreadyVerified'] as bool? ?? false,
+      txRef: json['txRef'] as String? ?? '',
+      plan: UserPlan.fromJson(json['plan'] as String?),
+      user: PublicUser.fromJson(
+        (json['user'] as Map<String, dynamic>?) ?? const {},
+      ),
+    );
+  }
 }
 
 class FareEstimateModel {
