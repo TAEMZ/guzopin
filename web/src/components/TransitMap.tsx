@@ -157,9 +157,7 @@ export function TransitMap({
     });
 
     map.on("click", (e) => {
-      if (pickModeRef.current) {
-        onMapPickRef.current(e.lngLat.lat, e.lngLat.lng);
-      }
+      onMapPickRef.current(e.lngLat.lat, e.lngLat.lng);
     });
 
     map.on("moveend", () => {

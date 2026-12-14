@@ -1197,7 +1197,7 @@ export function GuzoPinApp() {
         onMapPick={(lat, lng) => {
           setPickedCoords([lat, lng]);
           setPickMode(false);
-          setQuickPostOpen(true);
+          handleOpenQuickPost();
         }}
         onCancelPick={() => {
           setPickMode(false);
