@@ -2499,9 +2499,46 @@ export async function suggestRoutes(
     }
   }
 
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const haversineMeters = (
+    lat1: number,
+    lng1: number,
+    lat2: number,
+    lng2: number
+  ): number => {
+    const R = 6371000;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
+
+  const destHub = activeCity.hubs.find((h) => {
+    const k = normalizePlaceKey(h.name);
+    return k === toKey || k.includes(toKey) || toKey.includes(k);
+  });
+
+  const pathDistanceMeters = (docs: PinDoc[]): number => {
+    let total = 0;
+    for (let i = 0; i < docs.length - 1; i++) {
+      const [lng1, lat1] = docs[i].location.coordinates;
+      const [lng2, lat2] = docs[i + 1].location.coordinates;
+      total += haversineMeters(lat1, lng1, lat2, lng2);
+    }
+    if (destHub && docs.length > 0) {
+      const [lastLng, lastLat] = docs[docs.length - 1].location.coordinates;
+      total += haversineMeters(lastLat, lastLng, destHub.lat, destHub.lng);
+    }
+    return total;
+  };
+
   foundMultiPaths.sort((a, b) => {
-    // Prefer 3+ leg paths when 2-leg already exists in transferRoutes, or fewest hops overall
     if (a.docs.length !== b.docs.length) return a.docs.length - b.docs.length;
+    const distBucketA = Math.round(pathDistanceMeters(a.docs) / 200);
+    const distBucketB = Math.round(pathDistanceMeters(b.docs) / 200);
+    if (distBucketA !== distBucketB) return distBucketA - distBucketB;
     if (b.exactBonus !== a.exactBonus) return b.exactBonus - a.exactBonus;
     return b.scoreSum - a.scoreSum;
   });
