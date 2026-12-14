@@ -350,12 +350,14 @@ export function GuzoPinApp() {
       };
 
       let bestDist = Infinity;
+      let bestLabel = targetCity.name;
       for (const hub of targetCity.hubs ?? []) {
         const d = haversineM(gpsLat, gpsLng, hub.lat, hub.lng);
         if (d < bestDist) {
           bestDist = d;
           terminalLng = hub.lng;
           terminalLat = hub.lat;
+          bestLabel = hub.name;
         }
       }
 
@@ -364,11 +366,11 @@ export function GuzoPinApp() {
           {
             lat: gpsLat,
             lng: gpsLng,
-            radius: 10000,
+            radius: 15000,
             citySlug: targetCity.slug,
-            from: fromVal,
-            to: toVal,
-            type: filterVal,
+            from: "",
+            to: "",
+            type: "all",
           },
           token
         );
@@ -380,6 +382,7 @@ export function GuzoPinApp() {
             bestDist = d;
             terminalLng = pLng;
             terminalLat = pLat;
+            bestLabel = `${p.fromPlace} → ${p.toPlace}`;
           }
         }
       } catch {
@@ -387,7 +390,7 @@ export function GuzoPinApp() {
       }
 
       setCenter([terminalLng, terminalLat]);
-      setMapZoom(14);
+      setMapZoom(14.8);
       setLastQueriedCenter([terminalLng, terminalLat]);
       setMovedCenter(null);
       loadPins(
@@ -399,8 +402,13 @@ export function GuzoPinApp() {
         targetCity.slug,
         token
       );
+      showToast(
+        lang === "am"
+          ? `ቅርብ ተርሚናል: ${bestLabel}`
+          : `Nearest terminal: ${bestLabel}`
+      );
     },
-    [loadPins]
+    [loadPins, showToast, lang]
   );
 
   // Hydrate stored preferences, register SW, capture PWA install, and run GPS-first onboarding
@@ -519,49 +527,57 @@ export function GuzoPinApp() {
           });
       }
 
-      // GPS-First Onboarding
+      // GPS-First Onboarding (high accuracy first, low-accuracy Wi-Fi/IP fallback for desktop browsers)
       if (navigator.geolocation) {
+        const onGpsSuccess = async (pos: GeolocationPosition) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const accuracy = pos.coords.accuracy;
+          setGpsCoords([lat, lng]);
+
+          let detected = findNearestCity(lat, lng);
+          try {
+            const cityRes = await fetchCities(lat, lng);
+            if (cityRes.cities?.length) setCities(cityRes.cities);
+            if (cityRes.nearestCity) detected = cityRes.nearestCity;
+          } catch {
+            // Use local fallback
+          }
+
+          setNearestCitySlug(detected.slug);
+
+          if (!deepPinId && (!savedCitySlug || detected.slug === initialCity.slug)) {
+            setActiveCity(detected);
+            await snapToClosestTerminal(
+              lat,
+              lng,
+              detected,
+              "",
+              "",
+              "all",
+              storedAuth?.deviceToken
+            );
+          }
+
+          if (
+            isInsideEthiopia(lat, lng) &&
+            accuracy <= 250 &&
+            !loadPinHereDismissed()
+          ) {
+            setShowPinHerePrompt(true);
+          }
+        };
+
         navigator.geolocation.getCurrentPosition(
-          async (pos) => {
-            const lat = pos.coords.latitude;
-            const lng = pos.coords.longitude;
-            const accuracy = pos.coords.accuracy;
-            setGpsCoords([lat, lng]);
-
-            let detected = findNearestCity(lat, lng);
-            try {
-              const cityRes = await fetchCities(lat, lng);
-              if (cityRes.cities?.length) setCities(cityRes.cities);
-              if (cityRes.nearestCity) detected = cityRes.nearestCity;
-            } catch {
-              // Use local fallback
-            }
-
-            setNearestCitySlug(detected.slug);
-
-            if (!deepPinId && (!savedCitySlug || detected.slug === initialCity.slug)) {
-              setActiveCity(detected);
-              await snapToClosestTerminal(
-                lat,
-                lng,
-                detected,
-                "",
-                "",
-                "all",
-                storedAuth?.deviceToken
-              );
-            }
-
-            if (
-              isInsideEthiopia(lat, lng) &&
-              accuracy <= 250 &&
-              !loadPinHereDismissed()
-            ) {
-              setShowPinHerePrompt(true);
-            }
-          },
+          onGpsSuccess,
           () => {
-            // GPS denied or unavailable; stay on initial city
+            navigator.geolocation.getCurrentPosition(
+              onGpsSuccess,
+              () => {
+                // GPS denied or unavailable; stay on initial city
+              },
+              { enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 }
+            );
           },
           { enableHighAccuracy: true, timeout: 8000 }
         );
@@ -772,30 +788,37 @@ export function GuzoPinApp() {
       showToast(t.gpsUnavailable, "error");
       return;
     }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const nextLng = pos.coords.longitude;
-        const nextLat = pos.coords.latitude;
-        setGpsCoords([nextLat, nextLng]);
-        const nearest = findNearestCity(nextLat, nextLng);
-        setNearestCitySlug(nearest.slug);
-        setActiveCity(nearest);
-        saveStoredCitySlug(nearest.slug);
+    const onSuccess = (pos: GeolocationPosition) => {
+      const nextLng = pos.coords.longitude;
+      const nextLat = pos.coords.latitude;
+      setGpsCoords([nextLat, nextLng]);
+      const nearest = findNearestCity(nextLat, nextLng);
+      setNearestCitySlug(nearest.slug);
+      setActiveCity(nearest);
+      saveStoredCitySlug(nearest.slug);
 
-        setSelectedPin(null);
-        void snapToClosestTerminal(
-          nextLat,
-          nextLng,
-          nearest,
-          fromQuery,
-          toQuery,
-          activeFilter,
-          auth?.deviceToken
-        );
-        showToast(t.centeredGps);
-      },
+      setSelectedPin(null);
+      void snapToClosestTerminal(
+        nextLat,
+        nextLng,
+        nearest,
+        fromQuery,
+        toQuery,
+        activeFilter,
+        auth?.deviceToken
+      );
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      onSuccess,
       () => {
-        showToast(t.gpsDenied, "error");
+        navigator.geolocation.getCurrentPosition(
+          onSuccess,
+          () => {
+            showToast(t.gpsDenied, "error");
+          },
+          { enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 }
+        );
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );

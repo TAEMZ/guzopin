@@ -235,7 +235,9 @@ export function TransitMap({
     const current = map.getCenter();
     const dist =
       Math.abs(current.lng - center[0]) + Math.abs(current.lat - center[1]);
-    if (dist > 0.002) {
+    const zoomDiff =
+      zoom !== undefined ? Math.abs(map.getZoom() - zoom) : 0;
+    if (dist > 0.0005 || zoomDiff > 0.25) {
       map.flyTo({
         center,
         zoom: zoom ?? Math.max(map.getZoom(), 13),
