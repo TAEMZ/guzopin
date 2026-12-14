@@ -127,12 +127,27 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   Future<void> _bootstrap() async {
     await _loadCachedSnapshot();
-    await _centerOnGps(moveMap: true, autoSelectCity: true);
+    await _centerOnGps(
+      moveMap: true,
+      autoSelectCity: true,
+      snapToClosestTerminal: true,
+    );
     await _loadCities();
     await _loadFollows();
     await _loadSavedCommutes();
     _loadGebetaVectorStyles();
     await _refreshNearby();
+    if (mounted && _gpsPosition != null) {
+      final closest = _findClosestTerminal(
+        _gpsPosition!.latitude,
+        _gpsPosition!.longitude,
+        _activeCity,
+      );
+      if (closest != null) {
+        setState(() => _center = closest);
+        _mapController.move(closest, 14.2);
+      }
+    }
     await widget.notificationService.pollNow(showLocalAlerts: false);
   }
 
@@ -175,9 +190,33 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     }
   }
 
+  LatLng? _findClosestTerminal(double lat, double lng, EthiopianCity city) {
+    LatLng? best;
+    double bestDist = double.infinity;
+
+    for (final hub in city.hubs) {
+      final d = Geolocator.distanceBetween(lat, lng, hub.lat, hub.lng);
+      if (d < bestDist) {
+        bestDist = d;
+        best = LatLng(hub.lat, hub.lng);
+      }
+    }
+
+    for (final pin in _pins) {
+      final d = Geolocator.distanceBetween(lat, lng, pin.lat, pin.lng);
+      if (d < bestDist) {
+        bestDist = d;
+        best = LatLng(pin.lat, pin.lng);
+      }
+    }
+
+    return best;
+  }
+
   Future<void> _centerOnGps({
     bool moveMap = true,
     bool autoSelectCity = false,
+    bool snapToClosestTerminal = false,
   }) async {
     try {
       final enabled = await Geolocator.isLocationServiceEnabled();
@@ -198,6 +237,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           lastKnown,
           moveMap: moveMap,
           autoSelectCity: autoSelectCity,
+          snapToClosestTerminal: snapToClosestTerminal,
         );
       }
 
@@ -212,6 +252,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           pos,
           moveMap: moveMap,
           autoSelectCity: autoSelectCity,
+          snapToClosestTerminal: snapToClosestTerminal,
         );
       }
     } catch (_) {
@@ -223,24 +264,32 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     Position pos, {
     required bool moveMap,
     required bool autoSelectCity,
+    bool snapToClosestTerminal = false,
   }) {
-    final target = LatLng(pos.latitude, pos.longitude);
+    var resolvedCity = _activeCity;
+    if (autoSelectCity && isInsideEthiopia(pos.latitude, pos.longitude)) {
+      resolvedCity = findNearestCity(
+        pos.latitude,
+        pos.longitude,
+        cities: _cities,
+      );
+    }
+
+    final closestTerminal = snapToClosestTerminal
+        ? _findClosestTerminal(pos.latitude, pos.longitude, resolvedCity)
+        : null;
+    final target = closestTerminal ?? LatLng(pos.latitude, pos.longitude);
+
     setState(() {
       _gpsPosition = pos;
       _center = target;
-      if (autoSelectCity && isInsideEthiopia(pos.latitude, pos.longitude)) {
-        _activeCity = findNearestCity(
-          pos.latitude,
-          pos.longitude,
-          cities: _cities,
-        );
-      }
+      _activeCity = resolvedCity;
     });
     if (autoSelectCity && isInsideEthiopia(pos.latitude, pos.longitude)) {
       widget.apiClient.cache.setSelectedCitySlug(_activeCity.slug);
     }
     if (moveMap) {
-      _mapController.move(target, 14.5);
+      _mapController.move(target, snapToClosestTerminal ? 14.2 : 14.5);
     }
   }
 

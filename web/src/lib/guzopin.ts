@@ -2420,48 +2420,67 @@ export async function suggestRoutes(
     .limit(240)
     .toArray();
 
-  const graphEdges = new Map<string, PinDoc[]>();
-  const startPins: PinDoc[] = [];
+  interface GraphEdge {
+    doc: PinDoc;
+    fromKey: string;
+    toKey: string;
+    isReverse: boolean;
+  }
+
+  const graphEdges = new Map<string, GraphEdge[]>();
+  const startEdges: GraphEdge[] = [];
   for (const doc of cityPinsForGraph) {
     const fKey = normalizePlaceKey(doc.fromPlace);
     const tKey = normalizePlaceKey(doc.toPlace);
     if (!fKey || !tKey || fKey === tKey) continue;
-    const list = graphEdges.get(fKey) ?? [];
-    list.push(doc);
-    graphEdges.set(fKey, list);
+
+    const forwardEdge: GraphEdge = { doc, fromKey: fKey, toKey: tKey, isReverse: false };
+    const fList = graphEdges.get(fKey) ?? [];
+    fList.push(forwardEdge);
+    graphEdges.set(fKey, fList);
+
+    // Also allow traversing known terminal pins in reverse (e.g. Megenagna -> Bole gives Bole -> Megenagna)
+    const reverseEdge: GraphEdge = { doc, fromKey: tKey, toKey: fKey, isReverse: true };
+    const rList = graphEdges.get(tKey) ?? [];
+    rList.push(reverseEdge);
+    graphEdges.set(tKey, rList);
+
     if (fKey === fromKey || fKey.includes(fromKey) || fromKey.includes(fKey)) {
-      startPins.push(doc);
+      startEdges.push(forwardEdge);
+    } else if (tKey === fromKey || tKey.includes(fromKey) || fromKey.includes(tKey)) {
+      startEdges.push(reverseEdge);
     }
   }
 
+  // Prefer directed start edges over reverse start edges
+  startEdges.sort((a, b) => Number(a.isReverse) - Number(b.isReverse));
+
   interface GraphPath {
-    docs: PinDoc[];
+    steps: GraphEdge[];
     visitedKeys: Set<string>;
+    reverseCount: number;
     scoreSum: number;
     exactBonus: number;
   }
 
   const foundMultiPaths: GraphPath[] = [];
-  const queue: GraphPath[] = startPins.slice(0, 24).map((doc) => {
-    const fKey = normalizePlaceKey(doc.fromPlace);
-    const tKey = normalizePlaceKey(doc.toPlace);
-    return {
-      docs: [doc],
-      visitedKeys: new Set([fKey, tKey]),
-      scoreSum: doc.score,
-      exactBonus: fKey === fromKey ? 2 : 0,
-    };
-  });
+  const queue: GraphPath[] = startEdges.slice(0, 32).map((edge) => ({
+    steps: [edge],
+    visitedKeys: new Set([edge.fromKey, edge.toKey]),
+    reverseCount: edge.isReverse ? 1 : 0,
+    scoreSum: edge.doc.score,
+    exactBonus: edge.fromKey === fromKey ? 2 : 0,
+  }));
 
   let expansions = 0;
-  while (queue.length > 0 && expansions < 600 && foundMultiPaths.length < 18) {
+  while (queue.length > 0 && expansions < 600 && foundMultiPaths.length < 24) {
     expansions++;
     const current = queue.shift()!;
-    const lastDoc = current.docs[current.docs.length - 1];
-    const lastToKey = normalizePlaceKey(lastDoc.toPlace);
+    const lastStep = current.steps[current.steps.length - 1];
+    const lastToKey = lastStep.toKey;
 
     if (
-      current.docs.length >= 2 &&
+      current.steps.length >= 2 &&
       (lastToKey === toKey ||
         lastToKey.includes(toKey) ||
         toKey.includes(lastToKey))
@@ -2473,27 +2492,30 @@ export async function suggestRoutes(
       continue;
     }
 
-    if (current.docs.length >= 4) continue;
+    if (current.steps.length >= 4) continue;
 
     // Match outgoing edges from lastToKey (exact or substring hub match)
-    const nextCandidates: PinDoc[] = [...(graphEdges.get(lastToKey) ?? [])];
+    const nextCandidates: GraphEdge[] = [...(graphEdges.get(lastToKey) ?? [])];
     if (nextCandidates.length === 0) {
-      for (const [edgeFromKey, docs] of graphEdges.entries()) {
+      for (const [edgeFromKey, edges] of graphEdges.entries()) {
         if (edgeFromKey.includes(lastToKey) || lastToKey.includes(edgeFromKey)) {
-          nextCandidates.push(...docs.slice(0, 4));
+          nextCandidates.push(...edges.slice(0, 6));
         }
       }
     }
 
-    for (const nextDoc of nextCandidates.slice(0, 8)) {
-      const nextToKey = normalizePlaceKey(nextDoc.toPlace);
-      if (current.visitedKeys.has(nextToKey)) continue;
+    // Prefer directed edges before reverse edges at each hop
+    nextCandidates.sort((a, b) => Number(a.isReverse) - Number(b.isReverse));
+
+    for (const nextEdge of nextCandidates.slice(0, 12)) {
+      if (current.visitedKeys.has(nextEdge.toKey)) continue;
       const nextVisited = new Set(current.visitedKeys);
-      nextVisited.add(nextToKey);
+      nextVisited.add(nextEdge.toKey);
       queue.push({
-        docs: [...current.docs, nextDoc],
+        steps: [...current.steps, nextEdge],
         visitedKeys: nextVisited,
-        scoreSum: current.scoreSum + nextDoc.score,
+        reverseCount: current.reverseCount + (nextEdge.isReverse ? 1 : 0),
+        scoreSum: current.scoreSum + nextEdge.doc.score,
         exactBonus: current.exactBonus,
       });
     }
@@ -2545,9 +2567,12 @@ export async function suggestRoutes(
   };
 
   foundMultiPaths.sort((a, b) => {
-    if (a.docs.length !== b.docs.length) return a.docs.length - b.docs.length;
-    const distBucketA = Math.round(pathDistanceMeters(a.docs) / 200);
-    const distBucketB = Math.round(pathDistanceMeters(b.docs) / 200);
+    if (a.steps.length !== b.steps.length) return a.steps.length - b.steps.length;
+    if (a.reverseCount !== b.reverseCount) return a.reverseCount - b.reverseCount;
+    const docsA = a.steps.map((s) => s.doc);
+    const docsB = b.steps.map((s) => s.doc);
+    const distBucketA = Math.round(pathDistanceMeters(docsA) / 200);
+    const distBucketB = Math.round(pathDistanceMeters(docsB) / 200);
     if (distBucketA !== distBucketB) return distBucketA - distBucketB;
     if (b.exactBonus !== a.exactBonus) return b.exactBonus - a.exactBonus;
     return b.scoreSum - a.scoreSum;
@@ -2557,30 +2582,47 @@ export async function suggestRoutes(
   const uniqueGraphDocs: PinDoc[] = [];
   const seenDocIds = new Set<string>();
   for (const p of foundMultiPaths) {
-    for (const d of p.docs) {
-      const id = d._id?.toString() ?? "";
+    for (const s of p.steps) {
+      const id = s.doc._id?.toString() ?? "";
       if (id && !seenDocIds.has(id)) {
         seenDocIds.add(id);
-        uniqueGraphDocs.push(d);
+        uniqueGraphDocs.push(s.doc);
       }
     }
   }
   const hydratedGraphList = await hydratePins(uniqueGraphDocs, viewerUsername);
   const hydratedById = new Map(hydratedGraphList.map((p) => [p.id, p]));
 
-  const multiLegRoutes: MultiLegRouteDTO[] = [];
-  const seenSignatures = new Set<string>();
-  for (const p of foundMultiPaths) {
+  const validPaths = foundMultiPaths.filter((p) => {
+    const docs = p.steps.map((s) => s.doc);
     if (
       directHubDistMeters !== null &&
       directHubDistMeters > 1200 &&
-      pathDistanceMeters(p.docs) > directHubDistMeters * 2.4
+      pathDistanceMeters(docs) > directHubDistMeters * 2.4
     ) {
-      continue;
+      return false;
     }
+    return true;
+  });
 
-    const legs = p.docs
-      .map((d) => hydratedById.get(d._id?.toString() ?? ""))
+  const minValidHops =
+    validPaths.length > 0
+      ? Math.min(...validPaths.map((p) => p.steps.length))
+      : 4;
+
+  const multiLegRoutes: MultiLegRouteDTO[] = [];
+  const seenSignatures = new Set<string>();
+  for (const p of validPaths) {
+    if (p.steps.length > minValidHops + 1) continue;
+
+    const legs = p.steps
+      .map((s) => {
+        const dto = hydratedById.get(s.doc._id?.toString() ?? "");
+        if (!dto) return null;
+        return s.isReverse
+          ? { ...dto, fromPlace: dto.toPlace, toPlace: dto.fromPlace }
+          : dto;
+      })
       .filter((x): x is PinDTO => Boolean(x));
     if (legs.length < 2) continue;
 

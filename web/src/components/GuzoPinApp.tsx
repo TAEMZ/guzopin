@@ -464,12 +464,63 @@ export function GuzoPinApp() {
 
             if (!savedCitySlug && !deepPinId) {
               setActiveCity(detected);
-              setCenter([lng, lat]);
-              setMapZoom(13.5);
-              setLastQueriedCenter([lng, lat]);
+              let terminalLng = lng;
+              let terminalLat = lat;
+
+              const haversineM = (aLat: number, aLng: number, bLat: number, bLng: number) => {
+                const toRad = (d: number) => (d * Math.PI) / 180;
+                const dLat = toRad(bLat - aLat);
+                const dLng = toRad(bLng - aLng);
+                const s =
+                  Math.sin(dLat / 2) ** 2 +
+                  Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
+                return 6371000 * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+              };
+
+              let bestDist = Infinity;
+              for (const hub of detected.hubs ?? []) {
+                const d = haversineM(lat, lng, hub.lat, hub.lng);
+                if (d < bestDist) {
+                  bestDist = d;
+                  terminalLng = hub.lng;
+                  terminalLat = hub.lat;
+                }
+              }
+
+              try {
+                const nearbyRes = await fetchNearbyPins(
+                  {
+                    lat,
+                    lng,
+                    radius: 10000,
+                    citySlug: detected.slug,
+                    from: "",
+                    to: "",
+                    type: "all",
+                  },
+                  storedAuth?.deviceToken
+                );
+                const nearbyPins = nearbyRes.pins ?? [];
+                setPins(nearbyPins);
+                for (const p of nearbyPins) {
+                  const [pLng, pLat] = p.location.coordinates;
+                  const d = haversineM(lat, lng, pLat, pLng);
+                  if (d < bestDist) {
+                    bestDist = d;
+                    terminalLng = pLng;
+                    terminalLat = pLat;
+                  }
+                }
+              } catch {
+                // Fallback to closest city hub or loadPins below
+              }
+
+              setCenter([terminalLng, terminalLat]);
+              setMapZoom(14);
+              setLastQueriedCenter([terminalLng, terminalLat]);
               loadPins(
-                lng,
-                lat,
+                terminalLng,
+                terminalLat,
                 "",
                 "",
                 "all",
