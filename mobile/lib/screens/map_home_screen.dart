@@ -203,10 +203,15 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     }
 
     for (final pin in _pins) {
-      final d = Geolocator.distanceBetween(lat, lng, pin.lat, pin.lng);
+      final d = Geolocator.distanceBetween(
+        lat,
+        lng,
+        pin.location.lat,
+        pin.location.lng,
+      );
       if (d < bestDist) {
         bestDist = d;
-        best = LatLng(pin.lat, pin.lng);
+        best = LatLng(pin.location.lat, pin.location.lng);
       }
     }
 
