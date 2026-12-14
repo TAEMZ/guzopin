@@ -1,6 +1,6 @@
 import { Db } from "mongodb";
 import { getDb } from "./mongodb";
-import { getCityByNameOrSlug } from "./cities";
+import { ETHIOPIAN_CITIES, getCityByNameOrSlug } from "./cities";
 import { GeocodeResult, normalizePlaceKey } from "./types";
 
 interface GeocodeCacheDoc {
@@ -424,8 +424,10 @@ export async function geocodeQuery(
 
   // Strictly scope results to the active city (<= 45 km) + prepend matching city hubs
   if (cityObj) {
+    const cityLat = cityObj.center[1];
+    const cityLng = cityObj.center[0];
     const scoped = results.filter(
-      (r) => haversineKm(cityObj.lat, cityObj.lng, r.lat, r.lng) <= 45
+      (r) => haversineKm(cityLat, cityLng, r.lat, r.lng) <= 45
     );
     const hubMatches: GeocodeResult[] = cityObj.hubs
       .filter((h) => {
