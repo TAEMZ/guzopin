@@ -11,6 +11,7 @@ import {
   Crown,
   Download,
   ExternalLink,
+  HelpCircle,
   LayoutGrid,
   LocateFixed,
   MessageSquare,
@@ -88,6 +89,9 @@ import { CityPickerModal } from "./CityPickerModal";
 import { ChatDrawer } from "./ChatDrawer";
 import { OnboardingModal } from "./OnboardingModal";
 import { ProBenefitsModal } from "./ProBenefitsModal";
+import { FeatureTourOverlay } from "./FeatureTourOverlay";
+
+const TOUR_DONE_KEY = "guzopin_tour_done";
 
 type FilterChip =
   | "all"
@@ -218,6 +222,7 @@ export function GuzoPinApp() {
   const [followedUsers, setFollowedUsers] = useState<Set<string>>(new Set());
   const [followedRoutes, setFollowedRoutes] = useState<Set<string>>(new Set());
   const [commutes, setCommutes] = useState<SavedCommuteDTO[]>([]);
+  const [tourOpen, setTourOpen] = useState(false);
   const modeDockRef = useRef<HTMLDivElement | null>(null);
 
   const scrollModeDock = (direction: -1 | 1) => {
@@ -356,6 +361,8 @@ export function GuzoPinApp() {
         window.localStorage.setItem(ONBOARDING_DONE_KEY, "true");
       } else if (window.localStorage.getItem(ONBOARDING_DONE_KEY) !== "true") {
         setOnboardingOpen(true);
+      } else if (window.localStorage.getItem(TOUR_DONE_KEY) !== "true") {
+        setTourOpen(true);
       }
 
       if (chapaTxRef) {
@@ -1061,6 +1068,16 @@ export function GuzoPinApp() {
     setOnboardingOpen(false);
     if (typeof window !== "undefined") {
       window.localStorage.setItem(ONBOARDING_DONE_KEY, "true");
+      if (window.localStorage.getItem(TOUR_DONE_KEY) !== "true") {
+        setTourOpen(true);
+      }
+    }
+  };
+
+  const handleCloseTour = () => {
+    setTourOpen(false);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(TOUR_DONE_KEY, "true");
     }
   };
 
@@ -1326,6 +1343,16 @@ export function GuzoPinApp() {
                 {unreadCount}
               </span>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTourOpen(true)}
+            title={lang === "am" ? "የባህሪያት መመሪያ" : "Feature guide"}
+            aria-label={lang === "am" ? "የባህሪያት መመሪያ" : "Feature guide"}
+            className="inline-flex items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[#3B82F6]"
+          >
+            <HelpCircle className="h-4 w-4 md:h-[18px] md:w-[18px]" />
           </button>
 
           <button
@@ -1703,6 +1730,12 @@ export function GuzoPinApp() {
           setAuth(nextAuth);
         }}
         onShowToast={showToast}
+      />
+
+      <FeatureTourOverlay
+        open={tourOpen}
+        lang={lang}
+        onClose={handleCloseTour}
       />
 
       <ProBenefitsModal

@@ -23,6 +23,7 @@ class LocalCache {
   static const String _keySelectedCitySlug = 'guzopin_selected_city_slug';
   static const String _keyCityPackPrefix = 'guzopin_city_pack_';
   static const String _keyOnboardingSeen = 'guzopin_onboarding_seen';
+  static const String _keyTourSeen = 'guzopin_tour_seen';
   static const String _keyCachedUser = 'guzopin_cached_user';
 
   final SharedPreferences _prefs;
@@ -284,6 +285,12 @@ class LocalCache {
 
   Future<void> clearPendingQueue() async {
     await _prefs.remove(_keyPendingQueue);
+  }
+
+  bool isTourSeen() => _prefs.getBool(_keyTourSeen) ?? false;
+
+  Future<void> setTourSeen(bool seen) async {
+    await _prefs.setBool(_keyTourSeen, seen);
   }
 
   Future<void> _saveQueue(List<QueuedAction> queue) async {

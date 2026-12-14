@@ -16,6 +16,7 @@ import '../services/notification_service.dart';
 import '../storage/local_cache.dart';
 import '../theme/guzopin_theme.dart';
 import '../utils/ethiopian_calendar.dart';
+import '../widgets/feature_tour_overlay.dart';
 import '../widgets/pin_detail_sheet.dart';
 import '../widgets/profile_onboarding_dialog.dart';
 import '../widgets/quick_post_sheet.dart';
@@ -72,6 +73,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   bool _isOffline = false;
   bool _loading = false;
   bool _useSatelliteLayer = false;
+  bool _showTour = false;
   Style? _gebetaVectorStyle;
   Style? _gebetaSatelliteStyle;
   double _sheetFraction = 0.28;
@@ -89,6 +91,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     _username = cache.getAuthCredentials().username;
     _pendingQueueCount = cache.getPendingQueue().length;
     _pinHereDismissed = cache.getPinHerePromptDismissed();
+    _showTour = !cache.isTourSeen();
     _activeCity = cityBySlug(cache.getSelectedCitySlug());
     _center = LatLng(_activeCity.lat, _activeCity.lng);
 
@@ -1158,6 +1161,20 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                               ),
                             ),
                             const SizedBox(width: 5),
+                            _GlassIconButton(
+                              tooltip: widget.lang == AppLang.am
+                                  ? 'የባህሪያት መመሪያ'
+                                  : 'Feature guide',
+                              glassBg: glassBg,
+                              borderColor: borderColor,
+                              onTap: () => setState(() => _showTour = true),
+                              icon: Icon(
+                                Icons.help_outline_rounded,
+                                color: textColor,
+                                size: 18,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
                             Stack(
                               clipBehavior: Clip.none,
                               children: [
@@ -1845,6 +1862,15 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   ],
                 ),
               ),
+            ),
+
+          if (_showTour)
+            FeatureTourOverlay(
+              lang: widget.lang,
+              onDismiss: () async {
+                await widget.apiClient.cache.setTourSeen(true);
+                if (mounted) setState(() => _showTour = false);
+              },
             ),
         ],
         ),
