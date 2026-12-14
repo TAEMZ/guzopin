@@ -424,8 +424,8 @@ export async function geocodeQuery(
 
   // Strictly scope results to the active city (<= 45 km) + prepend matching city hubs
   if (cityObj) {
-    const cityLat = cityObj.center[1];
-    const cityLng = cityObj.center[0];
+    const cityLat = cityObj.center.lat;
+    const cityLng = cityObj.center.lng;
     const scoped = results.filter(
       (r) => haversineKm(cityLat, cityLng, r.lat, r.lng) <= 45
     );
