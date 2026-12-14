@@ -192,6 +192,11 @@ export function OnboardingModal({
         token,
         trimmedPhone || undefined
       );
+      if (checkout.mode === "chapa_testnet" && checkout.checkoutUrl) {
+        resetAndClose();
+        window.location.href = checkout.checkoutUrl;
+        return;
+      }
       setCheckoutData(checkout);
     } catch (err) {
       setError(err instanceof Error ? err.message : t.errClaimUsername);

@@ -335,14 +335,17 @@ export function GuzoPinApp() {
       };
       window.addEventListener("beforeinstallprompt", handleBeforeInstall);
 
-      // Onboarding on first visit
-      if (window.localStorage.getItem(ONBOARDING_DONE_KEY) !== "true") {
-        setOnboardingOpen(true);
-      }
-
       // Check deep-link ?pin=<id> and ?chapa_sim=<txRef> / ?tx_ref=<txRef>
       const params = new URLSearchParams(window.location.search);
       const chapaTxRef = params.get("chapa_sim") || params.get("tx_ref");
+
+      // Onboarding on first visit (skip if returning from Chapa redirect)
+      if (chapaTxRef) {
+        window.localStorage.setItem(ONBOARDING_DONE_KEY, "true");
+      } else if (window.localStorage.getItem(ONBOARDING_DONE_KEY) !== "true") {
+        setOnboardingOpen(true);
+      }
+
       if (chapaTxRef) {
         verifyProSubscription(chapaTxRef, storedAuth?.deviceToken)
           .then((res) => {
@@ -1070,6 +1073,10 @@ export function GuzoPinApp() {
         trimmedPhone || undefined
       );
       setProBenefitsOpen(false);
+      if (res.mode === "chapa_testnet" && res.checkoutUrl) {
+        window.location.href = res.checkoutUrl;
+        return;
+      }
       setChapaCheckout(res);
     } catch (err) {
       const msg = err instanceof Error ? err.message : t.chapaErrorToast;
