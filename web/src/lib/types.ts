@@ -237,6 +237,25 @@ export interface TransferRouteDTO {
   combinedFareMaxEtb: number | null;
 }
 
+export interface MultiLegRouteDTO {
+  legs: PinDTO[];
+  hubs: string[];
+  totalHops: number;
+  combinedFareMinEtb: number | null;
+  combinedFareMaxEtb: number | null;
+}
+
+export interface RouteLegGeometry {
+  coordinates: [number, number][]; // [lng, lat] GeoJSON pairs
+  distanceMeters: number;
+  provider: "gebeta" | "straight";
+}
+
+export interface RouteGeometryResponse {
+  legs: RouteLegGeometry[];
+  totalDistanceMeters: number;
+}
+
 export interface RouteSuggestionResult {
   from: string;
   to: string;
@@ -247,6 +266,7 @@ export interface RouteSuggestionResult {
     secondLegPins: PinDTO[];
   }[];
   transferRoutes?: TransferRouteDTO[];
+  multiLegRoutes?: MultiLegRouteDTO[];
 }
 
 export interface SavedCommuteDTO {

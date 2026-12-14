@@ -5,6 +5,8 @@ const GEBETA_STYLE_URLS = {
   raster: "https://tiles.gebeta.app/styles/raster/raster.json",
 } as const;
 
+const cachedGebetaStyles = new Map<string, Record<string, unknown>>();
+
 function buildCartoFallbackStyle(theme: "light" | "dark") {
   return {
     version: 8,
@@ -161,29 +163,41 @@ export async function GET(req: Request) {
     });
   }
 
+  const cacheKey = `${kind}:${theme}:${basePrefix}`;
   try {
     const res = await fetch(GEBETA_STYLE_URLS[kind], {
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(12000),
       headers: { Accept: "application/json" },
     });
 
     if (res.ok) {
       const styleJson = (await res.json()) as Record<string, unknown>;
-      return NextResponse.json(rewriteGebetaTileUrls(styleJson, basePrefix, theme), {
+      const rewritten = rewriteGebetaTileUrls(styleJson, basePrefix, theme);
+      cachedGebetaStyles.set(cacheKey, rewritten);
+      return NextResponse.json(rewritten, {
         headers: { "Cache-Control": "public, max-age=3600" },
       });
     }
 
     if (kind === "raster" && res.status === 404) {
-      return NextResponse.json(buildGebetaRasterStyle(), {
+      const rasterFallback = buildGebetaRasterStyle();
+      cachedGebetaStyles.set(cacheKey, rasterFallback);
+      return NextResponse.json(rasterFallback, {
         headers: { "Cache-Control": "public, max-age=3600" },
       });
     }
   } catch {
-    // Fall through to CartoDB fallback
+    // Serve last known good Gebeta style before falling back to OSM
+  }
+
+  const cached = cachedGebetaStyles.get(cacheKey);
+  if (cached) {
+    return NextResponse.json(cached, {
+      headers: { "Cache-Control": "public, max-age=300" },
+    });
   }
 
   return NextResponse.json(buildCartoFallbackStyle(theme), {
-    headers: { "Cache-Control": "public, max-age=300" },
+    headers: { "Cache-Control": "no-store" },
   });
 }

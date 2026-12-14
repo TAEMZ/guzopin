@@ -17,6 +17,7 @@ import {
   FareEstimateDTO,
   FareVerdict,
   LiveAlertType,
+  MultiLegRouteDTO,
   NotificationDTO,
   PinDTO,
   PinKind,
@@ -2401,12 +2402,162 @@ export async function suggestRoutes(
   }
 
   const directPins = await hydratePins(directDocs, viewerUsername);
+
+  // Generalized >2 leg BFS route graph (supports 2, 3, and up to 4 legs)
+  const cityPinsForGraph = await pinsCol
+    .find({
+      $and: [
+        baseFilter,
+        {
+          $or: [
+            { citySlug: activeCity.slug },
+            { routeScope: "intercity" },
+          ],
+        },
+      ],
+    })
+    .sort({ score: -1, likesCount: -1 })
+    .limit(240)
+    .toArray();
+
+  const graphEdges = new Map<string, PinDoc[]>();
+  const startPins: PinDoc[] = [];
+  for (const doc of cityPinsForGraph) {
+    const fKey = normalizePlaceKey(doc.fromPlace);
+    const tKey = normalizePlaceKey(doc.toPlace);
+    if (!fKey || !tKey || fKey === tKey) continue;
+    const list = graphEdges.get(fKey) ?? [];
+    list.push(doc);
+    graphEdges.set(fKey, list);
+    if (fKey === fromKey || fKey.includes(fromKey) || fromKey.includes(fKey)) {
+      startPins.push(doc);
+    }
+  }
+
+  interface GraphPath {
+    docs: PinDoc[];
+    visitedKeys: Set<string>;
+    scoreSum: number;
+    exactBonus: number;
+  }
+
+  const foundMultiPaths: GraphPath[] = [];
+  const queue: GraphPath[] = startPins.slice(0, 24).map((doc) => {
+    const fKey = normalizePlaceKey(doc.fromPlace);
+    const tKey = normalizePlaceKey(doc.toPlace);
+    return {
+      docs: [doc],
+      visitedKeys: new Set([fKey, tKey]),
+      scoreSum: doc.score,
+      exactBonus: fKey === fromKey ? 2 : 0,
+    };
+  });
+
+  let expansions = 0;
+  while (queue.length > 0 && expansions < 600 && foundMultiPaths.length < 18) {
+    expansions++;
+    const current = queue.shift()!;
+    const lastDoc = current.docs[current.docs.length - 1];
+    const lastToKey = normalizePlaceKey(lastDoc.toPlace);
+
+    if (
+      current.docs.length >= 2 &&
+      (lastToKey === toKey ||
+        lastToKey.includes(toKey) ||
+        toKey.includes(lastToKey))
+    ) {
+      foundMultiPaths.push({
+        ...current,
+        exactBonus: current.exactBonus + (lastToKey === toKey ? 2 : 0),
+      });
+      continue;
+    }
+
+    if (current.docs.length >= 4) continue;
+
+    // Match outgoing edges from lastToKey (exact or substring hub match)
+    const nextCandidates: PinDoc[] = [...(graphEdges.get(lastToKey) ?? [])];
+    if (nextCandidates.length === 0) {
+      for (const [edgeFromKey, docs] of graphEdges.entries()) {
+        if (edgeFromKey.includes(lastToKey) || lastToKey.includes(edgeFromKey)) {
+          nextCandidates.push(...docs.slice(0, 4));
+        }
+      }
+    }
+
+    for (const nextDoc of nextCandidates.slice(0, 8)) {
+      const nextToKey = normalizePlaceKey(nextDoc.toPlace);
+      if (current.visitedKeys.has(nextToKey)) continue;
+      const nextVisited = new Set(current.visitedKeys);
+      nextVisited.add(nextToKey);
+      queue.push({
+        docs: [...current.docs, nextDoc],
+        visitedKeys: nextVisited,
+        scoreSum: current.scoreSum + nextDoc.score,
+        exactBonus: current.exactBonus,
+      });
+    }
+  }
+
+  foundMultiPaths.sort((a, b) => {
+    // Prefer 3+ leg paths when 2-leg already exists in transferRoutes, or fewest hops overall
+    if (a.docs.length !== b.docs.length) return a.docs.length - b.docs.length;
+    if (b.exactBonus !== a.exactBonus) return b.exactBonus - a.exactBonus;
+    return b.scoreSum - a.scoreSum;
+  });
+
+  // Hydrate unique docs once
+  const uniqueGraphDocs: PinDoc[] = [];
+  const seenDocIds = new Set<string>();
+  for (const p of foundMultiPaths) {
+    for (const d of p.docs) {
+      const id = d._id?.toString() ?? "";
+      if (id && !seenDocIds.has(id)) {
+        seenDocIds.add(id);
+        uniqueGraphDocs.push(d);
+      }
+    }
+  }
+  const hydratedGraphList = await hydratePins(uniqueGraphDocs, viewerUsername);
+  const hydratedById = new Map(hydratedGraphList.map((p) => [p.id, p]));
+
+  const multiLegRoutes: MultiLegRouteDTO[] = [];
+  const seenSignatures = new Set<string>();
+  for (const p of foundMultiPaths) {
+    const legs = p.docs
+      .map((d) => hydratedById.get(d._id?.toString() ?? ""))
+      .filter((x): x is PinDTO => Boolean(x));
+    if (legs.length < 2) continue;
+
+    const sig = legs.map((l) => l.id).join("->");
+    if (seenSignatures.has(sig)) continue;
+    seenSignatures.add(sig);
+
+    const hubs = legs.slice(0, -1).map((l) => l.toPlace);
+    const hasAllMin = legs.every((l) => l.fareMinEtb !== null);
+    const hasAllMax = legs.every((l) => l.fareMaxEtb !== null);
+
+    multiLegRoutes.push({
+      legs,
+      hubs,
+      totalHops: legs.length,
+      combinedFareMinEtb: hasAllMin
+        ? legs.reduce((sum, l) => sum + (l.fareMinEtb ?? 0), 0)
+        : null,
+      combinedFareMaxEtb: hasAllMax
+        ? legs.reduce((sum, l) => sum + (l.fareMaxEtb ?? 0), 0)
+        : null,
+    });
+    if (multiLegRoutes.length >= 5) break;
+  }
+
   return {
     from: fromTrim,
     to: toTrim,
     directPins,
     transferHubs,
     transferRoutes,
+    multiLegRoutes,
   };
 }
 

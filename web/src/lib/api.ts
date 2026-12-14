@@ -16,6 +16,7 @@ import type {
   PublicUser,
   QueueStatus,
   ReactionType,
+  RouteGeometryResponse,
   RouteSuggestionResult,
   SavedCommuteDTO,
   SubscriptionCheckoutResponse,
@@ -553,5 +554,14 @@ export function deleteCommute(
       method: "DELETE",
     },
     token
+  );
+}
+
+export function fetchRouteGeometry(
+  waypoints: [number, number][] // [lat, lng]
+): Promise<RouteGeometryResponse> {
+  const encoded = waypoints.map(([la, lo]) => `${la},${lo}`).join(";");
+  return requestJson<RouteGeometryResponse>(
+    `/api/routes/geometry?waypoints=${encodeURIComponent(encoded)}`
   );
 }

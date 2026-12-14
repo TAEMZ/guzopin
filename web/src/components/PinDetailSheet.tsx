@@ -82,6 +82,7 @@ interface PinDetailSheetProps {
   onOpenQuickPost: (prefillPin?: PinDTO) => void;
   onInspectUser?: (username: string) => void;
   onShareInChat?: (pin: PinDTO) => void;
+  onShowRouteOnMap?: (legs: PinDTO[]) => void;
   onNotify?: (message: string) => void;
 }
 
@@ -403,6 +404,7 @@ export function PinDetailSheet({
   onOpenQuickPost,
   onInspectUser,
   onShareInChat,
+  onShowRouteOnMap,
   onNotify,
 }: PinDetailSheetProps) {
   const t = getStrings(lang);
@@ -1218,10 +1220,12 @@ export function PinDetailSheet({
                 </div>
               )}
 
-            {/* 2-hop transfer routes (preferred) or legacy transferHubs */}
+            {/* Multi-leg (>2 and 2-hop) transfer routes or legacy transferHubs */}
             {routeSuggestion &&
-              ((routeSuggestion.transferRoutes &&
-                routeSuggestion.transferRoutes.length > 0) ||
+              ((routeSuggestion.multiLegRoutes &&
+                routeSuggestion.multiLegRoutes.length > 0) ||
+                (routeSuggestion.transferRoutes &&
+                  routeSuggestion.transferRoutes.length > 0) ||
                 routeSuggestion.transferHubs.length > 0) && (
                 <div className="border-b border-[var(--border-hairline)] bg-[#3B82F6]/10 p-3.5">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-[#2563EB]">
@@ -1232,72 +1236,147 @@ export function PinDetailSheet({
                     )}
                   </div>
                   <div className="mt-2 space-y-2">
-                    {routeSuggestion.transferRoutes &&
-                    routeSuggestion.transferRoutes.length > 0
-                      ? routeSuggestion.transferRoutes
-                          .slice(0, 3)
-                          .map((tr, idx) => {
+                    {routeSuggestion.multiLegRoutes &&
+                    routeSuggestion.multiLegRoutes.length > 0
+                      ? routeSuggestion.multiLegRoutes
+                          .slice(0, 4)
+                          .map((mr, idx) => {
                             const combinedFare = formatFareEtb(
-                              tr.combinedFareMinEtb,
-                              tr.combinedFareMaxEtb
+                              mr.combinedFareMinEtb,
+                              mr.combinedFareMaxEtb
                             );
                             return (
                               <div
-                                key={`${tr.transferHub}-${idx}`}
+                                key={`ml-${idx}-${mr.legs.map((l) => l.id).join("-")}`}
                                 className="rounded-lg border border-[#3B82F6]/30 bg-[var(--bg-card)] p-2.5 text-xs"
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="font-bold text-[var(--text-primary)]">
-                                    {t.transferAt(tr.transferHub)}
+                                    {mr.totalHops} {lang === "am" ? "ደረጃዎች" : "legs"}:{" "}
+                                    {mr.hubs.join(" → ")}
                                   </span>
-                                  {combinedFare && (
-                                    <span className="tabular-nums bg-gradient-to-r from-[#2563EB] to-[#64748B] bg-clip-text font-black text-transparent">
-                                      {combinedFare}
-                                    </span>
-                                  )}
+                                  <div className="flex items-center gap-2">
+                                    {combinedFare && (
+                                      <span className="tabular-nums bg-gradient-to-r from-[#2563EB] to-[#64748B] bg-clip-text font-black text-transparent">
+                                        {combinedFare}
+                                      </span>
+                                    )}
+                                    {onShowRouteOnMap && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onShowRouteOnMap(mr.legs)}
+                                        className="rounded-md bg-[#2563EB] px-2 py-0.5 text-[10.5px] font-bold text-white hover:bg-[#1D4ED8]"
+                                      >
+                                        {lang === "am" ? "ካርታ ላይ አሳይ" : "Map"}
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
                                 <div className="mt-1.5 space-y-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => onSelectPin(tr.leg1)}
-                                    className="flex w-full items-center justify-between gap-2 rounded border border-[var(--border-hairline)] px-2 py-1 text-left hover:bg-[var(--bg-surface)]"
-                                  >
-                                    <span className="min-w-0 truncate text-[var(--text-primary)]">
-                                      {t.leg1}: {tr.leg1.fromPlace} →{" "}
-                                      {tr.leg1.toPlace}
-                                    </span>
-                                    <span className="tabular-nums shrink-0 font-semibold text-[#2563EB]">
-                                      {formatFareEtb(
-                                        tr.leg1.fareMinEtb,
-                                        tr.leg1.fareMaxEtb
-                                      ) ??
-                                        t.transport[tr.leg1.transportType]
-                                          .shortLabel}
-                                    </span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => onSelectPin(tr.leg2)}
-                                    className="flex w-full items-center justify-between gap-2 rounded border border-[var(--border-hairline)] px-2 py-1 text-left hover:bg-[var(--bg-surface)]"
-                                  >
-                                    <span className="min-w-0 truncate text-[var(--text-primary)]">
-                                      {t.leg2}: {tr.leg2.fromPlace} →{" "}
-                                      {tr.leg2.toPlace}
-                                    </span>
-                                    <span className="tabular-nums shrink-0 font-semibold text-[#2563EB]">
-                                      {formatFareEtb(
-                                        tr.leg2.fareMinEtb,
-                                        tr.leg2.fareMaxEtb
-                                      ) ??
-                                        t.transport[tr.leg2.transportType]
-                                          .shortLabel}
-                                    </span>
-                                  </button>
+                                  {mr.legs.map((leg, lIdx) => (
+                                    <button
+                                      key={leg.id}
+                                      type="button"
+                                      onClick={() => onSelectPin(leg)}
+                                      className="flex w-full items-center justify-between gap-2 rounded border border-[var(--border-hairline)] px-2 py-1 text-left hover:bg-[var(--bg-surface)]"
+                                    >
+                                      <span className="min-w-0 truncate text-[var(--text-primary)]">
+                                        {lIdx + 1}. {leg.fromPlace} →{" "}
+                                        {leg.toPlace}
+                                      </span>
+                                      <span className="tabular-nums shrink-0 font-semibold text-[#2563EB]">
+                                        {formatFareEtb(
+                                          leg.fareMinEtb,
+                                          leg.fareMaxEtb
+                                        ) ??
+                                          t.transport[leg.transportType]
+                                            .shortLabel}
+                                      </span>
+                                    </button>
+                                  ))}
                                 </div>
                               </div>
                             );
                           })
-                      : routeSuggestion.transferHubs.slice(0, 3).map((hub) => (
+                      : routeSuggestion.transferRoutes &&
+                          routeSuggestion.transferRoutes.length > 0
+                        ? routeSuggestion.transferRoutes
+                            .slice(0, 3)
+                            .map((tr, idx) => {
+                              const combinedFare = formatFareEtb(
+                                tr.combinedFareMinEtb,
+                                tr.combinedFareMaxEtb
+                              );
+                              return (
+                                <div
+                                  key={`${tr.transferHub}-${idx}`}
+                                  className="rounded-lg border border-[#3B82F6]/30 bg-[var(--bg-card)] p-2.5 text-xs"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-[var(--text-primary)]">
+                                      {t.transferAt(tr.transferHub)}
+                                    </span>
+                                    <div className="flex items-center gap-2">
+                                      {combinedFare && (
+                                        <span className="tabular-nums bg-gradient-to-r from-[#2563EB] to-[#64748B] bg-clip-text font-black text-transparent">
+                                          {combinedFare}
+                                        </span>
+                                      )}
+                                      {onShowRouteOnMap && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            onShowRouteOnMap([tr.leg1, tr.leg2])
+                                          }
+                                          className="rounded-md bg-[#2563EB] px-2 py-0.5 text-[10.5px] font-bold text-white hover:bg-[#1D4ED8]"
+                                        >
+                                          {lang === "am" ? "ካርታ" : "Map"}
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="mt-1.5 space-y-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => onSelectPin(tr.leg1)}
+                                      className="flex w-full items-center justify-between gap-2 rounded border border-[var(--border-hairline)] px-2 py-1 text-left hover:bg-[var(--bg-surface)]"
+                                    >
+                                      <span className="min-w-0 truncate text-[var(--text-primary)]">
+                                        {t.leg1}: {tr.leg1.fromPlace} →{" "}
+                                        {tr.leg1.toPlace}
+                                      </span>
+                                      <span className="tabular-nums shrink-0 font-semibold text-[#2563EB]">
+                                        {formatFareEtb(
+                                          tr.leg1.fareMinEtb,
+                                          tr.leg1.fareMaxEtb
+                                        ) ??
+                                          t.transport[tr.leg1.transportType]
+                                            .shortLabel}
+                                      </span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => onSelectPin(tr.leg2)}
+                                      className="flex w-full items-center justify-between gap-2 rounded border border-[var(--border-hairline)] px-2 py-1 text-left hover:bg-[var(--bg-surface)]"
+                                    >
+                                      <span className="min-w-0 truncate text-[var(--text-primary)]">
+                                        {t.leg2}: {tr.leg2.fromPlace} →{" "}
+                                        {tr.leg2.toPlace}
+                                      </span>
+                                      <span className="tabular-nums shrink-0 font-semibold text-[#2563EB]">
+                                        {formatFareEtb(
+                                          tr.leg2.fareMinEtb,
+                                          tr.leg2.fareMaxEtb
+                                        ) ??
+                                          t.transport[tr.leg2.transportType]
+                                            .shortLabel}
+                                      </span>
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })
+                        : routeSuggestion.transferHubs.slice(0, 3).map((hub) => (
                           <div
                             key={hub.hubName}
                             className="rounded-lg border border-[#3B82F6]/30 bg-[var(--bg-card)] p-2.5 text-xs"

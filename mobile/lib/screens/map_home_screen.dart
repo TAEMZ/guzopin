@@ -67,6 +67,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   List<PinModel> _pins = const [];
   List<TransferHub> _transferHubs = const [];
   List<TransferRouteModel> _transferRoutes = const [];
+  List<MultiLegRouteModel> _multiLegRoutes = const [];
+  List<RouteLegGeometry> _activeRouteLegs = const [];
+  List<({String label, LatLng point})> _routeStops = const [];
   List<SavedCommuteModel> _savedCommutes = const [];
   List<NotificationModel> _notifications = const [];
 
@@ -273,6 +276,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
       List<TransferHub> hubs = const [];
       List<TransferRouteModel> transferRoutes = const [];
+      List<MultiLegRouteModel> multiLegRoutes = const [];
       if (from.isNotEmpty && to.isNotEmpty) {
         try {
           final suggestion = await widget.apiClient.suggestRoutes(
@@ -281,6 +285,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           );
           hubs = suggestion.transferHubs;
           transferRoutes = suggestion.transferRoutes;
+          multiLegRoutes = suggestion.multiLegRoutes;
         } catch (_) {}
       }
 
@@ -289,6 +294,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           _pins = pins;
           _transferHubs = hubs;
           _transferRoutes = transferRoutes;
+          _multiLegRoutes = multiLegRoutes;
           _isOffline = false;
           _cachedAt = DateTime.now().toUtc();
           _pendingQueueCount = widget.apiClient.cache.getPendingQueue().length;
@@ -405,6 +411,94 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     }
   }
 
+  static const List<Color> _routeLegColors = [
+    Color(0xFF2563EB),
+    Color(0xFFD97706),
+    Color(0xFF0F766E),
+    Color(0xFF7C3AED),
+  ];
+
+  Future<void> _showRouteForLegs(List<PinModel> legs) async {
+    if (legs.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _activeRouteLegs = const [];
+          _routeStops = const [];
+        });
+      }
+      return;
+    }
+
+    final stops = <({String label, LatLng point})>[
+      for (final leg in legs)
+        (
+          label: '${leg.fromPlace} → ${leg.toPlace}',
+          point: LatLng(leg.location.lat, leg.location.lng),
+        ),
+    ];
+
+    final lastLeg = legs.last;
+    final destQuery = lastLeg.toPlace.trim();
+    final destLower = destQuery.toLowerCase();
+    LatLng? destPoint;
+
+    for (final hub in _activeCity.hubs) {
+      if (hub.name.toLowerCase() == destLower ||
+          hub.nameAm.toLowerCase() == destLower ||
+          hub.name.toLowerCase().contains(destLower) ||
+          destLower.contains(hub.name.toLowerCase())) {
+        destPoint = LatLng(hub.lat, hub.lng);
+        break;
+      }
+    }
+
+    if (destPoint == null && destQuery.isNotEmpty) {
+      try {
+        final geo = await widget.apiClient.geocode(destQuery);
+        if (geo.isNotEmpty) {
+          destPoint = LatLng(geo.first.lat, geo.first.lng);
+        }
+      } catch (_) {}
+    }
+
+    if (destPoint != null) {
+      stops.add((label: lastLeg.toPlace, point: destPoint));
+    }
+
+    if (stops.length < 2) {
+      if (mounted) {
+        setState(() {
+          _activeRouteLegs = const [];
+          _routeStops = const [];
+        });
+      }
+      return;
+    }
+
+    try {
+      final geom = await widget.apiClient.fetchRouteGeometry(
+        stops.map((s) => (lat: s.point.latitude, lng: s.point.longitude)).toList(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _activeRouteLegs = geom.legs;
+        _routeStops = stops;
+      });
+      final allPts = <LatLng>[
+        for (final leg in geom.legs)
+          for (final p in leg.points) LatLng(p.lat, p.lng),
+      ];
+      if (allPts.length >= 2) {
+        _mapController.fitCamera(
+          CameraFit.bounds(
+            bounds: LatLngBounds.fromPoints(allPts),
+            padding: const EdgeInsets.fromLTRB(48, 120, 48, 180),
+          ),
+        );
+      }
+    } catch (_) {}
+  }
+
   void _focusPinOnMap(PinModel pin) {
     final target = LatLng(pin.location.lat, pin.location.lng);
     _center = target;
@@ -412,6 +506,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     if (mounted) {
       setState(() => _selectedPinId = pin.id);
     }
+    _showRouteForLegs([pin]);
     _openPinDetail(pin);
   }
 
@@ -520,6 +615,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             }
             _pendingQueueCount = widget.apiClient.cache.getPendingQueue().length;
           });
+          if (createdPin != null) {
+            _showRouteForLegs([createdPin]);
+          }
           await widget.apiClient.cache.setPinHerePromptDismissed(true);
           if (queuedOffline && mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -952,6 +1050,58 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   key: ValueKey(tileUrl),
                   urlTemplate: tileUrl,
                   userAgentPackageName: 'com.guzopin.app',
+                ),
+              if (_activeRouteLegs.isNotEmpty)
+                PolylineLayer(
+                  polylines: [
+                    for (var i = 0; i < _activeRouteLegs.length; i++) ...[
+                      Polyline(
+                        points: _activeRouteLegs[i]
+                            .points
+                            .map((p) => LatLng(p.lat, p.lng))
+                            .toList(),
+                        strokeWidth: 7,
+                        color: Colors.white.withOpacity(0.9),
+                      ),
+                      Polyline(
+                        points: _activeRouteLegs[i]
+                            .points
+                            .map((p) => LatLng(p.lat, p.lng))
+                            .toList(),
+                        strokeWidth: 4.5,
+                        color: _routeLegColors[i % _routeLegColors.length],
+                      ),
+                    ],
+                  ],
+                ),
+              if (_routeStops.isNotEmpty)
+                MarkerLayer(
+                  markers: [
+                    for (var i = 0; i < _routeStops.length; i++)
+                      Marker(
+                        point: _routeStops[i].point,
+                        width: 26,
+                        height: 26,
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: i == _routeStops.length - 1
+                                ? const Color(0xFFDC2626)
+                                : _routeLegColors[i % _routeLegColors.length],
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: Text(
+                            '${i + 1}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               MarkerLayer(
                 markers: [
@@ -1619,6 +1769,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                                   _fromCtrl.clear();
                                   _toCtrl.clear();
                                   _transferRoutes = const [];
+                                  _multiLegRoutes = const [];
+                                  _activeRouteLegs = const [];
+                                  _routeStops = const [];
                                   _refreshNearby();
                                 },
                                 child: Text(strings.clearRoute),
@@ -1666,7 +1819,105 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                         ),
                       ),
                     ],
-                    if (_transferRoutes.isNotEmpty) ...[
+                    if (_multiLegRoutes.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        strings.transferRoutesTitle,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      ..._multiLegRoutes.take(4).map((mr) => Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: cardBg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFF3B82F6).withOpacity(0.45),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${mr.totalHops} legs: ${mr.hubs.join(' → ')}',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF2563EB),
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      mr.combinedFareLabel,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: Color(0xFF2563EB),
+                                        fontFeatures: GuzoPinTheme.tabularNums,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    InkWell(
+                                      onTap: () => _showRouteForLegs(mr.legs),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF2563EB),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          widget.lang == AppLang.am
+                                              ? 'ካርታ'
+                                              : 'Map',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                ...mr.legs.asMap().entries.map((entry) {
+                                  final idx = entry.key;
+                                  final leg = entry.value;
+                                  return InkWell(
+                                    onTap: () => _focusPinOnMap(leg),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 3,
+                                      ),
+                                      child: Text(
+                                        '${idx + 1}. ${leg.fromPlace} → ${leg.toPlace}  |  ${strings.transportLabel(leg.transportType)}  |  ${leg.fareLabel}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: textColor,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ],
+                            ),
+                          )),
+                    ] else if (_transferRoutes.isNotEmpty) ...[
                       const SizedBox(height: 10),
                       Text(
                         strings.transferRoutesTitle,

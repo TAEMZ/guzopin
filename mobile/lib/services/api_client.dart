@@ -332,6 +332,20 @@ class GuzoPinApiClient {
     return RouteSuggestionResult.fromJson(data);
   }
 
+  /// GET /api/routes/geometry?waypoints=lat,lng;lat,lng...
+  Future<RouteGeometryResult> fetchRouteGeometry(
+    List<({double lat, double lng})> waypoints,
+  ) async {
+    final encoded =
+        waypoints.map((w) => '${w.lat},${w.lng}').join(';');
+    final uri = Uri.parse('$baseUrl/api/routes/geometry').replace(
+      queryParameters: {'waypoints': encoded},
+    );
+    final res = await _http.get(uri, headers: _headers()).timeout(timeout);
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    return RouteGeometryResult.fromJson(data);
+  }
+
   /// GET /api/geocode?q=
   Future<List<GeocodeResult>> geocode(String query) async {
     final uri = Uri.parse('$baseUrl/api/geocode').replace(

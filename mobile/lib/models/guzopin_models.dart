@@ -684,12 +684,103 @@ class TransferRouteModel {
       };
 }
 
+class MultiLegRouteModel {
+  final List<PinModel> legs;
+  final List<String> hubs;
+  final int totalHops;
+  final int? combinedFareMinEtb;
+  final int? combinedFareMaxEtb;
+
+  const MultiLegRouteModel({
+    required this.legs,
+    required this.hubs,
+    required this.totalHops,
+    this.combinedFareMinEtb,
+    this.combinedFareMaxEtb,
+  });
+
+  String get combinedFareLabel {
+    if (combinedFareMinEtb == null && combinedFareMaxEtb == null) {
+      return 'Fare N/A';
+    }
+    if (combinedFareMinEtb != null &&
+        combinedFareMaxEtb != null &&
+        combinedFareMinEtb != combinedFareMaxEtb) {
+      return '$combinedFareMinEtb–$combinedFareMaxEtb ETB';
+    }
+    return '${combinedFareMinEtb ?? combinedFareMaxEtb} ETB';
+  }
+
+  factory MultiLegRouteModel.fromJson(Map<String, dynamic> json) {
+    final legs = ((json['legs'] as List<dynamic>?) ?? const [])
+        .map((e) => PinModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+    return MultiLegRouteModel(
+      legs: legs,
+      hubs: ((json['hubs'] as List<dynamic>?) ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      totalHops: (json['totalHops'] as num?)?.toInt() ?? legs.length,
+      combinedFareMinEtb: (json['combinedFareMinEtb'] as num?)?.toInt(),
+      combinedFareMaxEtb: (json['combinedFareMaxEtb'] as num?)?.toInt(),
+    );
+  }
+}
+
+class RouteLegGeometry {
+  final List<({double lat, double lng})> points;
+  final int distanceMeters;
+  final String provider;
+
+  const RouteLegGeometry({
+    required this.points,
+    required this.distanceMeters,
+    required this.provider,
+  });
+
+  factory RouteLegGeometry.fromJson(Map<String, dynamic> json) {
+    final coords = ((json['coordinates'] as List<dynamic>?) ?? const [])
+        .whereType<List<dynamic>>()
+        .where((c) => c.length >= 2)
+        .map((c) => (
+              lat: (c[1] as num).toDouble(),
+              lng: (c[0] as num).toDouble(),
+            ))
+        .toList();
+    return RouteLegGeometry(
+      points: coords,
+      distanceMeters: (json['distanceMeters'] as num?)?.toInt() ?? 0,
+      provider: json['provider'] as String? ?? 'straight',
+    );
+  }
+}
+
+class RouteGeometryResult {
+  final List<RouteLegGeometry> legs;
+  final int totalDistanceMeters;
+
+  const RouteGeometryResult({
+    required this.legs,
+    required this.totalDistanceMeters,
+  });
+
+  factory RouteGeometryResult.fromJson(Map<String, dynamic> json) {
+    return RouteGeometryResult(
+      legs: ((json['legs'] as List<dynamic>?) ?? const [])
+          .map((e) => RouteLegGeometry.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      totalDistanceMeters: (json['totalDistanceMeters'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 class RouteSuggestionResult {
   final String from;
   final String to;
   final List<PinModel> directPins;
   final List<TransferHub> transferHubs;
   final List<TransferRouteModel> transferRoutes;
+  final List<MultiLegRouteModel> multiLegRoutes;
 
   const RouteSuggestionResult({
     required this.from,
@@ -697,6 +788,7 @@ class RouteSuggestionResult {
     required this.directPins,
     required this.transferHubs,
     this.transferRoutes = const [],
+    this.multiLegRoutes = const [],
   });
 
   factory RouteSuggestionResult.fromJson(Map<String, dynamic> json) {
@@ -711,6 +803,9 @@ class RouteSuggestionResult {
           .toList(),
       transferRoutes: ((json['transferRoutes'] as List<dynamic>?) ?? const [])
           .map((e) => TransferRouteModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      multiLegRoutes: ((json['multiLegRoutes'] as List<dynamic>?) ?? const [])
+          .map((e) => MultiLegRouteModel.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
   }

@@ -29,6 +29,7 @@ import {
   type PinDTO,
   type QueueStatus,
   type ReactionType,
+  type RouteGeometryResponse,
   type RouteSuggestionResult,
   type SavedCommuteDTO,
   type SubscriptionCheckoutResponse,
@@ -50,6 +51,7 @@ import {
   fetchNearbyPins,
   fetchNotifications,
   fetchPinById,
+  fetchRouteGeometry,
   fetchRouteSuggestions,
   fetchVapidPublicKey,
   followTarget,
@@ -223,6 +225,11 @@ export function GuzoPinApp() {
   const [followedRoutes, setFollowedRoutes] = useState<Set<string>>(new Set());
   const [commutes, setCommutes] = useState<SavedCommuteDTO[]>([]);
   const [tourOpen, setTourOpen] = useState(false);
+  const [activeRouteGeometry, setActiveRouteGeometry] =
+    useState<RouteGeometryResponse | null>(null);
+  const [routeStops, setRouteStops] = useState<
+    { label: string; lat: number; lng: number }[]
+  >([]);
   const modeDockRef = useRef<HTMLDivElement | null>(null);
 
   const scrollModeDock = (direction: -1 | 1) => {
@@ -724,11 +731,88 @@ export function GuzoPinApp() {
     );
   };
 
+  const showRouteForLegs = useCallback(
+    async (legs: PinDTO[]) => {
+      if (legs.length === 0) {
+        setActiveRouteGeometry(null);
+        setRouteStops([]);
+        return;
+      }
+
+      const stops: { label: string; lat: number; lng: number }[] = legs.map(
+        (leg) => ({
+          label: `${leg.fromPlace} → ${leg.toPlace}`,
+          lat: leg.location.coordinates[1],
+          lng: leg.location.coordinates[0],
+        })
+      );
+
+      const lastLeg = legs[legs.length - 1];
+      const destQuery = lastLeg.toPlace.trim();
+      const destLower = destQuery.toLowerCase();
+      const hubMatch = activeCity.hubs.find(
+        (h) =>
+          h.name.toLowerCase() === destLower ||
+          h.nameAm.toLowerCase() === destLower ||
+          h.name.toLowerCase().includes(destLower) ||
+          destLower.includes(h.name.toLowerCase())
+      );
+
+      let destCoords: [number, number] | null = hubMatch
+        ? [hubMatch.lat, hubMatch.lng]
+        : null;
+
+      if (!destCoords && destQuery) {
+        try {
+          const geoRes = await fetch(
+            `/api/geocode?q=${encodeURIComponent(destQuery)}&city=${encodeURIComponent(activeCity.name)}`
+          );
+          if (geoRes.ok) {
+            const geo = (await geoRes.json()) as {
+              results?: { lat: number; lng: number }[];
+            };
+            if (geo.results && geo.results.length > 0) {
+              destCoords = [geo.results[0].lat, geo.results[0].lng];
+            }
+          }
+        } catch {
+          // Non-fatal: keep leg-to-leg waypoints if >1 leg
+        }
+      }
+
+      if (destCoords) {
+        stops.push({
+          label: lastLeg.toPlace,
+          lat: destCoords[0],
+          lng: destCoords[1],
+        });
+      }
+
+      if (stops.length < 2) {
+        setActiveRouteGeometry(null);
+        setRouteStops([]);
+        return;
+      }
+
+      try {
+        const geom = await fetchRouteGeometry(
+          stops.map((s) => [s.lat, s.lng] as [number, number])
+        );
+        setRouteStops(stops);
+        setActiveRouteGeometry(geom);
+      } catch {
+        // Non-fatal
+      }
+    },
+    [activeCity]
+  );
+
   const handleSelectPin = (pin: PinDTO | null) => {
     setSelectedPin(pin);
     if (pin) {
       setCenter(pin.location.coordinates);
       setMovedCenter(null);
+      void showRouteForLegs([pin]);
       if (typeof window !== "undefined") {
         const url = new URL(window.location.href);
         url.searchParams.set("pin", pin.id);
@@ -949,6 +1033,7 @@ export function GuzoPinApp() {
     setPins((curr) => [res.pin, ...curr]);
     setSelectedPin(res.pin);
     setCenter(res.pin.location.coordinates);
+    void showRouteForLegs([res.pin]);
     setPickedCoords(null);
     setShowPinHerePrompt(false);
     savePinHereDismissed();
@@ -1222,6 +1307,12 @@ export function GuzoPinApp() {
           setPickedCoords(null);
         }}
         onCenterChange={(lat, lng) => setMovedCenter([lng, lat])}
+        activeRouteGeometry={activeRouteGeometry}
+        routeStops={routeStops}
+        onClearRoute={() => {
+          setActiveRouteGeometry(null);
+          setRouteStops([]);
+        }}
       />
 
       {/* Top Navbar: Brand + From/To Search Bar + Download APK, Notification Bell, Profile */}
@@ -1501,6 +1592,9 @@ export function GuzoPinApp() {
         onShareInChat={(pin) => {
           setPendingChatSharePin(pin);
           setChatOpen(true);
+        }}
+        onShowRouteOnMap={(legs) => {
+          void showRouteForLegs(legs);
         }}
         onNotify={(msg) => showToast(msg)}
       />

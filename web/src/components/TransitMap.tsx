@@ -3,8 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Minus, Plus } from "lucide-react";
-import type { AppLang, PinDTO, ThemeMode } from "@/lib/types";
+import { Minus, Plus, X } from "lucide-react";
+import type {
+  AppLang,
+  PinDTO,
+  RouteGeometryResponse,
+  ThemeMode,
+} from "@/lib/types";
 import type { MobileSheetState } from "./PinDetailSheet";
 import { getStrings } from "@/lib/i18n";
 import {
@@ -30,6 +35,9 @@ interface TransitMapProps {
   onMapPick: (lat: number, lng: number) => void;
   onCancelPick?: () => void;
   onCenterChange?: (lat: number, lng: number) => void;
+  activeRouteGeometry?: RouteGeometryResponse | null;
+  routeStops?: { label: string; lat: number; lng: number }[];
+  onClearRoute?: () => void;
 }
 
 const GEBETA_SATELLITE_STYLE_URL = "/api/map/style?kind=raster";
@@ -78,11 +86,15 @@ export function TransitMap({
   onMapPick,
   onCancelPick,
   onCenterChange,
+  activeRouteGeometry,
+  routeStops = [],
+  onClearRoute,
 }: TransitMapProps) {
   const t = getStrings(lang);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
+  const routeMarkersRef = useRef<maplibregl.Marker[]>([]);
   const pickMarkerRef = useRef<maplibregl.Marker | null>(null);
   const centerMarkerRef = useRef<maplibregl.Marker | null>(null);
   const fallbackStageRef = useRef<number>(0);
@@ -170,6 +182,8 @@ export function TransitMap({
     return () => {
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
+      routeMarkersRef.current.forEach((m) => m.remove());
+      routeMarkersRef.current = [];
       pickMarkerRef.current?.remove();
       centerMarkerRef.current?.remove();
       map.remove();
@@ -381,6 +395,121 @@ export function TransitMap({
     }
   }, [pickMode, pickedCoords]);
 
+  // Render Google-Maps-style route polyline + numbered stop markers
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const LEG_COLORS = ["#2563EB", "#D97706", "#0F766E", "#7C3AED"];
+    const SRC_ID = "guzopin-route-src";
+    const CASING_ID = "guzopin-route-casing";
+    const LINE_ID = "guzopin-route-line";
+
+    const applyRoute = () => {
+      routeMarkersRef.current.forEach((m) => m.remove());
+      routeMarkersRef.current = [];
+
+      if (map.getLayer(LINE_ID)) map.removeLayer(LINE_ID);
+      if (map.getLayer(CASING_ID)) map.removeLayer(CASING_ID);
+      if (map.getSource(SRC_ID)) map.removeSource(SRC_ID);
+
+      if (!activeRouteGeometry || activeRouteGeometry.legs.length === 0) {
+        return;
+      }
+
+      const features = activeRouteGeometry.legs.map((leg, idx) => ({
+        type: "Feature" as const,
+        properties: {
+          color: LEG_COLORS[idx % LEG_COLORS.length],
+        },
+        geometry: {
+          type: "LineString" as const,
+          coordinates: leg.coordinates,
+        },
+      }));
+
+      map.addSource(SRC_ID, {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features,
+        },
+      });
+
+      map.addLayer({
+        id: CASING_ID,
+        type: "line",
+        source: SRC_ID,
+        layout: {
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": "#FFFFFF",
+          "line-width": 8,
+          "line-opacity": 0.9,
+        },
+      });
+
+      map.addLayer({
+        id: LINE_ID,
+        type: "line",
+        source: SRC_ID,
+        layout: {
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": 4.5,
+          "line-opacity": 0.95,
+        },
+      });
+
+      const bounds = new maplibregl.LngLatBounds();
+      for (const leg of activeRouteGeometry.legs) {
+        for (const coord of leg.coordinates) {
+          bounds.extend(coord);
+        }
+      }
+
+      routeStops.forEach((stop, idx) => {
+        const el = document.createElement("div");
+        const isLast = idx === routeStops.length - 1;
+        el.className =
+          "flex h-6 min-w-[24px] items-center justify-center rounded-full border-2 border-white px-1.5 text-[11px] font-extrabold text-white shadow-md";
+        el.style.backgroundColor = isLast
+          ? "#DC2626"
+          : LEG_COLORS[idx % LEG_COLORS.length];
+        el.textContent = String(idx + 1);
+        el.title = stop.label;
+        const m = new maplibregl.Marker({ element: el })
+          .setLngLat([stop.lng, stop.lat])
+          .addTo(map);
+        routeMarkersRef.current.push(m);
+        bounds.extend([stop.lng, stop.lat]);
+      });
+
+      if (!bounds.isEmpty()) {
+        map.fitBounds(bounds, {
+          padding: { top: 140, bottom: 90, left: 60, right: 60 },
+          maxZoom: 15,
+          duration: 550,
+        });
+      }
+    };
+
+    if (map.isStyleLoaded()) {
+      applyRoute();
+    } else {
+      map.once("style.load", applyRoute);
+    }
+
+    return () => {
+      map.off("style.load", applyRoute);
+    };
+  }, [activeRouteGeometry, routeStops, mapLayer]);
+
   const vectorLabel = lang === "am" ? "ቬክተር" : "Vector";
   const satelliteLabel = lang === "am" ? "ሳተላይት" : "Satellite";
 
@@ -456,6 +585,17 @@ export function TransitMap({
           <Minus className="h-4 w-4" />
         </button>
       </div>
+
+      {activeRouteGeometry && activeRouteGeometry.legs.length > 0 && onClearRoute && (
+        <button
+          type="button"
+          onClick={onClearRoute}
+          className="pointer-events-auto fixed bottom-24 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-active)] px-3.5 py-1.5 text-xs font-bold text-[var(--text-on-active)] shadow-lg hover:opacity-90 md:bottom-6"
+        >
+          <X className="h-3.5 w-3.5" />
+          <span>{lang === "am" ? "መስመሩን አጽዳ" : "Clear route"}</span>
+        </button>
+      )}
 
       {mapUnavailable && (
         <div className="pointer-events-auto absolute inset-x-4 top-48 z-20 mx-auto max-w-md rounded-lg border border-[var(--anbessa-amber)] bg-[var(--bg-card)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] md:left-[416px] md:right-4 md:top-[158px]">
