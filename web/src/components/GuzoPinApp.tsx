@@ -13,6 +13,7 @@ import {
   ExternalLink,
   LayoutGrid,
   LocateFixed,
+  MessageSquare,
   Plus,
   Search,
   User,
@@ -1290,8 +1291,18 @@ export function GuzoPinApp() {
           </form>
         </div>
 
-        {/* Right: Download APK, Notification Bell, Profile */}
+        {/* Right: City Chat, Download APK, Notification Bell, Profile */}
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            aria-label={t.cityChatTitle(cityDisplay)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] md:px-3.5 md:text-sm"
+          >
+            <MessageSquare className="h-4 w-4 text-[#3B82F6]" />
+            <span className="hidden sm:inline">{t.cityChatBtn}</span>
+          </button>
+
           <button
             type="button"
             onClick={handleDownloadApk}

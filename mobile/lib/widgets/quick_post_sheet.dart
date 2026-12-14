@@ -77,13 +77,29 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
     }
 
     final fareMin = int.tryParse(_fareMinCtrl.text.trim());
-    final fareMax = int.tryParse(_fareMaxCtrl.text.trim());
+    final showTransport = _kind == PinKind.permanent ||
+        _alertType != LiveAlertType.roadblockDetour;
+    final showFare =
+        _kind == PinKind.permanent || _alertType == LiveAlertType.fareSurge;
+    final effectiveTransport =
+        showTransport ? _transportType : TransportType.minibus;
+    final fareMin = showFare ? int.tryParse(_fareMinCtrl.text.trim()) : null;
+    final fareMax = showFare ? int.tryParse(_fareMaxCtrl.text.trim()) : null;
+    final effectiveQueueStatus = _kind == PinKind.permanent
+        ? _queueStatus
+        : (_alertType == LiveAlertType.noTaxis
+            ? QueueStatus.noTaxis
+            : _alertType == LiveAlertType.longQueue
+                ? QueueStatus.longQueue
+                : _alertType == LiveAlertType.fastMoving
+                    ? QueueStatus.moving
+                    : null);
     final clientRequestId = LocalCache.generateUuidV4();
 
     final payload = <String, dynamic>{
       'kind': _kind.apiValue,
       'citySlug': _detectedCity.slug,
-      'routeScope': _transportType == TransportType.intercityBus
+      'routeScope': effectiveTransport == TransportType.intercityBus
           ? 'intercity'
           : 'intracity',
       'lat': widget.lat,
@@ -95,12 +111,13 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
       'fromPlace': from,
       'toPlace': to,
       'landmark': landmark,
-      'transportType': _transportType.apiValue,
+      'transportType': effectiveTransport.apiValue,
       'fareMinEtb': fareMin,
       'fareMaxEtb': fareMax ?? fareMin,
       'timeWindows': ['morning', 'daytime', 'evening'],
-      'wellLitNight': _wellLitNight,
-      if (_queueStatus != null) 'queueStatus': _queueStatus!.apiValue,
+      'wellLitNight': _kind == PinKind.permanent ? _wellLitNight : false,
+      if (effectiveQueueStatus != null)
+        'queueStatus': effectiveQueueStatus.apiValue,
       if (_kind == PinKind.liveAlert) 'alertType': _alertType.apiValue,
       'clientRequestId': clientRequestId,
     };
@@ -284,123 +301,132 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                 hintText: 'Behind Total gas station, next to CBE',
               ),
             ),
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: TransportType.values.map((type) {
-                  final selected = _transportType == type;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      avatar: Image.asset(
-                        'assets/transport/${type.apiValue}.png',
-                        width: 20,
-                        height: 20,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => Icon(
-                          Icons.local_taxi_outlined,
-                          size: 16,
+            if (_kind == PinKind.permanent ||
+                _alertType != LiveAlertType.roadblockDetour) ...[
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: TransportType.values.map((type) {
+                    final selected = _transportType == type;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        avatar: Image.asset(
+                          'assets/transport/${type.apiValue}.png',
+                          width: 20,
+                          height: 20,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => Icon(
+                            Icons.local_taxi_outlined,
+                            size: 16,
+                            color: selected
+                                ? GuzoPinColors.minibusCobalt
+                                : textColor,
+                          ),
+                        ),
+                        label: Text(strings.transportLabel(type)),
+                        selected: selected,
+                        selectedColor:
+                            GuzoPinColors.minibusCobalt.withOpacity(0.14),
+                        labelStyle: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                           color: selected
                               ? GuzoPinColors.minibusCobalt
                               : textColor,
                         ),
+                        side: BorderSide(
+                          color: selected
+                              ? GuzoPinColors.minibusCobalt
+                              : borderColor,
+                        ),
+                        onSelected: (_) =>
+                            setState(() => _transportType = type),
                       ),
-                      label: Text(strings.transportLabel(type)),
-                      selected: selected,
-                      selectedColor:
-                          GuzoPinColors.minibusCobalt.withOpacity(0.14),
-                      labelStyle: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: selected
-                            ? GuzoPinColors.minibusCobalt
-                            : textColor,
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
+            if (_kind == PinKind.permanent ||
+                _alertType == LiveAlertType.fareSurge) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _fareMinCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: strings.minFareEtb,
+                        hintText: '15',
                       ),
-                      side: BorderSide(
-                        color: selected
-                            ? GuzoPinColors.minibusCobalt
-                            : borderColor,
-                      ),
-                      onSelected: (_) => setState(() => _transportType = type),
                     ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _fareMaxCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: strings.maxFareEtb,
+                        hintText: '25',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (_kind == PinKind.permanent) ...[
+              const SizedBox(height: 10),
+              Text(
+                strings.queueMeterTitle,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: mutedColor,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: QueueStatus.values.map((status) {
+                  final selected = _queueStatus == status;
+                  return ChoiceChip(
+                    label: Text(strings.queueStatusLabel(status)),
+                    selected: selected,
+                    selectedColor: status.color.withOpacity(0.15),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? status.color : textColor,
+                    ),
+                    side: BorderSide(
+                      color: selected ? status.color : borderColor,
+                    ),
+                    onSelected: (_) => setState(() {
+                      _queueStatus = selected ? null : status;
+                    }),
                   );
                 }).toList(),
               ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _fareMinCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: strings.minFareEtb,
-                      hintText: '15',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _fareMaxCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: strings.maxFareEtb,
-                      hintText: '25',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              strings.queueMeterTitle,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: mutedColor,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: QueueStatus.values.map((status) {
-                final selected = _queueStatus == status;
-                return ChoiceChip(
-                  label: Text(strings.queueStatusLabel(status)),
-                  selected: selected,
-                  selectedColor: status.color.withOpacity(0.15),
-                  labelStyle: TextStyle(
-                    fontSize: 12,
+              const SizedBox(height: 6),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  strings.wellLitAtNight,
+                  style: TextStyle(
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: selected ? status.color : textColor,
+                    color: textColor,
                   ),
-                  side: BorderSide(
-                    color: selected ? status.color : borderColor,
-                  ),
-                  onSelected: (_) => setState(() {
-                    _queueStatus = selected ? null : status;
-                  }),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 6),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                strings.wellLitAtNight,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: textColor,
                 ),
+                value: _wellLitNight,
+                onChanged: (v) => setState(() => _wellLitNight = v),
               ),
-              value: _wellLitNight,
-              onChanged: (v) => setState(() => _wellLitNight = v),
-            ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 6),
               Text(

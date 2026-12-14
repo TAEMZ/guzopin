@@ -830,23 +830,6 @@ export function AuthAndProfileModal({
                     />
                   </button>
                 </div>
-
-                {/* City Chat row (with chevron) */}
-                {onOpenChat && (
-                  <button
-                    type="button"
-                    onClick={onOpenChat}
-                    className="flex w-full items-center justify-between px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]"
-                  >
-                    <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
-                      <MessageSquare className="h-3.5 w-3.5 text-[#3B82F6]" />
-                      {t.cityChatTitle(
-                        lang === "am" ? activeCity.nameAm : activeCity.name
-                      )}
-                    </span>
-                    <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
-                  </button>
-                )}
               </div>
             </div>
 

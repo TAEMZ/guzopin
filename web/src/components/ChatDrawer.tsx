@@ -28,11 +28,10 @@ import { formatFareEtb, getTierColor, TRANSPORT_META } from "@/lib/ui-helpers";
 
 const AVATAR_PALETTE = [
   "bg-[#2563EB] text-white",
-  "bg-[#0EA5E9] text-white",
-  "bg-[#0F766E] text-white",
+  "bg-[#3B82F6] text-white",
+  "bg-[#1D4ED8] text-white",
   "bg-[#4F46E5] text-white",
-  "bg-[#D97706] text-white",
-  "bg-[#059669] text-white",
+  "bg-[#0EA5E9] text-white",
 ];
 
 function getAvatarColor(username: string): string {
@@ -431,10 +430,7 @@ export function ChatDrawer({
                           <span className="tabular-nums shrink-0 text-[10.5px] text-[var(--text-muted)]">
                             {formatPinTimestamp(msg.createdAt, lang, useEthCalendar)}
                           </span>
-                          <span
-                            className="hidden shrink-0 text-[10px] font-semibold sm:inline"
-                            style={{ color: getTierColor(msg.authorTier) }}
-                          >
+                          <span className="hidden shrink-0 text-[10px] font-medium text-[var(--text-muted)] sm:inline">
                             {t.tiers[msg.authorTier] ?? msg.authorTier}
                           </span>
                         </div>
