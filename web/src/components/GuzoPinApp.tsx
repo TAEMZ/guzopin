@@ -1,14 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeftRight,
   Bell,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Crown,
   Download,
   ExternalLink,
+  LayoutGrid,
   LocateFixed,
   Plus,
   Search,
@@ -214,6 +217,14 @@ export function GuzoPinApp() {
   const [followedUsers, setFollowedUsers] = useState<Set<string>>(new Set());
   const [followedRoutes, setFollowedRoutes] = useState<Set<string>>(new Set());
   const [commutes, setCommutes] = useState<SavedCommuteDTO[]>([]);
+  const modeDockRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollModeDock = (direction: -1 | 1) => {
+    modeDockRef.current?.scrollBy({
+      left: direction * 220,
+      behavior: "smooth",
+    });
+  };
 
   // Lightweight status toast
   const [toast, setToast] = useState<{
@@ -1267,43 +1278,108 @@ export function GuzoPinApp() {
             </button>
           </form>
 
-          {/* Horizontal vertical-tile transport filter cards inside glassmorph dock */}
-          <div className="rounded-2xl border border-[#60A5FA]/30 bg-gradient-to-r from-[#EFF6FF]/85 via-white/80 to-[#DBEAFE]/85 p-1.5 shadow-lg backdrop-blur-md dark:border-[#60A5FA]/25 dark:from-[#0F1B33]/85 dark:via-[#13223F]/80 dark:to-[#162447]/85">
-            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
-              {FILTER_IDS.map((fid) => {
-                const active = activeFilter === fid;
-                return (
-                  <button
-                    key={fid}
-                    type="button"
-                    onClick={() => setActiveFilter(fid)}
-                    className={`flex h-[54px] shrink-0 flex-col items-center justify-center rounded-xl border px-2 py-1 text-[10.5px] font-bold backdrop-blur-md transition-all ${
-                      fid === "all" ? "min-w-[50px]" : "min-w-[66px]"
-                    } ${
-                      active
-                        ? "border-[var(--minibus-cobalt)] bg-[var(--bg-card)] text-[var(--text-primary)] shadow-[0_0_0_1px_var(--minibus-cobalt)]"
-                        : "border-[var(--border-hairline)] bg-[var(--bg-glass)] text-[var(--text-primary)] hover:bg-[var(--bg-card)]"
-                    }`}
-                  >
-                    {fid === "all" ? (
-                      <span className="mb-0.5 text-sm leading-none">⊞</span>
-                    ) : fid === "live_alert" ? (
-                      <span className="mb-0.5 flex h-7 w-10 items-center justify-center">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-[#F59E0B] to-[#DC2626] text-white shadow-sm">
-                          <AlertTriangle className="h-3.5 w-3.5" />
+          {/* Centered All Modes pill + frosted-glass vehicle pill dock */}
+          <div className="flex flex-col items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setActiveFilter("all")}
+              style={{
+                backgroundColor: "var(--dock-card-bg)",
+                borderColor:
+                  activeFilter === "all"
+                    ? "#3B82F6"
+                    : "var(--dock-card-border)",
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-bold text-[var(--text-primary)] shadow-md backdrop-blur-md transition-all ${
+                activeFilter === "all" ? "ring-2 ring-[#3B82F6]/30" : "hover:opacity-95"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5 text-[#3B82F6]" />
+              <span>{t.filters.all}</span>
+              {activeFilter === "all" && (
+                <span className="h-1.5 w-1.5 rounded-full bg-[#3B82F6]" />
+              )}
+            </button>
+
+            <div
+              style={{
+                backgroundColor: "var(--dock-bg)",
+                borderColor: "var(--dock-border)",
+              }}
+              className="flex w-full items-center gap-1.5 rounded-full border p-1.5 shadow-xl backdrop-blur-xl"
+            >
+              <button
+                type="button"
+                aria-label="Scroll transport modes left"
+                onClick={() => scrollModeDock(-1)}
+                style={{
+                  backgroundColor: "var(--dock-arrow-bg)",
+                  borderColor: "var(--dock-card-border)",
+                }}
+                className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[var(--text-primary)] shadow-sm transition hover:scale-105 sm:inline-flex"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+
+              <div
+                ref={modeDockRef}
+                className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-0.5 py-0.5"
+              >
+                {FILTER_IDS.filter((fid) => fid !== "all").map((fid) => {
+                  const active = activeFilter === fid;
+                  return (
+                    <button
+                      key={fid}
+                      type="button"
+                      onClick={() => setActiveFilter(fid)}
+                      style={{
+                        backgroundColor: "var(--dock-card-bg)",
+                        borderColor: active
+                          ? "#3B82F6"
+                          : "var(--dock-card-border)",
+                      }}
+                      className={`relative flex h-[70px] w-[76px] shrink-0 flex-col items-center justify-center rounded-2xl border px-1.5 py-1.5 text-[10.5px] font-bold text-[var(--text-primary)] transition-all ${
+                        active
+                          ? "shadow-[0_0_0_2px_rgba(59,130,246,0.28)]"
+                          : "shadow-sm hover:-translate-y-0.5 hover:shadow-md"
+                      }`}
+                    >
+                      {fid === "live_alert" ? (
+                        <span className="mb-1 flex h-8 w-12 items-center justify-center">
+                          <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-[#F59E0B] to-[#DC2626] text-white shadow-sm">
+                            <AlertTriangle className="h-4 w-4" />
+                          </span>
                         </span>
+                      ) : (
+                        <img
+                          src={`/icons/transport/${fid}.png`}
+                          alt=""
+                          className="mb-1 h-8 w-12 object-contain drop-shadow-sm"
+                        />
+                      )}
+                      <span className="max-w-[68px] truncate leading-tight">
+                        {t.filters[fid]}
                       </span>
-                    ) : (
-                      <img
-                        src={`/icons/transport/${fid}.png`}
-                        alt=""
-                        className="mb-0.5 h-7 w-10 object-contain drop-shadow"
-                      />
-                    )}
-                    <span className="max-w-[74px] truncate">{t.filters[fid]}</span>
-                  </button>
-                );
-              })}
+                      {active && (
+                        <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-[#3B82F6]" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                aria-label="Scroll transport modes right"
+                onClick={() => scrollModeDock(1)}
+                style={{
+                  backgroundColor: "var(--dock-arrow-bg)",
+                  borderColor: "var(--dock-card-border)",
+                }}
+                className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[var(--text-primary)] shadow-sm transition hover:scale-105 sm:inline-flex"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
             </div>
           </div>
 
