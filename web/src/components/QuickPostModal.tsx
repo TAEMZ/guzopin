@@ -184,8 +184,26 @@ export function QuickPostModal({
       return;
     }
 
-    const parsedMin = fareMin.trim() ? Number(fareMin) : null;
-    const parsedMax = fareMax.trim() ? Number(fareMax) : parsedMin;
+    const showTransportFields =
+      kind === "permanent" || alertType !== "roadblock_detour";
+    const showFareFields =
+      kind === "permanent" || alertType === "fare_surge";
+
+    const parsedMin =
+      showFareFields && fareMin.trim() ? Number(fareMin) : null;
+    const parsedMax =
+      showFareFields && fareMax.trim() ? Number(fareMax) : parsedMin;
+
+    const effectiveQueueStatus: QueueStatus | undefined =
+      kind === "permanent"
+        ? queueStatus
+        : alertType === "no_taxis"
+          ? "no_taxis"
+          : alertType === "long_queue"
+            ? "long_queue"
+            : alertType === "fast_moving"
+              ? "moving"
+              : undefined;
 
     setSubmitting(true);
     try {
@@ -198,15 +216,15 @@ export function QuickPostModal({
         fromPlace: fromPlace.trim(),
         toPlace: toPlace.trim(),
         landmark: landmark.trim(),
-        transportType,
+        transportType: showTransportFields ? transportType : "minibus",
         fareMinEtb:
           parsedMin !== null && !Number.isNaN(parsedMin) ? parsedMin : null,
         fareMaxEtb:
           parsedMax !== null && !Number.isNaN(parsedMax) ? parsedMax : null,
         timeWindows: ["morning", "daytime", "evening"],
-        wellLitNight,
+        wellLitNight: kind === "permanent" ? wellLitNight : false,
         alertType: kind === "live_alert" ? alertType : null,
-        queueStatus,
+        queueStatus: effectiveQueueStatus,
         clientRequestId:
           typeof crypto !== "undefined" && crypto.randomUUID
             ? crypto.randomUUID()
@@ -232,7 +250,7 @@ export function QuickPostModal({
       aria-label={t.quickPostTitle}
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center md:p-4"
     >
-      <div className="max-h-[92dvh] w-full overflow-y-auto rounded-t-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] md:max-w-lg md:rounded-xl">
+      <div className="no-scrollbar max-h-[92dvh] w-full overflow-y-auto rounded-t-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] md:max-w-lg md:rounded-xl">
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
           <h2 className="text-base font-bold text-[var(--text-primary)]">
@@ -416,116 +434,124 @@ export function QuickPostModal({
             />
           </div>
 
-          {/* Transport type */}
-          <div>
-            <label className="block text-xs font-semibold text-[var(--text-primary)]">
-              {t.transportTypeLabel}
-            </label>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {TRANSPORT_OPTIONS.map((opt) => {
-                const active = transportType === opt;
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => setTransportType(opt)}
-                    className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
-                      active
-                        ? "border-[var(--border-active)] bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                        : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-                    }`}
-                  >
-                    {t.transport[opt].label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Fare + Community Median + Well-lit toggle */}
-          <div className="space-y-1.5">
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                  {t.minFareEtb}
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={fareMin}
-                  onChange={(e) => setFareMin(e.target.value)}
-                  placeholder="15"
-                  className="tabular-nums mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                  {t.maxFareEtb}
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={fareMax}
-                  onChange={(e) => setFareMax(e.target.value)}
-                  placeholder="25"
-                  className="tabular-nums mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
-                />
+          {/* Transport type (hidden for roadblock/detour alerts) */}
+          {(kind === "permanent" || alertType !== "roadblock_detour") && (
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                {t.transportTypeLabel}
+              </label>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {TRANSPORT_OPTIONS.map((opt) => {
+                  const active = transportType === opt;
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setTransportType(opt)}
+                      className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        active
+                          ? "border-[var(--border-active)] bg-[var(--bg-active)] text-[var(--text-on-active)]"
+                          : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                      }`}
+                    >
+                      {t.transport[opt].label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            {fareEstimate && fareEstimate.sampleCount > 0 && (
-              <p className="tabular-nums text-[11px] font-medium text-[var(--text-secondary)]">
-                {t.communityMedianLabel}:{" "}
-                <span className="bg-gradient-to-r from-[#2563EB] to-[#64748B] bg-clip-text font-bold text-transparent">
-                  {formatFareEtb(
-                    fareEstimate.medianMinEtb ?? fareEstimate.typicalMinEtb,
-                    fareEstimate.medianMaxEtb ?? fareEstimate.typicalMaxEtb
-                  ) ?? `${fareEstimate.avgFareEtb ?? "-"} ETB`}
-                </span>{" "}
-                ({t.samplesLabel(fareEstimate.sampleCount)})
-              </p>
-            )}
-          </div>
+          )}
 
-          {/* Live Queue Status */}
-          <div>
-            <label className="block text-xs font-semibold text-[var(--text-primary)]">
-              {t.queueLabel}
-            </label>
-            <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-              {QUEUE_STATUS_ORDER.map((qs) => {
-                const active = queueStatus === qs;
-                const color = QUEUE_STATUS_META[qs].color;
-                return (
-                  <button
-                    key={qs}
-                    type="button"
-                    onClick={() => setQueueStatus(qs)}
-                    style={{
-                      borderColor: active ? color : "var(--border-hairline)",
-                      backgroundColor: active ? color : "var(--bg-card)",
-                      color: active ? "#FFFFFF" : color,
-                    }}
-                    className="rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors"
-                  >
-                    {t.queueStatuses[qs]}
-                  </button>
-                );
-              })}
+          {/* Fare + Community Median (only for Standing spot or Fare surge alert) */}
+          {(kind === "permanent" || alertType === "fare_surge") && (
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                    {t.minFareEtb}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={fareMin}
+                    onChange={(e) => setFareMin(e.target.value)}
+                    placeholder="15"
+                    className="tabular-nums mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                    {t.maxFareEtb}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={fareMax}
+                    onChange={(e) => setFareMax(e.target.value)}
+                    placeholder="25"
+                    className="tabular-nums mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
+                  />
+                </div>
+              </div>
+              {fareEstimate && fareEstimate.sampleCount > 0 && (
+                <p className="tabular-nums text-[11px] font-medium text-[var(--text-secondary)]">
+                  {t.communityMedianLabel}:{" "}
+                  <span className="bg-gradient-to-r from-[#2563EB] to-[#64748B] bg-clip-text font-bold text-transparent">
+                    {formatFareEtb(
+                      fareEstimate.medianMinEtb ?? fareEstimate.typicalMinEtb,
+                      fareEstimate.medianMaxEtb ?? fareEstimate.typicalMaxEtb
+                    ) ?? `${fareEstimate.avgFareEtb ?? "-"} ETB`}
+                  </span>{" "}
+                  ({t.samplesLabel(fareEstimate.sampleCount)})
+                </p>
+              )}
             </div>
-          </div>
+          )}
 
-          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2.5">
-            <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-              <Moon className="h-4 w-4 text-[var(--confirm-pine)]" />
-              {t.wellLitNight}
-            </span>
-            <input
-              type="checkbox"
-              checked={wellLitNight}
-              onChange={(e) => setWellLitNight(e.target.checked)}
-              className="h-4 w-4 accent-[var(--confirm-pine)]"
-            />
-          </label>
+          {/* Live Queue Status & Well-lit night (only for Standing spot; alerts derive queue from Alert status) */}
+          {kind === "permanent" && (
+            <>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                  {t.queueLabel}
+                </label>
+                <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  {QUEUE_STATUS_ORDER.map((qs) => {
+                    const active = queueStatus === qs;
+                    const color = QUEUE_STATUS_META[qs].color;
+                    return (
+                      <button
+                        key={qs}
+                        type="button"
+                        onClick={() => setQueueStatus(qs)}
+                        style={{
+                          borderColor: active ? color : "var(--border-hairline)",
+                          backgroundColor: active ? color : "var(--bg-card)",
+                          color: active ? "#FFFFFF" : color,
+                        }}
+                        className="rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors"
+                      >
+                        {t.queueStatuses[qs]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2.5">
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                  <Moon className="h-4 w-4 text-[var(--confirm-pine)]" />
+                  {t.wellLitNight}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={wellLitNight}
+                  onChange={(e) => setWellLitNight(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--confirm-pine)]"
+                />
+              </label>
+            </>
+          )}
 
           {error && (
             <p className="rounded-lg border border-[var(--signal-crimson)]/30 bg-[var(--signal-crimson)]/10 px-3 py-2 text-xs font-medium text-[var(--signal-crimson)]">
