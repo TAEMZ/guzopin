@@ -89,10 +89,13 @@ export function QuickPostModal({
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const initialLat = initialCoords[0];
+  const initialLng = initialCoords[1];
+
   useEffect(() => {
-    setLat(initialCoords[0]);
-    setLng(initialCoords[1]);
-  }, [initialCoords]);
+    setLat(initialLat);
+    setLng(initialLng);
+  }, [initialLat, initialLng]);
 
   useEffect(() => {
     if (!open) return;

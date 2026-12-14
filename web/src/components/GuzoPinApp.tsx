@@ -1209,10 +1209,10 @@ export function GuzoPinApp() {
       {/* Top floating bar */}
       <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex flex-col gap-1.5 p-2.5 md:flex-row md:items-start md:justify-between md:p-3">
         {/* Left: City Switcher + Corridor search capsule + Filter chips + Dynamic Hub chips */}
-        <div className="pointer-events-auto flex w-full flex-col gap-1.5 md:max-w-[520px] lg:max-w-[580px]">
+        <div className="pointer-events-auto flex w-full flex-col gap-1.5 md:max-w-[660px] lg:max-w-[760px]">
           <form
             onSubmit={handleSearchSubmit}
-            className="flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1 backdrop-blur-md"
+            className="flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1 backdrop-blur-md md:p-1.5"
           >
             {/* 21-City Switcher */}
             <button
@@ -1279,19 +1279,19 @@ export function GuzoPinApp() {
           </form>
 
           {/* Unified transport mode selector bar (matches search capsule & sidebar) */}
-          <div className="flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1 backdrop-blur-md">
+          <div className="flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1 backdrop-blur-md md:p-1.5">
             <button
               type="button"
               aria-label="Scroll transport modes left"
               onClick={() => scrollModeDock(-1)}
-              className="hidden h-12 w-6 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] sm:inline-flex"
+              className="hidden h-12 w-6 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] sm:inline-flex md:h-14 md:w-7"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4 md:h-5 md:w-5" />
             </button>
 
             <div
               ref={modeDockRef}
-              className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+              className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto md:gap-1.5"
             >
               {FILTER_IDS.map((fid) => {
                 const active = activeFilter === fid;
@@ -1300,8 +1300,10 @@ export function GuzoPinApp() {
                     key={fid}
                     type="button"
                     onClick={() => setActiveFilter(fid)}
-                    className={`flex h-[54px] shrink-0 flex-col items-center justify-center rounded-lg border px-2 py-1 text-[10.5px] font-semibold transition-all ${
-                      fid === "all" ? "min-w-[52px]" : "min-w-[66px]"
+                    className={`flex h-[54px] shrink-0 flex-col items-center justify-center rounded-lg border px-2 py-1 text-[10.5px] font-semibold transition-all md:h-[64px] md:px-2.5 md:text-[11.5px] ${
+                      fid === "all"
+                        ? "min-w-[52px] md:min-w-[60px]"
+                        : "min-w-[66px] md:min-w-[78px]"
                     } ${
                       active
                         ? "border-[var(--minibus-cobalt)] bg-[var(--bg-card)] text-[var(--text-primary)] shadow-[0_0_0_1px_var(--minibus-cobalt)]"
@@ -1309,23 +1311,23 @@ export function GuzoPinApp() {
                     }`}
                   >
                     {fid === "all" ? (
-                      <span className="mb-0.5 flex h-7 w-7 items-center justify-center rounded-md bg-[var(--bg-subtle)] text-[var(--minibus-cobalt)]">
-                        <LayoutGrid className="h-4 w-4" />
+                      <span className="mb-0.5 flex h-7 w-7 items-center justify-center rounded-md bg-[var(--bg-subtle)] text-[var(--minibus-cobalt)] md:h-8 md:w-8">
+                        <LayoutGrid className="h-4 w-4 md:h-[18px] md:w-[18px]" />
                       </span>
                     ) : fid === "live_alert" ? (
-                      <span className="mb-0.5 flex h-7 w-10 items-center justify-center">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-[#F59E0B] to-[#DC2626] text-white shadow-sm">
-                          <AlertTriangle className="h-3.5 w-3.5" />
+                      <span className="mb-0.5 flex h-7 w-10 items-center justify-center md:h-8 md:w-12">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-[#F59E0B] to-[#DC2626] text-white shadow-sm md:h-7 md:w-7">
+                          <AlertTriangle className="h-3.5 w-3.5 md:h-4 md:w-4" />
                         </span>
                       </span>
                     ) : (
                       <img
                         src={`/icons/transport/${fid}.png`}
                         alt=""
-                        className="mb-0.5 h-7 w-10 rounded-md object-contain"
+                        className="mb-0.5 h-7 w-10 rounded-md object-contain md:h-8 md:w-12"
                       />
                     )}
-                    <span className="max-w-[68px] truncate leading-tight">
+                    <span className="max-w-[68px] truncate leading-tight md:max-w-[78px]">
                       {t.filters[fid]}
                     </span>
                   </button>
@@ -1337,9 +1339,9 @@ export function GuzoPinApp() {
               type="button"
               aria-label="Scroll transport modes right"
               onClick={() => scrollModeDock(1)}
-              className="hidden h-12 w-6 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] sm:inline-flex"
+              className="hidden h-12 w-6 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] sm:inline-flex md:h-14 md:w-7"
             >
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-4 w-4 md:h-5 md:w-5" />
             </button>
           </div>
 
@@ -1368,15 +1370,15 @@ export function GuzoPinApp() {
           </div>
         </div>
 
-        {/* Right: Utility bar (clean, un-crammed) */}
-        <div className="pointer-events-auto flex items-center justify-end gap-1.5">
+        {/* Right: Utility bar (clean, un-crammed, larger on PC) */}
+        <div className="pointer-events-auto flex items-center justify-end gap-1.5 md:gap-2">
           {/* Quiet outlined Android APK button on desktop */}
           <button
             type="button"
             onClick={handleDownloadApk}
-            className="hidden items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] lg:inline-flex"
+            className="hidden items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] lg:inline-flex md:px-3.5 md:py-2 md:text-sm"
           >
-            <Download className="h-3.5 w-3.5 text-[var(--anbessa-amber)]" />
+            <Download className="h-3.5 w-3.5 text-[var(--anbessa-amber)] md:h-4 md:w-4" />
             <span>{t.androidApk}</span>
           </button>
 
@@ -1385,9 +1387,9 @@ export function GuzoPinApp() {
             type="button"
             onClick={() => setNotifOpen(true)}
             aria-label={t.updatesTitle}
-            className="relative inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
+            className="relative inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] md:px-3 md:py-2"
           >
-            <Bell className="h-4 w-4" />
+            <Bell className="h-4 w-4 md:h-[18px] md:w-[18px]" />
             {unreadCount > 0 && (
               <span className="tabular-nums rounded bg-[var(--signal-crimson)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                 {unreadCount}
@@ -1399,10 +1401,10 @@ export function GuzoPinApp() {
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] md:px-4 md:py-2 md:text-sm"
           >
-            <User className="h-4 w-4 text-[var(--minibus-cobalt)]" />
-            <span className="max-w-[72px] truncate sm:max-w-[96px]">
+            <User className="h-4 w-4 text-[var(--minibus-cobalt)] md:h-[18px] md:w-[18px]" />
+            <span className="max-w-[72px] truncate sm:max-w-[110px] md:max-w-[150px]">
               {auth ? `@${auth.username}` : t.signIn}
             </span>
           </button>
@@ -1502,7 +1504,7 @@ export function GuzoPinApp() {
         <button
           type="button"
           onClick={() => handleOpenQuickPost()}
-          className={`fixed right-3 z-30 items-center gap-1.5 rounded-xl border border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)] px-3.5 py-2.5 text-sm font-semibold text-white shadow-lg transition-[bottom] duration-200 hover:opacity-90 md:bottom-6 md:right-6 md:inline-flex md:px-4 md:py-3 ${
+          className={`fixed right-3 z-30 items-center gap-1.5 rounded-xl border border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)] px-3.5 py-2.5 text-sm font-semibold text-white shadow-lg transition-[bottom] duration-200 hover:opacity-90 md:bottom-6 md:right-6 md:inline-flex md:px-5 md:py-3.5 md:text-base ${
             mobileSheetState === "collapsed"
               ? "bottom-[76px] inline-flex"
               : mobileSheetState === "half"

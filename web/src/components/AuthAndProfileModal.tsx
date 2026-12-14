@@ -385,7 +385,7 @@ export function AuthAndProfileModal({
       }
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center md:p-4"
     >
-      <div className="max-h-[92dvh] w-full overflow-y-auto rounded-t-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] md:max-w-md md:rounded-xl">
+      <div className="no-scrollbar max-h-[92dvh] w-full overflow-y-auto rounded-t-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] md:max-w-md md:rounded-xl">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
           <h2 className="text-base font-bold text-[var(--text-primary)]">
             {isInspecting
