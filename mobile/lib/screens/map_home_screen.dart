@@ -1714,7 +1714,10 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   borderColor: borderColor,
                   onTap: () async {
                     HapticFeedback.selectionClick();
-                    await _centerOnGps(moveMap: true);
+                    await _centerOnGps(
+                      moveMap: true,
+                      snapToClosestTerminal: true,
+                    );
                     await _refreshNearby();
                   },
                   icon: const Icon(

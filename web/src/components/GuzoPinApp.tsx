@@ -326,6 +326,83 @@ export function GuzoPinApp() {
     [showToast, lang]
   );
 
+  const snapToClosestTerminal = useCallback(
+    async (
+      gpsLat: number,
+      gpsLng: number,
+      targetCity: CityDTO,
+      fromVal: string,
+      toVal: string,
+      filterVal: FilterChip,
+      token?: string | null
+    ) => {
+      let terminalLng = gpsLng;
+      let terminalLat = gpsLat;
+
+      const haversineM = (aLat: number, aLng: number, bLat: number, bLng: number) => {
+        const toRad = (d: number) => (d * Math.PI) / 180;
+        const dLat = toRad(bLat - aLat);
+        const dLng = toRad(bLng - aLng);
+        const s =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
+        return 6371000 * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+      };
+
+      let bestDist = Infinity;
+      for (const hub of targetCity.hubs ?? []) {
+        const d = haversineM(gpsLat, gpsLng, hub.lat, hub.lng);
+        if (d < bestDist) {
+          bestDist = d;
+          terminalLng = hub.lng;
+          terminalLat = hub.lat;
+        }
+      }
+
+      try {
+        const nearbyRes = await fetchNearbyPins(
+          {
+            lat: gpsLat,
+            lng: gpsLng,
+            radius: 10000,
+            citySlug: targetCity.slug,
+            from: fromVal,
+            to: toVal,
+            type: filterVal,
+          },
+          token
+        );
+        const nearbyPins = nearbyRes.pins ?? [];
+        for (const p of nearbyPins) {
+          const [pLng, pLat] = p.location.coordinates;
+          const d = haversineM(gpsLat, gpsLng, pLat, pLng);
+          if (d < bestDist) {
+            bestDist = d;
+            terminalLng = pLng;
+            terminalLat = pLat;
+          }
+        }
+      } catch {
+        // Fallback to closest city hub
+      }
+
+      setCenter([terminalLng, terminalLat]);
+      setMapZoom(14);
+      setLastQueriedCenter([terminalLng, terminalLat]);
+      setMovedCenter(null);
+      loadPins(
+        terminalLng,
+        terminalLat,
+        fromVal,
+        toVal,
+        filterVal,
+        targetCity.slug,
+        token
+      );
+    },
+    [loadPins]
+  );
+
   // Hydrate stored preferences, register SW, capture PWA install, and run GPS-first onboarding
   useEffect(() => {
     const storedAuth = loadStoredAuth();
@@ -462,69 +539,15 @@ export function GuzoPinApp() {
 
             setNearestCitySlug(detected.slug);
 
-            if (!savedCitySlug && !deepPinId) {
+            if (!deepPinId && (!savedCitySlug || detected.slug === initialCity.slug)) {
               setActiveCity(detected);
-              let terminalLng = lng;
-              let terminalLat = lat;
-
-              const haversineM = (aLat: number, aLng: number, bLat: number, bLng: number) => {
-                const toRad = (d: number) => (d * Math.PI) / 180;
-                const dLat = toRad(bLat - aLat);
-                const dLng = toRad(bLng - aLng);
-                const s =
-                  Math.sin(dLat / 2) ** 2 +
-                  Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
-                return 6371000 * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
-              };
-
-              let bestDist = Infinity;
-              for (const hub of detected.hubs ?? []) {
-                const d = haversineM(lat, lng, hub.lat, hub.lng);
-                if (d < bestDist) {
-                  bestDist = d;
-                  terminalLng = hub.lng;
-                  terminalLat = hub.lat;
-                }
-              }
-
-              try {
-                const nearbyRes = await fetchNearbyPins(
-                  {
-                    lat,
-                    lng,
-                    radius: 10000,
-                    citySlug: detected.slug,
-                    from: "",
-                    to: "",
-                    type: "all",
-                  },
-                  storedAuth?.deviceToken
-                );
-                const nearbyPins = nearbyRes.pins ?? [];
-                setPins(nearbyPins);
-                for (const p of nearbyPins) {
-                  const [pLng, pLat] = p.location.coordinates;
-                  const d = haversineM(lat, lng, pLat, pLng);
-                  if (d < bestDist) {
-                    bestDist = d;
-                    terminalLng = pLng;
-                    terminalLat = pLat;
-                  }
-                }
-              } catch {
-                // Fallback to closest city hub or loadPins below
-              }
-
-              setCenter([terminalLng, terminalLat]);
-              setMapZoom(14);
-              setLastQueriedCenter([terminalLng, terminalLat]);
-              loadPins(
-                terminalLng,
-                terminalLat,
+              await snapToClosestTerminal(
+                lat,
+                lng,
+                detected,
                 "",
                 "",
                 "all",
-                detected.slug,
                 storedAuth?.deviceToken
               );
             }
@@ -759,19 +782,14 @@ export function GuzoPinApp() {
         setActiveCity(nearest);
         saveStoredCitySlug(nearest.slug);
 
-        const nextCenter: [number, number] = [nextLng, nextLat];
-        setCenter(nextCenter);
-        setMapZoom(13.5);
-        setLastQueriedCenter(nextCenter);
-        setMovedCenter(null);
         setSelectedPin(null);
-        loadPins(
-          nextLng,
+        void snapToClosestTerminal(
           nextLat,
+          nextLng,
+          nearest,
           fromQuery,
           toQuery,
           activeFilter,
-          nearest.slug,
           auth?.deviceToken
         );
         showToast(t.centeredGps);

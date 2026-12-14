@@ -2609,11 +2609,12 @@ export async function suggestRoutes(
     validPaths.length > 0
       ? Math.min(...validPaths.map((p) => p.steps.length))
       : 4;
+  const maxAllowedHops = minValidHops <= 2 ? 3 : minValidHops;
 
   const multiLegRoutes: MultiLegRouteDTO[] = [];
   const seenSignatures = new Set<string>();
   for (const p of validPaths) {
-    if (p.steps.length > minValidHops + 1) continue;
+    if (p.steps.length > maxAllowedHops) continue;
 
     const legs = p.steps
       .map((s) => {
