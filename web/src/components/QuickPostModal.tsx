@@ -5,6 +5,7 @@ import {
   Crosshair,
   MapPin,
   Moon,
+  Plus,
   X,
 } from "lucide-react";
 import type {
@@ -35,7 +36,7 @@ interface QuickPostModalProps {
   prefillPin?: PinDTO | null;
   onClose: () => void;
   onRequestMapPick: () => void;
-  onSubmit: (payload: CreatePinPayload) => Promise<void>;
+  onSubmit: (payload: CreatePinPayload | CreatePinPayload[]) => Promise<void>;
 }
 
 const TRANSPORT_OPTIONS: TransportType[] = [
@@ -77,6 +78,7 @@ export function QuickPostModal({
   const [lat, setLat] = useState<number>(initialCoords[0]);
   const [lng, setLng] = useState<number>(initialCoords[1]);
   const [fromPlace, setFromPlace] = useState("");
+  const [viaStops, setViaStops] = useState<string[]>([]);
   const [toPlace, setToPlace] = useState("");
   const [landmark, setLandmark] = useState("");
   const [transportType, setTransportType] = useState<TransportType>("minibus");
@@ -205,32 +207,87 @@ export function QuickPostModal({
               ? "moving"
               : undefined;
 
+    const cleanedVias = viaStops.map((v) => v.trim()).filter(Boolean);
+    const orderedStops = [fromPlace.trim(), ...cleanedVias, toPlace.trim()];
+
     setSubmitting(true);
     try {
-      await onSubmit({
-        kind,
-        citySlug: detectedCity.slug,
-        parentPinId: prefillPin?.id ?? null,
-        lat,
-        lng,
-        fromPlace: fromPlace.trim(),
-        toPlace: toPlace.trim(),
-        landmark: landmark.trim(),
-        transportType: showTransportFields ? transportType : "minibus",
-        fareMinEtb:
-          parsedMin !== null && !Number.isNaN(parsedMin) ? parsedMin : null,
-        fareMaxEtb:
-          parsedMax !== null && !Number.isNaN(parsedMax) ? parsedMax : null,
-        timeWindows: ["morning", "daytime", "evening"],
-        wellLitNight: kind === "permanent" ? wellLitNight : false,
-        alertType: kind === "live_alert" ? alertType : null,
-        queueStatus: effectiveQueueStatus,
-        clientRequestId:
-          typeof crypto !== "undefined" && crypto.randomUUID
-            ? crypto.randomUUID()
-            : `${Date.now()}-${Math.random()}`,
-      });
+      const resolveStopLatLng = async (
+        place: string,
+        fallbackLat: number,
+        fallbackLng: number
+      ): Promise<[number, number]> => {
+        const lower = place.toLowerCase();
+        const hub = detectedCity.hubs.find(
+          (h) =>
+            h.name.toLowerCase() === lower ||
+            h.nameAm.toLowerCase() === lower ||
+            h.name.toLowerCase().includes(lower) ||
+            lower.includes(h.name.toLowerCase())
+        );
+        if (hub) return [hub.lat, hub.lng];
+        try {
+          const r = await fetch(
+            `/api/geocode?q=${encodeURIComponent(place)}&city=${encodeURIComponent(detectedCity.name)}`
+          );
+          if (r.ok) {
+            const j = (await r.json()) as {
+              results?: { lat: number; lng: number }[];
+            };
+            if (j.results && j.results.length > 0) {
+              return [j.results[0].lat, j.results[0].lng];
+            }
+          }
+        } catch {
+          // Fallback to previous coordinates
+        }
+        return [fallbackLat, fallbackLng];
+      };
+
+      const payloads: CreatePinPayload[] = [];
+      let currLat = lat;
+      let currLng = lng;
+
+      for (let i = 0; i < orderedStops.length - 1; i++) {
+        const legFrom = orderedStops[i];
+        const legTo = orderedStops[i + 1];
+        if (i > 0) {
+          const [nextLat, nextLng] = await resolveStopLatLng(
+            legFrom,
+            currLat,
+            currLng
+          );
+          currLat = nextLat;
+          currLng = nextLng;
+        }
+        payloads.push({
+          kind,
+          citySlug: detectedCity.slug,
+          parentPinId: i === 0 ? prefillPin?.id ?? null : null,
+          lat: currLat,
+          lng: currLng,
+          fromPlace: legFrom,
+          toPlace: legTo,
+          landmark: landmark.trim(),
+          transportType: showTransportFields ? transportType : "minibus",
+          fareMinEtb:
+            parsedMin !== null && !Number.isNaN(parsedMin) ? parsedMin : null,
+          fareMaxEtb:
+            parsedMax !== null && !Number.isNaN(parsedMax) ? parsedMax : null,
+          timeWindows: ["morning", "daytime", "evening"],
+          wellLitNight: kind === "permanent" ? wellLitNight : false,
+          alertType: kind === "live_alert" ? alertType : null,
+          queueStatus: effectiveQueueStatus,
+          clientRequestId:
+            typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `${Date.now()}-${i}-${Math.random()}`,
+        });
+      }
+
+      await onSubmit(payloads.length === 1 ? payloads[0] : payloads);
       setFromPlace("");
+      setViaStops([]);
       setToPlace("");
       setLandmark("");
       setFareMin("");
@@ -418,6 +475,53 @@ export function QuickPostModal({
                 className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
               />
             </div>
+          </div>
+
+          {/* Optional intermediate stops (via) for >2 route legs */}
+          <div className="space-y-2">
+            {viaStops.map((via, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={via}
+                  onChange={(e) =>
+                    setViaStops((curr) =>
+                      curr.map((v, i) => (i === idx ? e.target.value : v))
+                    )
+                  }
+                  placeholder={
+                    lang === "am"
+                      ? `መሸጋገሪያ ${idx + 1} (ለምሳሌ ቦሌ)`
+                      : `Via stop ${idx + 1} (e.g. Bole)`
+                  }
+                  className="min-w-0 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setViaStops((curr) => curr.filter((_, i) => i !== idx))
+                  }
+                  aria-label="Remove stop"
+                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2 text-[var(--text-muted)] hover:text-[var(--signal-crimson)]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+            {viaStops.length < 3 && (
+              <button
+                type="button"
+                onClick={() => setViaStops((curr) => [...curr, ""])}
+                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-[#3B82F6]/50 bg-[#3B82F6]/5 px-2.5 py-1 text-xs font-semibold text-[#2563EB] hover:bg-[#3B82F6]/10"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>
+                  {lang === "am"
+                    ? "መሸጋገሪያ ቦታ ጨምር (>2 መስመር)"
+                    : "Add transfer stop (>2 route)"}
+                </span>
+              </button>
+            )}
           </div>
 
           {/* Landmark */}

@@ -607,16 +607,18 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         lng: postLng,
         citySlug: _activeCity.slug,
         lang: widget.lang,
-        onSubmitted: (createdPin, queuedOffline) async {
+        onSubmitted: (createdPin, queuedOffline, {createdLegs}) async {
+          final legs = createdLegs ??
+              (createdPin != null ? [createdPin] : const <PinModel>[]);
           setState(() {
             _pinHereDismissed = true;
-            if (createdPin != null) {
-              _pins = [createdPin, ..._pins];
+            if (legs.isNotEmpty) {
+              _pins = [...legs, ..._pins];
             }
             _pendingQueueCount = widget.apiClient.cache.getPendingQueue().length;
           });
-          if (createdPin != null) {
-            _showRouteForLegs([createdPin]);
+          if (legs.isNotEmpty) {
+            _showRouteForLegs(legs);
           }
           await widget.apiClient.cache.setPinHerePromptDismissed(true);
           if (queuedOffline && mounted) {

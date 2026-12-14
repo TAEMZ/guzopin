@@ -1024,21 +1024,32 @@ export function GuzoPinApp() {
     setQuickPostOpen(true);
   };
 
-  const handleCreatePin = async (payload: CreatePinPayload) => {
+  const handleCreatePin = async (
+    payloadOrList: CreatePinPayload | CreatePinPayload[]
+  ) => {
     if (!auth?.deviceToken) {
       setAuthModalOpen(true);
       throw new Error(t.signInToPin);
     }
-    const res = await createPin(payload, auth.deviceToken);
-    setPins((curr) => [res.pin, ...curr]);
-    setSelectedPin(res.pin);
-    setCenter(res.pin.location.coordinates);
-    void showRouteForLegs([res.pin]);
+    const list = Array.isArray(payloadOrList)
+      ? payloadOrList
+      : [payloadOrList];
+    const createdPins: PinDTO[] = [];
+    for (const payload of list) {
+      const res = await createPin(payload, auth.deviceToken);
+      createdPins.push(res.pin);
+    }
+    setPins((curr) => [...createdPins, ...curr]);
+    if (createdPins.length > 0) {
+      setSelectedPin(createdPins[0]);
+      setCenter(createdPins[0].location.coordinates);
+      void showRouteForLegs(createdPins);
+    }
     setPickedCoords(null);
     setShowPinHerePrompt(false);
     savePinHereDismissed();
     showToast(
-      payload.kind === "live_alert" ? t.alertPublished : t.spotPublished
+      list[0]?.kind === "live_alert" ? t.alertPublished : t.spotPublished
     );
   };
 

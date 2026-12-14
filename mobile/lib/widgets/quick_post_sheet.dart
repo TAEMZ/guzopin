@@ -15,7 +15,11 @@ class QuickPostSheet extends StatefulWidget {
   final double lng;
   final String? citySlug;
   final AppLang lang;
-  final void Function(PinModel? createdPin, bool queuedOffline) onSubmitted;
+  final void Function(
+    PinModel? createdPin,
+    bool queuedOffline, {
+    List<PinModel>? createdLegs,
+  }) onSubmitted;
 
   const QuickPostSheet({
     super.key,
@@ -33,6 +37,7 @@ class QuickPostSheet extends StatefulWidget {
 
 class _QuickPostSheetState extends State<QuickPostSheet> {
   final _fromCtrl = TextEditingController();
+  final List<TextEditingController> _viaCtrls = [];
   final _toCtrl = TextEditingController();
   final _landmarkCtrl = TextEditingController();
   final _fareMinCtrl = TextEditingController();
@@ -58,6 +63,9 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
   @override
   void dispose() {
     _fromCtrl.dispose();
+    for (final c in _viaCtrls) {
+      c.dispose();
+    }
     _toCtrl.dispose();
     _landmarkCtrl.dispose();
     _fareMinCtrl.dispose();
@@ -93,9 +101,42 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                 : _alertType == LiveAlertType.fastMoving
                     ? QueueStatus.moving
                     : null);
-    final clientRequestId = LocalCache.generateUuidV4();
+    final vias = _viaCtrls
+        .map((c) => c.text.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    final orderedStops = [from, ...vias, to];
 
-    final payload = <String, dynamic>{
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+
+    Future<({double lat, double lng})> resolveStopCoords(
+      String place,
+      double fallbackLat,
+      double fallbackLng,
+    ) async {
+      final lower = place.toLowerCase();
+      for (final hub in _detectedCity.hubs) {
+        if (hub.name.toLowerCase() == lower ||
+            hub.nameAm.toLowerCase() == lower ||
+            hub.name.toLowerCase().contains(lower) ||
+            lower.contains(hub.name.toLowerCase())) {
+          return (lat: hub.lat, lng: hub.lng);
+        }
+      }
+      try {
+        final geo = await widget.apiClient.geocode(place);
+        if (geo.isNotEmpty) {
+          return (lat: geo.first.lat, lng: geo.first.lng);
+        }
+      } catch (_) {}
+      return (lat: fallbackLat, lng: fallbackLng);
+    }
+
+    final firstRequestId = LocalCache.generateUuidV4();
+    final firstPayload = <String, dynamic>{
       'kind': _kind.apiValue,
       'citySlug': _detectedCity.slug,
       'routeScope': effectiveTransport == TransportType.intercityBus
@@ -107,8 +148,8 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
         'type': 'Point',
         'coordinates': [widget.lng, widget.lat],
       },
-      'fromPlace': from,
-      'toPlace': to,
+      'fromPlace': orderedStops[0],
+      'toPlace': orderedStops[1],
       'landmark': landmark,
       'transportType': effectiveTransport.apiValue,
       'fareMinEtb': fareMin,
@@ -118,24 +159,52 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
       if (effectiveQueueStatus != null)
         'queueStatus': effectiveQueueStatus.apiValue,
       if (_kind == PinKind.liveAlert) 'alertType': _alertType.apiValue,
-      'clientRequestId': clientRequestId,
+      'clientRequestId': firstRequestId,
     };
 
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
-
     try {
-      final pin = await widget.apiClient.createPin(payload);
-      widget.onSubmitted(pin, false);
+      final createdLegs = <PinModel>[];
+      var currLat = widget.lat;
+      var currLng = widget.lng;
+
+      for (var i = 0; i < orderedStops.length - 1; i++) {
+        if (i == 0) {
+          final pin = await widget.apiClient.createPin(firstPayload);
+          createdLegs.add(pin);
+        } else {
+          final nextCoords =
+              await resolveStopCoords(orderedStops[i], currLat, currLng);
+          currLat = nextCoords.lat;
+          currLng = nextCoords.lng;
+          final legPayload = <String, dynamic>{
+            ...firstPayload,
+            'lat': currLat,
+            'lng': currLng,
+            'location': {
+              'type': 'Point',
+              'coordinates': [currLng, currLat],
+            },
+            'fromPlace': orderedStops[i],
+            'toPlace': orderedStops[i + 1],
+            'clientRequestId': LocalCache.generateUuidV4(),
+          };
+          final pin = await widget.apiClient.createPin(legPayload);
+          createdLegs.add(pin);
+        }
+      }
+
+      widget.onSubmitted(
+        createdLegs.first,
+        false,
+        createdLegs: createdLegs,
+      );
       if (mounted) Navigator.of(context).pop();
     } on ApiException catch (e) {
       setState(() => _error = e.message);
     } on SocketException {
-      await _queueOffline(clientRequestId, payload);
+      await _queueOffline(firstRequestId, firstPayload);
     } catch (_) {
-      await _queueOffline(clientRequestId, payload);
+      await _queueOffline(firstRequestId, firstPayload);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -292,6 +361,60 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                 ),
               ],
             ),
+            if (_viaCtrls.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ..._viaCtrls.asMap().entries.map((entry) {
+                final idx = entry.key;
+                final ctrl = entry.value;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: ctrl,
+                          decoration: InputDecoration(
+                            labelText: widget.lang == AppLang.am
+                                ? 'መሸጋገሪያ ${idx + 1}'
+                                : 'Via stop ${idx + 1}',
+                            hintText: 'Bole',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          setState(() {
+                            final removed = _viaCtrls.removeAt(idx);
+                            removed.dispose();
+                          });
+                        },
+                        icon: const Icon(Icons.close, size: 18),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+            if (_viaCtrls.length < 3)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => setState(
+                    () => _viaCtrls.add(TextEditingController()),
+                  ),
+                  icon: const Icon(Icons.add_road_rounded, size: 16),
+                  label: Text(
+                    widget.lang == AppLang.am
+                        ? 'መሸጋገሪያ ቦታ ጨምር (>2 መስመር)'
+                        : 'Add transfer stop (>2 route)',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
             const SizedBox(height: 10),
             TextField(
               controller: _landmarkCtrl,
