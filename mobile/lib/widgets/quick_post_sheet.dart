@@ -76,7 +76,6 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
       return;
     }
 
-    final fareMin = int.tryParse(_fareMinCtrl.text.trim());
     final showTransport = _kind == PinKind.permanent ||
         _alertType != LiveAlertType.roadblockDetour;
     final showFare =
