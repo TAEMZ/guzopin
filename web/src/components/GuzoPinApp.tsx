@@ -1278,109 +1278,69 @@ export function GuzoPinApp() {
             </button>
           </form>
 
-          {/* Centered All Modes pill + frosted-glass vehicle pill dock */}
-          <div className="flex flex-col items-center gap-1.5">
+          {/* Unified transport mode selector bar (matches search capsule & sidebar) */}
+          <div className="flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1 backdrop-blur-md">
             <button
               type="button"
-              onClick={() => setActiveFilter("all")}
-              style={{
-                backgroundColor: "var(--dock-card-bg)",
-                borderColor:
-                  activeFilter === "all"
-                    ? "#3B82F6"
-                    : "var(--dock-card-border)",
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-bold text-[var(--text-primary)] shadow-md backdrop-blur-md transition-all ${
-                activeFilter === "all" ? "ring-2 ring-[#3B82F6]/30" : "hover:opacity-95"
-              }`}
+              aria-label="Scroll transport modes left"
+              onClick={() => scrollModeDock(-1)}
+              className="hidden h-12 w-6 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] sm:inline-flex"
             >
-              <LayoutGrid className="h-3.5 w-3.5 text-[#3B82F6]" />
-              <span>{t.filters.all}</span>
-              {activeFilter === "all" && (
-                <span className="h-1.5 w-1.5 rounded-full bg-[#3B82F6]" />
-              )}
+              <ChevronLeft className="h-4 w-4" />
             </button>
 
             <div
-              style={{
-                backgroundColor: "var(--dock-bg)",
-                borderColor: "var(--dock-border)",
-              }}
-              className="flex w-full items-center gap-1.5 rounded-full border p-1.5 shadow-xl backdrop-blur-xl"
+              ref={modeDockRef}
+              className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
             >
-              <button
-                type="button"
-                aria-label="Scroll transport modes left"
-                onClick={() => scrollModeDock(-1)}
-                style={{
-                  backgroundColor: "var(--dock-arrow-bg)",
-                  borderColor: "var(--dock-card-border)",
-                }}
-                className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[var(--text-primary)] shadow-sm transition hover:scale-105 sm:inline-flex"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-
-              <div
-                ref={modeDockRef}
-                className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-0.5 py-0.5"
-              >
-                {FILTER_IDS.filter((fid) => fid !== "all").map((fid) => {
-                  const active = activeFilter === fid;
-                  return (
-                    <button
-                      key={fid}
-                      type="button"
-                      onClick={() => setActiveFilter(fid)}
-                      style={{
-                        backgroundColor: "var(--dock-card-bg)",
-                        borderColor: active
-                          ? "#3B82F6"
-                          : "var(--dock-card-border)",
-                      }}
-                      className={`relative flex h-[70px] w-[76px] shrink-0 flex-col items-center justify-center rounded-2xl border px-1.5 py-1.5 text-[10.5px] font-bold text-[var(--text-primary)] transition-all ${
-                        active
-                          ? "shadow-[0_0_0_2px_rgba(59,130,246,0.28)]"
-                          : "shadow-sm hover:-translate-y-0.5 hover:shadow-md"
-                      }`}
-                    >
-                      {fid === "live_alert" ? (
-                        <span className="mb-1 flex h-8 w-12 items-center justify-center">
-                          <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-[#F59E0B] to-[#DC2626] text-white shadow-sm">
-                            <AlertTriangle className="h-4 w-4" />
-                          </span>
-                        </span>
-                      ) : (
-                        <img
-                          src={`/icons/transport/${fid}.png`}
-                          alt=""
-                          className="mb-1 h-8 w-12 object-contain drop-shadow-sm"
-                        />
-                      )}
-                      <span className="max-w-[68px] truncate leading-tight">
-                        {t.filters[fid]}
+              {FILTER_IDS.map((fid) => {
+                const active = activeFilter === fid;
+                return (
+                  <button
+                    key={fid}
+                    type="button"
+                    onClick={() => setActiveFilter(fid)}
+                    className={`flex h-[54px] shrink-0 flex-col items-center justify-center rounded-lg border px-2 py-1 text-[10.5px] font-semibold transition-all ${
+                      fid === "all" ? "min-w-[52px]" : "min-w-[66px]"
+                    } ${
+                      active
+                        ? "border-[var(--minibus-cobalt)] bg-[var(--bg-card)] text-[var(--text-primary)] shadow-[0_0_0_1px_var(--minibus-cobalt)]"
+                        : "border-transparent bg-transparent text-[var(--text-secondary)] hover:border-[var(--border-hairline)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {fid === "all" ? (
+                      <span className="mb-0.5 flex h-7 w-7 items-center justify-center rounded-md bg-[var(--bg-subtle)] text-[var(--minibus-cobalt)]">
+                        <LayoutGrid className="h-4 w-4" />
                       </span>
-                      {active && (
-                        <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-[#3B82F6]" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                aria-label="Scroll transport modes right"
-                onClick={() => scrollModeDock(1)}
-                style={{
-                  backgroundColor: "var(--dock-arrow-bg)",
-                  borderColor: "var(--dock-card-border)",
-                }}
-                className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[var(--text-primary)] shadow-sm transition hover:scale-105 sm:inline-flex"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
+                    ) : fid === "live_alert" ? (
+                      <span className="mb-0.5 flex h-7 w-10 items-center justify-center">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-[#F59E0B] to-[#DC2626] text-white shadow-sm">
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                        </span>
+                      </span>
+                    ) : (
+                      <img
+                        src={`/icons/transport/${fid}.png`}
+                        alt=""
+                        className="mb-0.5 h-7 w-10 rounded-md object-contain"
+                      />
+                    )}
+                    <span className="max-w-[68px] truncate leading-tight">
+                      {t.filters[fid]}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+
+            <button
+              type="button"
+              aria-label="Scroll transport modes right"
+              onClick={() => scrollModeDock(1)}
+              className="hidden h-12 w-6 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] sm:inline-flex"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
 
           {/* Dynamic 1-tap city hub chips */}

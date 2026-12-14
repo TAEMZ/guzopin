@@ -573,7 +573,7 @@ export function PinDetailSheet({
   return (
     <aside
       aria-label={t.boardingSpots}
-      className={`fixed bottom-0 left-0 right-0 z-20 flex flex-col border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] transition-[height] duration-200 md:bottom-4 md:left-4 md:right-auto md:top-[158px] md:h-auto md:w-[380px] md:rounded-xl md:border lg:w-[400px] ${mobileHeightClass}`}
+      className={`fixed bottom-0 left-0 right-0 z-20 flex flex-col border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] transition-[height] duration-200 md:bottom-4 md:left-4 md:right-auto md:top-[168px] md:h-auto md:w-[380px] md:rounded-xl md:border lg:w-[400px] ${mobileHeightClass}`}
     >
       {/* Mobile drag/toggle handle + quick Pin button */}
       <div className="flex w-full items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-3 md:hidden">
