@@ -27,6 +27,7 @@ import {
   QUEUE_STATUS_META,
   QUEUE_STATUS_ORDER,
 } from "@/lib/ui-helpers";
+import { PlaceAutocompleteInput } from "./PlaceAutocompleteInput";
 
 interface QuickPostModalProps {
   open: boolean;
@@ -437,16 +438,22 @@ export function QuickPostModal({
             </div>
           </div>
 
-          {/* From / To */}
+          {/* From / To with city-scoped place autocomplete */}
           <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className="block text-xs font-semibold text-[var(--text-primary)]">
                 {t.fromLabel}
               </label>
-              <input
-                type="text"
+              <PlaceAutocompleteInput
                 value={fromPlace}
-                onChange={(e) => setFromPlace(e.target.value)}
+                onChange={setFromPlace}
+                onSelectResult={(r) => {
+                  setLat(r.lat);
+                  setLng(r.lng);
+                }}
+                activeCity={detectedCity}
+                lang={lang}
+                wrapperClassName="relative mt-1"
                 placeholder={
                   activeCity.hubs[0]
                     ? lang === "am"
@@ -454,17 +461,19 @@ export function QuickPostModal({
                       : activeCity.hubs[0].name
                     : "Megenagna"
                 }
-                className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--text-primary)]">
                 {t.toLabel}
               </label>
-              <input
-                type="text"
+              <PlaceAutocompleteInput
                 value={toPlace}
-                onChange={(e) => setToPlace(e.target.value)}
+                onChange={setToPlace}
+                activeCity={detectedCity}
+                lang={lang}
+                wrapperClassName="relative mt-1"
                 placeholder={
                   activeCity.hubs[1]
                     ? lang === "am"
@@ -472,7 +481,7 @@ export function QuickPostModal({
                       : activeCity.hubs[1].name
                     : "Bole"
                 }
-                className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
               />
             </div>
           </div>
@@ -481,20 +490,22 @@ export function QuickPostModal({
           <div className="space-y-2">
             {viaStops.map((via, idx) => (
               <div key={idx} className="flex items-center gap-2">
-                <input
-                  type="text"
+                <PlaceAutocompleteInput
                   value={via}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     setViaStops((curr) =>
-                      curr.map((v, i) => (i === idx ? e.target.value : v))
+                      curr.map((v, i) => (i === idx ? val : v))
                     )
                   }
+                  activeCity={detectedCity}
+                  lang={lang}
+                  wrapperClassName="relative min-w-0 flex-1"
                   placeholder={
                     lang === "am"
                       ? `መሸጋገሪያ ${idx + 1} (ለምሳሌ ቦሌ)`
                       : `Via stop ${idx + 1} (e.g. Bole)`
                   }
-                  className="min-w-0 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
+                  className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
                 />
                 <button
                   type="button"

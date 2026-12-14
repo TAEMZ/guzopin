@@ -346,10 +346,13 @@ class GuzoPinApiClient {
     return RouteGeometryResult.fromJson(data);
   }
 
-  /// GET /api/geocode?q=
-  Future<List<GeocodeResult>> geocode(String query) async {
+  /// GET /api/geocode?q=&city=
+  Future<List<GeocodeResult>> geocode(String query, {String? city}) async {
     final uri = Uri.parse('$baseUrl/api/geocode').replace(
-      queryParameters: {'q': query.trim()},
+      queryParameters: {
+        'q': query.trim(),
+        if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
+      },
     );
     final res = await _http.get(uri, headers: _headers()).timeout(timeout);
     final data = _decodeResponse(res);

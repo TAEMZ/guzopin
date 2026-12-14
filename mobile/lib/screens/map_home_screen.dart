@@ -454,7 +454,10 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
     if (destPoint == null && destQuery.isNotEmpty) {
       try {
-        final geo = await widget.apiClient.geocode(destQuery);
+        final geo = await widget.apiClient.geocode(
+          destQuery,
+          city: _activeCity.slug,
+        );
         if (geo.isNotEmpty) {
           destPoint = LatLng(geo.first.lat, geo.first.lng);
         }

@@ -2515,10 +2515,20 @@ export async function suggestRoutes(
     return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   };
 
+  const fromHub = activeCity.hubs.find((h) => {
+    const k = normalizePlaceKey(h.name);
+    return k === fromKey || k.includes(fromKey) || fromKey.includes(k);
+  });
+
   const destHub = activeCity.hubs.find((h) => {
     const k = normalizePlaceKey(h.name);
     return k === toKey || k.includes(toKey) || toKey.includes(k);
   });
+
+  const directHubDistMeters =
+    fromHub && destHub
+      ? haversineMeters(fromHub.lat, fromHub.lng, destHub.lat, destHub.lng)
+      : null;
 
   const pathDistanceMeters = (docs: PinDoc[]): number => {
     let total = 0;
@@ -2561,12 +2571,26 @@ export async function suggestRoutes(
   const multiLegRoutes: MultiLegRouteDTO[] = [];
   const seenSignatures = new Set<string>();
   for (const p of foundMultiPaths) {
+    if (
+      directHubDistMeters !== null &&
+      directHubDistMeters > 1200 &&
+      pathDistanceMeters(p.docs) > directHubDistMeters * 2.4
+    ) {
+      continue;
+    }
+
     const legs = p.docs
       .map((d) => hydratedById.get(d._id?.toString() ?? ""))
       .filter((x): x is PinDTO => Boolean(x));
     if (legs.length < 2) continue;
 
-    const sig = legs.map((l) => l.id).join("->");
+    // Deduplicate by place-name path so duplicate corridor pins don't repeat the same card 4x
+    const sig = legs
+      .map(
+        (l) =>
+          `${normalizePlaceKey(l.fromPlace)}->${normalizePlaceKey(l.toPlace)}`
+      )
+      .join("|");
     if (seenSignatures.has(sig)) continue;
     seenSignatures.add(sig);
 

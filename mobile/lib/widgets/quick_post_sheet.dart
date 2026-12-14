@@ -8,6 +8,7 @@ import '../models/guzopin_models.dart';
 import '../services/api_client.dart';
 import '../storage/local_cache.dart';
 import '../theme/guzopin_theme.dart';
+import 'place_autocomplete_field.dart';
 
 class QuickPostSheet extends StatefulWidget {
   final GuzoPinApiClient apiClient;
@@ -339,24 +340,27 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
             ],
             const SizedBox(height: 12),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: TextField(
+                  child: PlaceAutocompleteField(
                     controller: _fromCtrl,
-                    decoration: InputDecoration(
-                      labelText: strings.fromLabel,
-                      hintText: 'Megenagna',
-                    ),
+                    apiClient: widget.apiClient,
+                    activeCity: _detectedCity,
+                    lang: widget.lang,
+                    labelText: strings.fromLabel,
+                    hintText: 'Megenagna',
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: TextField(
+                  child: PlaceAutocompleteField(
                     controller: _toCtrl,
-                    decoration: InputDecoration(
-                      labelText: strings.toLabel,
-                      hintText: 'Bole',
-                    ),
+                    apiClient: widget.apiClient,
+                    activeCity: _detectedCity,
+                    lang: widget.lang,
+                    labelText: strings.toLabel,
+                    hintText: 'Bole',
                   ),
                 ),
               ],
@@ -369,17 +373,19 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: TextField(
+                        child: PlaceAutocompleteField(
                           controller: ctrl,
-                          decoration: InputDecoration(
-                            labelText: widget.lang == AppLang.am
-                                ? 'መሸጋገሪያ ${idx + 1}'
-                                : 'Via stop ${idx + 1}',
-                            hintText: 'Bole',
-                            isDense: true,
-                          ),
+                          apiClient: widget.apiClient,
+                          activeCity: _detectedCity,
+                          lang: widget.lang,
+                          labelText: widget.lang == AppLang.am
+                              ? 'መሸጋገሪያ ${idx + 1}'
+                              : 'Via stop ${idx + 1}',
+                          hintText: 'Bole',
+                          isDense: true,
                         ),
                       ),
                       IconButton(

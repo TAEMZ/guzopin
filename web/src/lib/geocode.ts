@@ -1,6 +1,6 @@
 import { Db } from "mongodb";
 import { getDb } from "./mongodb";
-import { ETHIOPIAN_CITIES } from "./cities";
+import { getCityByNameOrSlug } from "./cities";
 import { GeocodeResult, normalizePlaceKey } from "./types";
 
 interface GeocodeCacheDoc {
@@ -347,9 +347,35 @@ async function searchLocalFallback(db: Db, q: string): Promise<GeocodeResult[]> 
   return results.slice(0, 8);
 }
 
-export async function geocodeQuery(q: string): Promise<GeocodeResult[]> {
-  const queryKey = normalizePlaceKey(q);
-  if (!queryKey) return [];
+function haversineKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export async function geocodeQuery(
+  q: string,
+  citySlugOrName?: string
+): Promise<GeocodeResult[]> {
+  const queryKeyBase = normalizePlaceKey(q);
+  if (!queryKeyBase) return [];
+
+  const cityObj = citySlugOrName ? getCityByNameOrSlug(citySlugOrName) : undefined;
+  const queryKey = cityObj ? `${cityObj.slug}:${queryKeyBase}` : queryKeyBase;
+  const searchQuery =
+    cityObj && !queryKeyBase.includes(normalizePlaceKey(cityObj.name))
+      ? `${q.trim()} ${cityObj.name}`
+      : q.trim();
 
   const db = await getDb();
   const cache = db.collection<GeocodeCacheDoc>("geocode_cache");
@@ -371,7 +397,10 @@ export async function geocodeQuery(q: string): Promise<GeocodeResult[]> {
     try {
       const hasQuota = await tryAcquireGebetaQuota(db);
       if (hasQuota) {
-        results = await fetchGebeta(q.trim(), gebetaKey);
+        results = await fetchGebeta(searchQuery, gebetaKey);
+        if (results.length === 0 && searchQuery !== q.trim()) {
+          results = await fetchGebeta(q.trim(), gebetaKey);
+        }
         if (results.length > 0) provider = "gebeta";
       }
     } catch {
@@ -381,7 +410,7 @@ export async function geocodeQuery(q: string): Promise<GeocodeResult[]> {
 
   if (results.length === 0) {
     try {
-      results = await fetchOsmNominatim(q.trim());
+      results = await fetchOsmNominatim(searchQuery);
       if (results.length > 0) provider = "osm";
     } catch {
       // Fall through to local hubs + pins
@@ -391,6 +420,35 @@ export async function geocodeQuery(q: string): Promise<GeocodeResult[]> {
   if (results.length === 0) {
     results = await searchLocalFallback(db, q);
     provider = "local";
+  }
+
+  // Strictly scope results to the active city (<= 45 km) + prepend matching city hubs
+  if (cityObj) {
+    const scoped = results.filter(
+      (r) => haversineKm(cityObj.lat, cityObj.lng, r.lat, r.lng) <= 45
+    );
+    const hubMatches: GeocodeResult[] = cityObj.hubs
+      .filter((h) => {
+        const n = normalizePlaceKey(h.name);
+        return n.includes(queryKeyBase) || queryKeyBase.includes(n);
+      })
+      .map((h) => ({
+        name: h.name,
+        displayName: `${h.name}, ${cityObj.name}`,
+        lat: h.lat,
+        lng: h.lng,
+        provider: "local" as const,
+      }));
+    const merged: GeocodeResult[] = [];
+    const seen = new Set<string>();
+    for (const item of [...hubMatches, ...scoped]) {
+      const k = normalizePlaceKey(item.name);
+      if (!seen.has(k)) {
+        seen.add(k);
+        merged.push(item);
+      }
+    }
+    results = merged.slice(0, 8);
   }
 
   if (results.length > 0) {

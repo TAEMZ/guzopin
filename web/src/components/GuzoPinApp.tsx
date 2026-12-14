@@ -92,6 +92,7 @@ import { ChatDrawer } from "./ChatDrawer";
 import { OnboardingModal } from "./OnboardingModal";
 import { ProBenefitsModal } from "./ProBenefitsModal";
 import { FeatureTourOverlay } from "./FeatureTourOverlay";
+import { PlaceAutocompleteInput } from "./PlaceAutocompleteInput";
 
 const TOUR_DONE_KEY = "guzopin_tour_done";
 
@@ -1356,13 +1357,14 @@ export function GuzoPinApp() {
               <ChevronDown className="h-3 w-3 text-[var(--text-muted)]" />
             </button>
 
-            <input
-              type="text"
+            <PlaceAutocompleteInput
               value={fromQuery}
-              onChange={(e) => setFromQuery(e.target.value)}
+              onChange={setFromQuery}
+              activeCity={activeCity}
+              lang={lang}
               placeholder={t.fromPlaceholder}
-              aria-label={t.fromLabel}
-              className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:bg-[var(--bg-surface)] focus:outline-none sm:text-sm"
+              ariaLabel={t.fromLabel}
+              className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:bg-[var(--bg-surface)] focus:outline-none sm:text-sm"
             />
             <button
               type="button"
@@ -1372,13 +1374,14 @@ export function GuzoPinApp() {
             >
               <ArrowLeftRight className="h-3.5 w-3.5" />
             </button>
-            <input
-              type="text"
+            <PlaceAutocompleteInput
               value={toQuery}
-              onChange={(e) => setToQuery(e.target.value)}
+              onChange={setToQuery}
+              activeCity={activeCity}
+              lang={lang}
               placeholder={t.toPlaceholder}
-              aria-label={t.toLabel}
-              className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:bg-[var(--bg-surface)] focus:outline-none sm:text-sm"
+              ariaLabel={t.toLabel}
+              className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:bg-[var(--bg-surface)] focus:outline-none sm:text-sm"
             />
             {(fromQuery.trim() || toQuery.trim()) && (
               <button
