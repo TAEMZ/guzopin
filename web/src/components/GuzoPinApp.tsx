@@ -1206,20 +1206,31 @@ export function GuzoPinApp() {
         onCenterChange={(lat, lng) => setMovedCenter([lng, lat])}
       />
 
-      {/* Top floating bar */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex flex-col gap-1.5 p-2.5 md:flex-row md:items-start md:justify-between md:p-3">
-        {/* Left: City Switcher + Corridor search capsule + Filter chips + Dynamic Hub chips */}
-        <div className="pointer-events-auto flex w-full flex-col gap-1.5 md:max-w-[660px] lg:max-w-[760px]">
+      {/* Top Navbar: Brand + From/To Search Bar + Download APK, Notification Bell, Profile */}
+      <header className="fixed inset-x-0 top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-glass)] px-3 py-2 backdrop-blur-md md:flex-nowrap md:px-4">
+        {/* Left: Brand + Search Capsule */}
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div className="hidden shrink-0 items-center gap-2 md:flex">
+            <img
+              src="/icon.png"
+              alt="GuzoPin"
+              className="h-7 w-7 rounded-lg object-cover shadow-sm"
+            />
+            <span className="text-sm font-extrabold tracking-tight text-[var(--text-primary)]">
+              GuzoPin
+            </span>
+          </div>
+
           <form
             onSubmit={handleSearchSubmit}
-            className="flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1 backdrop-blur-md md:p-1.5"
+            className="flex min-w-0 flex-1 items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1 md:max-w-[560px]"
           >
             {/* 21-City Switcher */}
             <button
               type="button"
               onClick={() => setCityPickerOpen(true)}
               aria-label={t.selectCity}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
             >
               <span className="max-w-[78px] truncate">{cityDisplay}</span>
               <ChevronDown className="h-3 w-3 text-[var(--text-muted)]" />
@@ -1231,13 +1242,13 @@ export function GuzoPinApp() {
               onChange={(e) => setFromQuery(e.target.value)}
               placeholder={t.fromPlaceholder}
               aria-label={t.fromLabel}
-              className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:bg-[var(--bg-card)] focus:outline-none sm:text-sm"
+              className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:bg-[var(--bg-surface)] focus:outline-none sm:text-sm"
             />
             <button
               type="button"
               onClick={handleSwapCorridor}
               aria-label={t.swapRoute}
-              className="shrink-0 rounded-lg p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+              className="shrink-0 rounded-lg p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
               <ArrowLeftRight className="h-3.5 w-3.5" />
             </button>
@@ -1247,7 +1258,7 @@ export function GuzoPinApp() {
               onChange={(e) => setToQuery(e.target.value)}
               placeholder={t.toPlaceholder}
               aria-label={t.toLabel}
-              className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:bg-[var(--bg-card)] focus:outline-none sm:text-sm"
+              className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:bg-[var(--bg-surface)] focus:outline-none sm:text-sm"
             />
             {(fromQuery.trim() || toQuery.trim()) && (
               <button
@@ -1255,7 +1266,7 @@ export function GuzoPinApp() {
                 onClick={handleClearCorridor}
                 title={t.clearCorridor}
                 aria-label={t.clearCorridor}
-                className="shrink-0 rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+                className="shrink-0 rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -1272,11 +1283,61 @@ export function GuzoPinApp() {
               onClick={handleNearMe}
               title={t.nearMe}
               aria-label={t.nearMe}
-              className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--minibus-cobalt)] hover:bg-[var(--bg-subtle)]"
+              className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--minibus-cobalt)] hover:bg-[var(--bg-subtle)]"
             >
               <LocateFixed className="h-3.5 w-3.5" />
             </button>
           </form>
+        </div>
+
+        {/* Right: Download APK, Notification Bell, Profile */}
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={handleDownloadApk}
+            className="hidden items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] lg:inline-flex md:text-sm"
+          >
+            <Download className="h-4 w-4 text-[var(--anbessa-amber)]" />
+            <span>{t.androidApk}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setNotifOpen(true)}
+            aria-label={t.updatesTitle}
+            className="relative inline-flex items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2 text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+          >
+            <Bell className="h-4 w-4 md:h-[18px] md:w-[18px]" />
+            {unreadCount > 0 && (
+              <span className="tabular-nums absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--signal-crimson)] px-1 text-[10px] font-bold leading-none text-white">
+                {unreadCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAuthModalOpen(true)}
+            aria-label={auth ? `@${auth.username}` : t.signIn}
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] py-1 pl-1 pr-3 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] md:text-sm"
+          >
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--minibus-cobalt)] text-xs font-bold text-white">
+              {auth ? (
+                (auth.username.charAt(0) || "U").toUpperCase()
+              ) : (
+                <User className="h-3.5 w-3.5" />
+              )}
+            </span>
+            <span className="hidden max-w-[120px] truncate sm:inline">
+              {auth ? `@${auth.username}` : t.signIn}
+            </span>
+          </button>
+        </div>
+      </header>
+
+      {/* Transport mode bar + Dynamic Hub chips below top navbar */}
+      <div className="pointer-events-none fixed inset-x-0 top-[62px] z-20 px-2.5 md:px-4">
+        <div className="pointer-events-auto flex w-full flex-col gap-1.5 md:max-w-[660px] lg:max-w-[760px]">
 
           {/* Unified transport mode selector bar (matches search capsule & sidebar) */}
           <div className="flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] p-1 backdrop-blur-md md:p-1.5">
@@ -1369,47 +1430,7 @@ export function GuzoPinApp() {
             })}
           </div>
         </div>
-
-        {/* Right: Utility bar (clean, un-crammed, larger on PC) */}
-        <div className="pointer-events-auto flex items-center justify-end gap-1.5 md:gap-2">
-          {/* Quiet outlined Android APK button on desktop */}
-          <button
-            type="button"
-            onClick={handleDownloadApk}
-            className="hidden items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] lg:inline-flex md:px-3.5 md:py-2 md:text-sm"
-          >
-            <Download className="h-3.5 w-3.5 text-[var(--anbessa-amber)] md:h-4 md:w-4" />
-            <span>{t.androidApk}</span>
-          </button>
-
-          {/* Notifications Bell */}
-          <button
-            type="button"
-            onClick={() => setNotifOpen(true)}
-            aria-label={t.updatesTitle}
-            className="relative inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] md:px-3 md:py-2"
-          >
-            <Bell className="h-4 w-4 md:h-[18px] md:w-[18px]" />
-            {unreadCount > 0 && (
-              <span className="tabular-nums rounded bg-[var(--signal-crimson)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
-                {unreadCount}
-              </span>
-            )}
-          </button>
-
-          {/* Profile / Sign in */}
-          <button
-            type="button"
-            onClick={() => setAuthModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md hover:bg-[var(--bg-card)] md:px-4 md:py-2 md:text-sm"
-          >
-            <User className="h-4 w-4 text-[var(--minibus-cobalt)] md:h-[18px] md:w-[18px]" />
-            <span className="max-w-[72px] truncate sm:max-w-[110px] md:max-w-[150px]">
-              {auth ? `@${auth.username}` : t.signIn}
-            </span>
-          </button>
-        </div>
-      </header>
+      </div>
 
       {/* Responsive Left Panel / Bottom Sheet */}
       <PinDetailSheet

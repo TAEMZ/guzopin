@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Hash,
   ImagePlus,
   Lock,
   MapPin,
-  MessageSquare,
   Navigation,
+  Paperclip,
   RefreshCw,
   Reply,
   Send,
@@ -24,6 +25,23 @@ import type {
 import { ApiError, fetchChatMessages, postChatMessage } from "@/lib/api";
 import { formatPinTimestamp, getStrings } from "@/lib/i18n";
 import { formatFareEtb, getTierColor, TRANSPORT_META } from "@/lib/ui-helpers";
+
+const AVATAR_PALETTE = [
+  "bg-[#2563EB] text-white",
+  "bg-[#0EA5E9] text-white",
+  "bg-[#0F766E] text-white",
+  "bg-[#4F46E5] text-white",
+  "bg-[#D97706] text-white",
+  "bg-[#059669] text-white",
+];
+
+function getAvatarColor(username: string): string {
+  let hash = 0;
+  for (let i = 0; i < username.length; i++) {
+    hash = (hash * 31 + username.charCodeAt(i)) | 0;
+  }
+  return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
+}
 
 interface ChatDrawerProps {
   open: boolean;
@@ -283,7 +301,7 @@ export function ChatDrawer({
         sharedLocation: sharedLocation ?? null,
         sharedPinId: sharedPin?.id ?? null,
       });
-      setMessages((curr) => [res.message, ...curr]);
+      setMessages((curr) => [...curr, res.message]);
       setDraft("");
       setReplyTo(null);
       setImageDataUrl(null);
@@ -320,17 +338,17 @@ export function ChatDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-black/40"
     >
       <div className="flex h-full w-full max-w-md flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
+        {/* Slack-inspired Header */}
+        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 shrink-0 text-[#2563EB]" />
+            <div className="flex items-center gap-1.5">
+              <Hash className="h-4 w-4 shrink-0 text-[#3B82F6]" />
               <h2 className="truncate text-sm font-bold text-[var(--text-primary)]">
-                {t.cityChatTitle(cityName)}
+                {cityName}
               </h2>
             </div>
-            <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-              #{city.slug} - {t.chatTtlNote}
+            <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+              {t.chatTtlNote}
             </p>
           </div>
 
@@ -357,14 +375,17 @@ export function ChatDrawer({
           </div>
         </div>
 
-        {/* Messages list */}
-        <div ref={listRef} className="flex-1 overflow-y-auto">
+        {/* Messages feed (Slack-inspired flat rows) */}
+        <div ref={listRef} className="no-scrollbar flex-1 overflow-y-auto">
           {loading && messages.length === 0 ? (
-            <div className="divide-y divide-[var(--border-hairline)]">
+            <div className="space-y-4 p-4">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="space-y-2 p-4">
-                  <div className="h-3.5 w-24 rounded bg-[var(--border-hairline)]" />
-                  <div className="h-4 w-5/6 rounded bg-[var(--border-hairline)]" />
+                <div key={i} className="flex items-start gap-3">
+                  <div className="h-9 w-9 shrink-0 rounded-full bg-[var(--border-hairline)]" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3.5 w-28 rounded bg-[var(--border-hairline)]" />
+                    <div className="h-4 w-5/6 rounded bg-[var(--border-hairline)]" />
+                  </div>
                 </div>
               ))}
             </div>
@@ -375,170 +396,186 @@ export function ChatDrawer({
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-[var(--border-hairline)]">
+            <ul className="py-2">
               {messages.map((msg) => {
                 const isMe =
                   currentUsername &&
                   msg.authorUsername.toLowerCase() ===
                     currentUsername.toLowerCase();
+                const initial = (msg.authorUsername.charAt(0) || "G").toUpperCase();
                 return (
-                  <li key={msg.id} className="px-4 py-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onInspectUser?.(msg.authorUsername)}
-                          className="truncate text-left text-xs font-bold text-[var(--text-primary)] hover:text-[#2563EB]"
-                        >
-                          @{msg.authorUsername}
-                          {isMe ? " (you)" : ""}
-                        </button>
-                        <span
-                          className="shrink-0 text-[10px] font-semibold"
-                          style={{ color: getTierColor(msg.authorTier) }}
-                        >
-                          {t.tiers[msg.authorTier] ?? msg.authorTier}
-                        </span>
+                  <li
+                    key={msg.id}
+                    className="group flex items-start gap-3 px-4 py-2 transition-colors hover:bg-[var(--bg-card)]/50"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onInspectUser?.(msg.authorUsername)}
+                      aria-label={`@${msg.authorUsername}`}
+                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold shadow-sm ${getAvatarColor(msg.authorUsername)}`}
+                    >
+                      {initial}
+                    </button>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div className="flex min-w-0 items-baseline gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onInspectUser?.(msg.authorUsername)}
+                            className="truncate text-left text-[13px] font-bold text-[var(--text-primary)] hover:text-[#3B82F6]"
+                          >
+                            @{msg.authorUsername}
+                            {isMe ? " (you)" : ""}
+                          </button>
+                          <span className="tabular-nums shrink-0 text-[10.5px] text-[var(--text-muted)]">
+                            {formatPinTimestamp(msg.createdAt, lang, useEthCalendar)}
+                          </span>
+                          <span
+                            className="hidden shrink-0 text-[10px] font-semibold sm:inline"
+                            style={{ color: getTierColor(msg.authorTier) }}
+                          >
+                            {t.tiers[msg.authorTier] ?? msg.authorTier}
+                          </span>
+                        </div>
+                        {token && !isTrialExpired && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReplyTo({
+                                id: msg.id,
+                                username: msg.authorUsername,
+                                text:
+                                  msg.message ||
+                                  (msg.sharedPin
+                                    ? `${msg.sharedPin.fromPlace} - ${msg.sharedPin.toPlace}`
+                                    : msg.sharedLocation
+                                      ? msg.sharedLocation.label
+                                      : "[Photo]"),
+                              });
+                              inputRef.current?.focus();
+                            }}
+                            aria-label={t.replyAction}
+                            className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[#3B82F6]"
+                          >
+                            <Reply className="h-3 w-3" />
+                            <span>{t.replyAction}</span>
+                          </button>
+                        )}
                       </div>
-                      {token && !isTrialExpired && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReplyTo({
-                              id: msg.id,
-                              username: msg.authorUsername,
-                              text:
-                                msg.message ||
-                                (msg.sharedPin
-                                  ? `${msg.sharedPin.fromPlace} - ${msg.sharedPin.toPlace}`
-                                  : msg.sharedLocation
-                                    ? msg.sharedLocation.label
-                                    : "[Photo]"),
-                            });
-                            inputRef.current?.focus();
-                          }}
-                          aria-label={t.replyAction}
-                          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[#2563EB]"
-                        >
-                          <Reply className="h-3 w-3" />
-                          <span>{t.replyAction}</span>
-                        </button>
+
+                      {/* Quoted reply bar */}
+                      {msg.replyTo && (
+                        <div className="mt-1.5 rounded-lg border border-[var(--border-hairline)] border-l-2 border-l-[#3B82F6] bg-[var(--bg-card)] px-2.5 py-1.5 text-[11.5px]">
+                          <div className="font-bold text-[#3B82F6]">
+                            ↳ @{msg.replyTo.username}
+                          </div>
+                          <div className="truncate text-[var(--text-secondary)]">
+                            {msg.replyTo.text}
+                          </div>
+                        </div>
                       )}
-                    </div>
 
-                    {/* Quoted reply bar */}
-                    {msg.replyTo && (
-                      <div className="mt-1.5 rounded-r-md border-l-2 border-[#3B82F6] bg-[var(--bg-card)] px-2.5 py-1 text-[11px]">
-                        <div className="font-bold text-[#2563EB] dark:text-[#60A5FA]">
-                          @{msg.replyTo.username}
+                      {/* Message text */}
+                      {msg.message && (
+                        <p className="mt-0.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[var(--text-primary)]">
+                          {renderMessageWithMentions(msg.message)}
+                        </p>
+                      )}
+
+                      {/* Image attachment */}
+                      {msg.imageDataUrl && (
+                        <div className="mt-2 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)]">
+                          <img
+                            src={msg.imageDataUrl}
+                            alt="Chat attachment"
+                            className="max-h-56 w-full object-cover"
+                          />
                         </div>
-                        <div className="truncate text-[var(--text-secondary)]">
-                          {msg.replyTo.text}
-                        </div>
-                      </div>
-                    )}
+                      )}
 
-                    {/* Message text */}
-                    {msg.message && (
-                      <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--text-primary)]">
-                        {renderMessageWithMentions(msg.message)}
-                      </p>
-                    )}
-
-                    {/* Image attachment */}
-                    {msg.imageDataUrl && (
-                      <div className="mt-2 overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)]">
-                        <img
-                          src={msg.imageDataUrl}
-                          alt="Chat attachment"
-                          className="max-h-56 w-full object-cover"
-                        />
-                      </div>
-                    )}
-
-                    {/* Shared Location card */}
-                    {msg.sharedLocation && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onJumpToPin?.(
-                            "",
-                            msg.sharedLocation!.lat,
-                            msg.sharedLocation!.lng
-                          );
-                          onClose();
-                        }}
-                        className="mt-2 flex w-full items-center justify-between gap-2 rounded-lg border border-[#3B82F6]/35 bg-[#3B82F6]/10 px-2.5 py-2 text-left text-xs hover:bg-[#3B82F6]/15"
-                      >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <Navigation className="h-3.5 w-3.5 shrink-0 text-[#2563EB]" />
-                          <div className="min-w-0">
-                            <div className="truncate font-bold text-[var(--text-primary)]">
-                              {msg.sharedLocation.label}
-                            </div>
-                            <div className="tabular-nums text-[10px] text-[var(--text-muted)]">
-                              {msg.sharedLocation.lat.toFixed(4)},{" "}
-                              {msg.sharedLocation.lng.toFixed(4)}
+                      {/* Shared Location card */}
+                      {msg.sharedLocation && (
+                        <div className="mt-2 flex items-center justify-between gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-xs">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#3B82F6]/15 text-[#3B82F6]">
+                              <MapPin className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate font-bold text-[var(--text-primary)]">
+                                {msg.sharedLocation.label}
+                              </div>
+                              <div className="tabular-nums text-[10.5px] text-[var(--text-muted)]">
+                                {msg.sharedLocation.lat.toFixed(4)}° N,{" "}
+                                {msg.sharedLocation.lng.toFixed(4)}° E
+                              </div>
                             </div>
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onJumpToPin?.(
+                                "",
+                                msg.sharedLocation!.lat,
+                                msg.sharedLocation!.lng
+                              );
+                              onClose();
+                            }}
+                            className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[#3B82F6] hover:text-[#3B82F6]"
+                          >
+                            {t.viewPinOnMap}
+                          </button>
                         </div>
-                        <span className="shrink-0 text-[10px] font-bold text-[#2563EB]">
-                          {t.viewPinOnMap}
-                        </span>
-                      </button>
-                    )}
+                      )}
 
-                    {/* Shared Transit Pin card */}
-                    {msg.sharedPin && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onJumpToPin?.(msg.sharedPin!.id);
-                          onClose();
-                        }}
-                        className="mt-2 flex w-full items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-2 text-left text-xs hover:border-[#3B82F6]"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#2563EB]" />
-                            <span className="truncate font-bold text-[var(--text-primary)]">
-                              {msg.sharedPin.fromPlace} to{" "}
-                              {msg.sharedPin.toPlace}
-                            </span>
-                          </div>
-                          <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                            <span
-                              className="font-semibold"
-                              style={{
-                                color:
-                                  TRANSPORT_META[msg.sharedPin.transportType]
-                                    ?.color ?? "#2563EB",
-                              }}
-                            >
-                              {t.transport[msg.sharedPin.transportType]
-                                ?.shortLabel ?? msg.sharedPin.transportType}
-                            </span>
-                            {msg.sharedPin.fareLabel && (
-                              <span className="tabular-nums font-bold text-[var(--anbessa-amber)]">
-                                {msg.sharedPin.fareLabel}
+                      {/* Shared Transit Pin card */}
+                      {msg.sharedPin && (
+                        <div className="mt-2 flex items-center justify-between gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-xs">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#3B82F6]" />
+                              <span className="truncate font-bold text-[var(--text-primary)]">
+                                {msg.sharedPin.fromPlace} to{" "}
+                                {msg.sharedPin.toPlace}
                               </span>
-                            )}
+                            </div>
+                            <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
+                              <span
+                                className="font-semibold"
+                                style={{
+                                  color:
+                                    TRANSPORT_META[msg.sharedPin.transportType]
+                                      ?.color ?? "#3B82F6",
+                                }}
+                              >
+                                {t.transport[msg.sharedPin.transportType]
+                                  ?.shortLabel ?? msg.sharedPin.transportType}
+                              </span>
+                              {msg.sharedPin.fareLabel && (
+                                <span className="tabular-nums font-bold text-[var(--anbessa-amber)]">
+                                  {msg.sharedPin.fareLabel}
+                                </span>
+                              )}
+                            </div>
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onJumpToPin?.(msg.sharedPin!.id);
+                              onClose();
+                            }}
+                            className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[#3B82F6] hover:text-[#3B82F6]"
+                          >
+                            {t.viewPinOnMap}
+                          </button>
                         </div>
-                        <span className="shrink-0 text-[10px] font-bold text-[#2563EB]">
-                          {t.viewPinOnMap}
-                        </span>
-                      </button>
-                    )}
+                      )}
 
-                    {msg.pinSummary && !msg.sharedPin && (
-                      <div className="mt-1.5 break-words rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-[11px] text-[var(--text-secondary)]">
-                        {msg.pinSummary}
-                      </div>
-                    )}
-
-                    <div className="tabular-nums mt-1 text-[10px] text-[var(--text-muted)]">
-                      {formatPinTimestamp(msg.createdAt, lang, useEthCalendar)}
+                      {msg.pinSummary && !msg.sharedPin && (
+                        <div className="mt-1.5 break-words rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)]">
+                          {msg.pinSummary}
+                        </div>
+                      )}
                     </div>
                   </li>
                 );
@@ -731,8 +768,11 @@ export function ChatDrawer({
                 </div>
               )}
 
-              {/* Composer toolbar */}
-              <div className="flex items-center gap-1.5">
+              {/* Slack-style composer bar */}
+              <form
+                onSubmit={handleSend}
+                className="flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1.5 focus-within:border-[#3B82F6]"
+              >
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -744,50 +784,50 @@ export function ChatDrawer({
                   type="button"
                   disabled={compressingImg}
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[#2563EB] disabled:opacity-50"
+                  title={t.attachPhoto}
+                  aria-label={t.attachPhoto}
+                  className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[#3B82F6] disabled:opacity-50"
                 >
-                  <ImagePlus className="h-3.5 w-3.5 text-[#3B82F6]" />
-                  <span>
-                    {compressingImg ? t.photoCompressing : t.attachPhoto}
-                  </span>
+                  {compressingImg ? (
+                    <ImagePlus className="h-4 w-4 animate-pulse text-[#3B82F6]" />
+                  ) : (
+                    <Paperclip className="h-4 w-4" />
+                  )}
                 </button>
                 <button
                   type="button"
                   onClick={handleAttachLocation}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[#2563EB]"
+                  title={t.shareLocationBtn}
+                  aria-label={t.shareLocationBtn}
+                  className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[#3B82F6]"
                 >
-                  <Navigation className="h-3.5 w-3.5 text-[#3B82F6]" />
-                  <span>{t.shareLocationBtn}</span>
+                  <Navigation className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() => setPinPickerOpen((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[#2563EB]"
+                  title={t.sharePinBtn}
+                  aria-label={t.sharePinBtn}
+                  className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[#3B82F6]"
                 >
-                  <MapPin className="h-3.5 w-3.5 text-[#3B82F6]" />
-                  <span>{t.sharePinBtn}</span>
+                  <MapPin className="h-4 w-4" />
                 </button>
-              </div>
-
-              {/* Text input + Send */}
-              <form onSubmit={handleSend} className="flex items-center gap-2">
                 <input
                   ref={inputRef}
                   type="text"
                   maxLength={280}
                   value={draft}
                   onChange={(e) => handleDraftChange(e.target.value)}
-                  placeholder={t.chatPlaceholder(cityName)}
-                  className="min-w-0 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#2563EB] focus:outline-none"
+                  placeholder={`Message #${cityName}...`}
+                  className="min-w-0 flex-1 bg-transparent px-1.5 py-1 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={!canSend}
                   aria-label={t.sendMessage}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1D4ED8] disabled:opacity-50"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#2563EB] text-white hover:bg-[#1D4ED8] disabled:opacity-40"
                 >
                   <Send className="h-3.5 w-3.5" />
-                  <span>{sending ? "..." : t.sendMessage}</span>
                 </button>
               </form>
             </div>
