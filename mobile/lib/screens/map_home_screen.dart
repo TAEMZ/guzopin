@@ -1818,14 +1818,13 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                                   ),
                                 );
                               } else if (screen == 'profile' ||
-                                  screen == 'auth') {
+                                  screen == 'auth' ||
+                                  screen == 'cities') {
                                 _openOnboarding();
-                              } else if (screen == 'cities') {
-                                _openCityPicker();
                               } else if (screen == 'pin_modal') {
                                 _openQuickPost(
-                                  lat: _center.latitude,
-                                  lng: _center.longitude,
+                                  overrideLat: _center.latitude,
+                                  overrideLng: _center.longitude,
                                 );
                               }
                             }
