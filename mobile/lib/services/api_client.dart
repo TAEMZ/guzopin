@@ -411,7 +411,7 @@ class GuzoPinApiClient {
             'citySlug': citySlug,
             if (lat != null) 'lat': lat,
             if (lng != null) 'lng': lng,
-            'lang': lang.apiValue,
+            'lang': lang == AppLang.am ? 'am' : 'en',
           }),
         )
         .timeout(const Duration(seconds: 30));
