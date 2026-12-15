@@ -58,8 +58,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 53;
-  static const String currentVersionName = '2.1.23';
+  static const int currentVersionCode = 54;
+  static const String currentVersionName = '2.1.24';
 
   // Lighter blue palette tokens
   static const Color _skyBlue = Color(0xFF60A5FA);
@@ -660,138 +660,239 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Curved Hero Header
-            Stack(
-              children: [
-                ClipPath(
-                  clipper: _HeroCurveClipper(),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 34),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: isDark
-                            ? const [Color(0xFF1D2D4A), Color(0xFF131B29)]
-                            : const [Color(0xFFD6E6FE), Color(0xFFECF3FF)],
+            // Sleek Hero Header Card matching Web & Reference
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      UserAvatar(
+                        username: _profile?.username ??
+                            widget.apiClient.cache
+                                .getAuthCredentials()
+                                .username ??
+                            'Guzo',
+                        size: 28,
                       ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          isSignedIn ? '@$displayHandle' : strings.claimUser,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: textColor,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          color: mutedColor,
+                          size: 20,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: cardBg,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: borderColor),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Avatar + lighter-blue verified star badge
-                            Stack(
-                              clipBehavior: Clip.none,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: Opacity(
+                              opacity: isDark ? 0.24 : 0.08,
+                              child: Image.asset(
+                                'assets/transport/highway_bg.jpg',
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
+                          ),
+                          Positioned.fill(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                  colors: [
+                                    cardBg.withOpacity(0.96),
+                                    cardBg.withOpacity(0.65),
+                                    Colors.transparent,
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Row(
                               children: [
-                                Container(
-                                  width: 62,
-                                  height: 62,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient: const LinearGradient(
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                      colors: [_skyBlue, _deepBlue],
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: _brightBlue.withOpacity(0.32),
-                                        blurRadius: 14,
-                                        offset: const Offset(0, 6),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(2.5),
-                                    child: UserAvatar(
+                                Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    UserAvatar(
                                       username: _profile?.username ??
                                           widget.apiClient.cache
                                               .getAuthCredentials()
                                               .username ??
                                           'Guzo',
-                                      size: 56,
+                                      size: 60,
                                     ),
-                                  ),
+                                    Positioned(
+                                      right: 0,
+                                      bottom: 0,
+                                      child: Container(
+                                        width: 14,
+                                        height: 14,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: const Color(0xFF22C55E),
+                                          border: Border.all(
+                                            color: cardBg,
+                                            width: 2,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                Positioned(
-                                  right: -2,
-                                  top: -2,
-                                  child: Container(
-                                    width: 22,
-                                    height: 22,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: const LinearGradient(
-                                        colors: [_iceBlue, _brightBlue],
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isSignedIn
+                                            ? displayHandle
+                                            : strings.claimUser,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w800,
+                                          color: textColor,
+                                        ),
                                       ),
-                                      border: Border.all(
-                                        color: isDark
-                                            ? const Color(0xFF1A263C)
-                                            : Colors.white,
-                                        width: 2,
+                                      const SizedBox(height: 2),
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.location_on_outlined,
+                                            size: 13,
+                                            color: mutedColor,
+                                          ),
+                                          const SizedBox(width: 3),
+                                          Expanded(
+                                            child: Text(
+                                              _localizedCityLabel(),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: mutedColor,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ),
-                                    child: const Icon(
-                                      Icons.star_rounded,
-                                      size: 13,
-                                      color: Colors.white,
-                                    ),
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 9,
+                                              vertical: 3,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF59E0B)
+                                                  .withOpacity(0.14),
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              border: Border.all(
+                                                color: const Color(0xFFF59E0B)
+                                                    .withOpacity(0.35),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Icons.workspace_premium,
+                                                  size: 12,
+                                                  color: Color(0xFFF59E0B),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  _profile?.tier.label ??
+                                                      'Commuter',
+                                                  style: const TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: Color(0xFFF59E0B),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 9,
+                                              vertical: 3,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: isDark
+                                                  ? Colors.white
+                                                      .withOpacity(0.06)
+                                                  : Colors.black
+                                                      .withOpacity(0.04),
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              border: Border.all(
+                                                color: borderColor,
+                                              ),
+                                            ),
+                                            child: Text(
+                                              'Trust ${_profile?.trustScore ?? 50}',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: mutedColor,
+                                                fontFeatures:
+                                                    GuzoPinTheme.tabularNums,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
-                            const Spacer(),
-                            IconButton(
-                              onPressed: () => Navigator.of(context).pop(),
-                              icon: Icon(
-                                Icons.close_rounded,
-                                color: mutedColor,
-                                size: 22,
-                              ),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          isSignedIn ? '@$displayHandle' : strings.claimUser,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 23,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.3,
-                            color: textColor,
                           ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          _localizedCityLabel(),
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? _iceBlue : _deepBlue,
-                          ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          isSignedIn
-                              ? 'Commuter Profile'
-                              : 'Zero-friction commuter handle',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: mutedColor,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
 
             // Inline Stats Strip (no pills, clean vertical dividers)
@@ -903,33 +1004,90 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                           ),
                           if (!isProActive &&
                               widget.inspectUsername == null) ...[
-                            const SizedBox(height: 10),
-                            OutlinedButton(
-                              onPressed: _upgradingPro ? null : _upgradeToPro,
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: _deepBlue,
-                                side: const BorderSide(color: _brightBlue),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 9),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    Color(0xFF2D2212),
+                                    Color(0xFF1C1917),
+                                    Color(0xFF171717),
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color:
+                                      const Color(0xFFF59E0B).withOpacity(0.35),
                                 ),
                               ),
-                              child: _upgradingPro
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Text(
-                                      'Upgrade to 1-Year Pro (Chapa)',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.workspace_premium,
+                                    color: Color(0xFFF59E0B),
+                                    size: 24,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  const Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Unlock Pro Features',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        Text(
+                                          'Get more from GuzoPin with Pro',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFFD6D3D1),
+                                          ),
+                                        ),
+                                      ],
                                     ),
+                                  ),
+                                  ElevatedButton(
+                                    onPressed:
+                                        _upgradingPro ? null : _upgradeToPro,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.white,
+                                      foregroundColor: const Color(0xFF0F172A),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 7,
+                                      ),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      shape: const StadiumBorder(),
+                                    ),
+                                    child: _upgradingPro
+                                        ? const SizedBox(
+                                            width: 14,
+                                            height: 14,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Text(
+                                            'Upgrade →',
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ],

@@ -23,6 +23,7 @@ import '../widgets/place_autocomplete_field.dart';
 import '../widgets/profile_onboarding_dialog.dart';
 import '../widgets/quick_post_sheet.dart';
 import '../widgets/route_connector.dart';
+import '../widgets/user_avatar.dart';
 import 'chat_screen.dart';
 import 'notifications_screen.dart';
 
@@ -1480,17 +1481,29 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                                       glassBg: glassBg,
                                       borderColor: borderColor,
                                       onTap: _openOnboarding,
-                                      child: Text(
-                                        _username != null
-                                            ? '@$_username'
-                                            : strings.claimUser,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: textColor,
-                                        ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          UserAvatar(
+                                            username: _username ?? 'Guzo',
+                                            size: 20,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Flexible(
+                                            child: Text(
+                                              _username != null
+                                                  ? '@$_username'
+                                                  : strings.claimUser,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: textColor,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),

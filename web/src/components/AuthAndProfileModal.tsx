@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from "react";
 import {
+  ArrowRight,
+  BarChart3,
   BellRing,
   Calendar,
   ChevronRight,
+  Clock,
   Compass,
   Crown,
   Download,
@@ -115,6 +118,7 @@ export function AuthAndProfileModal({
   const [inspectLoading, setInspectLoading] = useState(false);
   const [inspectError, setInspectError] = useState<string | null>(null);
   const [followBusy, setFollowBusy] = useState(false);
+  const [profileTab, setProfileTab] = useState<"overview" | "pins" | "stats">("overview");
 
   const isInspecting = Boolean(inspectUsername);
 
@@ -252,79 +256,84 @@ export function AuthAndProfileModal({
     trustScore: number,
     stats?: PublicUser["stats"]
   ) => (
-    <div className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)]">
-      {/* Curved lighter-blue hero header */}
-      <div className="relative rounded-b-[24px] bg-gradient-to-br from-[#60A5FA] via-[#3B82F6] to-[#2563EB] px-4 pb-5 pt-4 text-white">
-        <div className="flex items-center gap-3.5">
-          <div className="relative shrink-0">
-            <UserAvatar username={username} size={56} className="border-2 border-white/50" />
-            <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#2563EB] bg-[#FBBF24] text-[#0F172A]">
-              <Star className="h-2.5 w-2.5 fill-current" />
-            </span>
+    <div className="relative overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-4 shadow-sm">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <img
+          src="/icons/transport/highway_bg.jpg"
+          alt=""
+          className="h-full w-full object-cover opacity-25"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(90deg, var(--bg-card) 30%, rgba(15, 23, 42, 0.45) 75%, transparent 100%)",
+          }}
+        />
+      </div>
+
+      <div className="relative flex items-center gap-3.5">
+        <div className="relative shrink-0">
+          <UserAvatar username={handle} size={62} />
+          <span className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-[var(--bg-card)] bg-[#22C55E]" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[17px] font-extrabold tracking-tight text-[var(--text-primary)]">
+            {display}
           </div>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-base font-extrabold tracking-tight">
-              {display}
-            </div>
-            <div className="truncate text-xs font-medium text-white/90">
-              @{handle} · {userCity}
-            </div>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-white/95">
-              <span>{t.commuterProfile}</span>
-              <span className="text-white/50">|</span>
-              <span className="tabular-nums">{t.trustLabel(trustScore)}</span>
-            </div>
+          <div className="mt-0.5 flex items-center gap-1 text-xs text-[var(--text-muted)]">
+            <MapPin className="h-3 w-3 shrink-0" />
+            <span className="truncate">{userCity}</span>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#F59E0B]/35 bg-[#F59E0B]/12 px-2.5 py-0.5 text-[11px] font-bold text-[#F59E0B]">
+              <Crown className="h-3 w-3" />
+              <span>{t.tiers[tier] ?? tier}</span>
+            </span>
+            <span className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
+              {t.trustLabel(trustScore)}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Centered inline | stats strip (Tier | X pins | Y likes) */}
-      <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 px-4 py-2.5 text-xs">
-        <span
-          className="font-bold"
-          style={{ color: getTierColor(tier) }}
-        >
-          {t.tiers[tier] ?? tier}
-        </span>
-        {stats && (
-          <>
-            <span className="text-[var(--border-hairline)]">|</span>
-            <span className="tabular-nums font-semibold text-[var(--text-primary)]">
-              {stats.pinsCreated}{" "}
-              <span className="font-normal text-[var(--text-muted)]">
-                {t.pinsStat}
-              </span>
-            </span>
-            <span className="text-[var(--border-hairline)]">|</span>
-            <span className="tabular-nums font-semibold text-[var(--confirm-pine)]">
-              {stats.likesReceived}{" "}
-              <span className="font-normal text-[var(--text-muted)]">
-                {t.likesStat}
-              </span>
-            </span>
-          </>
-        )}
-      </div>
+      {stats && (
+        <div className="relative mt-3 flex items-center gap-4 border-t border-[var(--border-hairline)] pt-2.5 text-[11.5px]">
+          <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+            {stats.pinsCreated}{" "}
+            <span className="font-normal text-[var(--text-muted)]">{t.pinsStat}</span>
+          </span>
+          <span className="tabular-nums font-semibold text-[var(--confirm-pine)]">
+            {stats.likesReceived}{" "}
+            <span className="font-normal text-[var(--text-muted)]">{t.likesStat}</span>
+          </span>
+        </div>
+      )}
     </div>
   );
 
   const renderRecentPins = () => (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-bold text-[var(--text-primary)]">
+        <span className="text-sm font-bold text-[var(--text-primary)]">
           {t.recentPostsLabel}
         </span>
-        <span className="tabular-nums text-[11px] font-medium text-[var(--text-muted)]">
-          {recentPins.length}
-        </span>
+        {recentPins.length > 0 && (
+          <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--text-muted)] tabular-nums">
+            {recentPins.length} <ArrowRight className="h-3 w-3" />
+          </span>
+        )}
       </div>
       {recentPins.length === 0 ? (
-        <p className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2.5 text-xs text-[var(--text-muted)]">
+        <p className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-3 text-xs text-[var(--text-muted)]">
           {t.noRecentPosts}
         </p>
       ) : (
-        <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)]">
-          {recentPins.slice(0, isInspecting ? 3 : 8).map((pin) => {
+        <ul className="space-y-2">
+          {recentPins.slice(0, isInspecting ? 3 : profileTab === "pins" ? 12 : 5).map((pin) => {
             const fare = formatFareEtb(pin.fareMinEtb, pin.fareMaxEtb);
             const tMeta = TRANSPORT_META[pin.transportType];
             return (
@@ -335,35 +344,42 @@ export function AuthAndProfileModal({
                     onSelectPin?.(pin);
                     onClose();
                   }}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]"
+                  className="flex w-full items-center gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2.5 text-left transition-colors hover:border-[var(--border-active)]"
                 >
+                  <img
+                    src={`/icons/transport/${pin.transportType}.png`}
+                    alt={tMeta.shortLabel}
+                    className="h-9 w-12 shrink-0 object-contain"
+                  />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-bold text-[var(--text-primary)]">
+                    <div className="truncate text-[13px] font-bold text-[var(--text-primary)]">
                       {pin.fromPlace} → {pin.toPlace}
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-                      <span style={{ color: tMeta.color }} className="font-semibold">
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                      <span className="font-semibold" style={{ color: tMeta.color }}>
                         {t.transport[pin.transportType].shortLabel}
                       </span>
                       {fare && (
                         <>
-                          <span>|</span>
-                          <span className="tabular-nums bg-gradient-to-r from-[#2563EB] to-[#64748B] bg-clip-text font-bold text-transparent">
+                          <span>•</span>
+                          <span className="tabular-nums font-semibold text-[var(--text-secondary)]">
                             {fare}
                           </span>
                         </>
                       )}
-                      <span>|</span>
-                      <span className="tabular-nums">
-                        {formatPinTimestamp(
-                          pin.lastConfirmedAt,
-                          lang,
-                          useEthCalendar
-                        )}
-                      </span>
                     </div>
                   </div>
-                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#3B82F6]" />
+                  <div className="flex shrink-0 items-center gap-1.5 text-[10.5px] text-[var(--text-muted)]">
+                    <span className="tabular-nums">
+                      {formatPinTimestamp(
+                        pin.lastConfirmedAt,
+                        lang,
+                        useEthCalendar
+                      )}
+                    </span>
+                    <MapPin className="h-3.5 w-3.5 text-[#3B82F6]" />
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </div>
                 </button>
               </li>
             );
@@ -388,18 +404,26 @@ export function AuthAndProfileModal({
     >
       <div className="no-scrollbar max-h-[92dvh] w-full overflow-y-auto rounded-t-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] md:max-w-md md:rounded-xl">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
-          <h2 className="text-base font-bold text-[var(--text-primary)]">
-            {isInspecting
-              ? `@${inspectUsername}`
-              : auth
-                ? `@${auth.username}`
-                : t.quickSignInTitle}
-          </h2>
+          <div className="flex items-center gap-2.5">
+            {(isInspecting || auth) && (
+              <UserAvatar
+                username={isInspecting ? inspectUsername! : auth!.username}
+                size={28}
+              />
+            )}
+            <h2 className="text-sm font-bold text-[var(--text-primary)]">
+              {isInspecting
+                ? `@${inspectUsername}`
+                : auth
+                  ? `@${auth.username}`
+                  : t.quickSignInTitle}
+            </h2>
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t.cancel}
-            className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -514,66 +538,115 @@ export function AuthAndProfileModal({
                     : null;
 
                   return (
-                    <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <Crown
-                            className={`h-4 w-4 ${
-                              activePlan === "pro"
-                                ? "text-[#2563EB]"
-                                : "text-[var(--anbessa-amber)]"
-                            }`}
-                          />
-                          {activePlan === "pro" ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2563EB]/10 px-2.5 py-0.5 text-xs font-extrabold text-[#2563EB]">
-                              1-Year Pro • Premium
-                            </span>
-                          ) : (
-                            <span className="text-xs font-bold text-[var(--text-primary)]">
-                              {t.planFreeTrialBadge}
-                            </span>
-                          )}
-                        </div>
-                        {daysLeft !== null && (
-                          <span
-                            className={`tabular-nums text-[11px] font-semibold ${
-                              daysLeft === 0
-                                ? "text-[var(--signal-crimson)]"
-                                : "text-[var(--text-muted)]"
-                            }`}
-                          >
-                            {activePlan === "pro" && formattedExpiry
-                              ? `${lang === "am" ? "እስከ" : "Expires"} ${formattedExpiry}`
-                              : daysLeft === 0
-                                ? t.trialEndedLabel
-                                : t.daysRemaining(daysLeft)}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="mt-2.5 flex items-center gap-3 text-xs">
-                        <span className="tabular-nums font-semibold text-[var(--text-primary)]">
-                          {t.trustLabel(trust)}
-                        </span>
-                        <span className="text-[var(--border-hairline)]">|</span>
-                        <span className="tabular-nums font-semibold text-[#2563EB]">
-                          {t.pointsLabel(points)}
-                        </span>
+                    <>
+                      {/* 3-Tab Segmented Bar */}
+                      <div className="grid grid-cols-3 border-b border-[var(--border-hairline)] text-xs font-semibold">
+                        <button
+                          type="button"
+                          onClick={() => setProfileTab("overview")}
+                          className={`flex items-center justify-center gap-1.5 border-b-2 py-2.5 transition-colors ${
+                            profileTab === "overview"
+                              ? "border-[#3B82F6] text-[var(--text-primary)]"
+                              : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          <Clock className="h-3.5 w-3.5" />
+                          <span>{lang === "am" ? "አጠቃላይ" : "Overview"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setProfileTab("pins")}
+                          className={`flex items-center justify-center gap-1.5 border-b-2 py-2.5 transition-colors ${
+                            profileTab === "pins"
+                              ? "border-[#3B82F6] text-[var(--text-primary)]"
+                              : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          <Star className="h-3.5 w-3.5" />
+                          <span>{lang === "am" ? "ምልክቶች" : "Pins"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setProfileTab("stats")}
+                          className={`flex items-center justify-center gap-1.5 border-b-2 py-2.5 transition-colors ${
+                            profileTab === "stats"
+                              ? "border-[#3B82F6] text-[var(--text-primary)]"
+                              : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          <BarChart3 className="h-3.5 w-3.5" />
+                          <span>{lang === "am" ? "መረጃ" : "Stats"}</span>
+                        </button>
                       </div>
 
                       {activePlan !== "pro" && onStartProCheckout && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onClose();
-                            onStartProCheckout();
-                          }}
-                          className="mt-3 w-full rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-bold text-white hover:bg-[#1D4ED8]"
-                        >
-                          {t.upgradeProBtn}
-                        </button>
+                        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#F59E0B]/30 bg-gradient-to-r from-[#2D2212] via-[#1C1917] to-[#171717] px-4 py-3 text-white shadow-sm">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <Crown className="h-6 w-6 shrink-0 text-[#F59E0B]" />
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-bold text-white">
+                                {lang === "am" ? "Pro ባህሪያትን ይክፈቱ" : "Unlock Pro Features"}
+                              </div>
+                              <div className="truncate text-[11px] text-amber-100/75">
+                                {lang === "am"
+                                  ? "በ1 ዓመት Pro ተጨማሪ ይጠቀሙ"
+                                  : "Get more from GuzoPin with Pro"}
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              onStartProCheckout();
+                            }}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-[#0F172A] shadow-sm hover:bg-amber-50"
+                          >
+                            <span>{lang === "am" ? "አሻሽል" : "Upgrade"}</span>
+                            <ArrowRight className="h-3 w-3" />
+                          </button>
+                        </div>
                       )}
-                    </div>
+
+                      {profileTab === "stats" && (
+                        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Crown
+                                className={`h-4 w-4 ${
+                                  activePlan === "pro"
+                                    ? "text-[#2563EB]"
+                                    : "text-[var(--anbessa-amber)]"
+                                }`}
+                              />
+                              <span className="text-xs font-bold text-[var(--text-primary)]">
+                                {activePlan === "pro"
+                                  ? "1-Year Pro • Premium"
+                                  : t.planFreeTrialBadge}
+                              </span>
+                            </div>
+                            {daysLeft !== null && (
+                              <span className="tabular-nums text-[11px] font-semibold text-[var(--text-muted)]">
+                                {activePlan === "pro" && formattedExpiry
+                                  ? `${lang === "am" ? "እስከ" : "Expires"} ${formattedExpiry}`
+                                  : daysLeft === 0
+                                    ? t.trialEndedLabel
+                                    : t.daysRemaining(daysLeft)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-2.5 flex items-center gap-3 text-xs">
+                            <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+                              {t.trustLabel(trust)}
+                            </span>
+                            <span className="text-[var(--border-hairline)]">|</span>
+                            <span className="tabular-nums font-semibold text-[#2563EB]">
+                              {t.pointsLabel(points)}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </>
                   );
                 })()}
 

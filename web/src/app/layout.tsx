@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GuzoPin — Ethiopia Transit Map",
+  title: "GuzoPin | Ethiopia Transit Map",
   description:
     "Find minibus, Anbessa bus, Sheger bus, Bajaj, and Light Rail boarding spots across Addis Ababa and Ethiopia.",
   manifest: "/manifest.json",

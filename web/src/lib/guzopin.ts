@@ -2466,8 +2466,16 @@ export async function suggestRoutes(
     }
   }
 
-  // Prefer directed start edges over reverse start edges
-  startEdges.sort((a, b) => Number(a.isReverse) - Number(b.isReverse));
+  // Prefer exact start match, then directed edges, then higher pin score
+  startEdges.sort((a, b) => {
+    const exactA = a.fromKey === fromKey ? 0 : 1;
+    const exactB = b.fromKey === fromKey ? 0 : 1;
+    if (exactA !== exactB) return exactA - exactB;
+    if (a.isReverse !== b.isReverse) {
+      return Number(a.isReverse) - Number(b.isReverse);
+    }
+    return b.doc.score - a.doc.score;
+  });
 
   interface GraphPath {
     steps: GraphEdge[];
@@ -2478,7 +2486,7 @@ export async function suggestRoutes(
   }
 
   const foundMultiPaths: GraphPath[] = [];
-  const queue: GraphPath[] = startEdges.slice(0, 32).map((edge) => ({
+  const queue: GraphPath[] = startEdges.slice(0, 48).map((edge) => ({
     steps: [edge],
     visitedKeys: new Set([edge.fromKey, edge.toKey]),
     reverseCount: edge.isReverse ? 1 : 0,
@@ -2487,7 +2495,7 @@ export async function suggestRoutes(
   }));
 
   let expansions = 0;
-  while (queue.length > 0 && expansions < 600 && foundMultiPaths.length < 24) {
+  while (queue.length > 0 && expansions < 900 && foundMultiPaths.length < 24) {
     expansions++;
     const current = queue.shift()!;
     const lastStep = current.steps[current.steps.length - 1];
@@ -2521,16 +2529,22 @@ export async function suggestRoutes(
     }
     const nextCandidates: GraphEdge[] = [...exactCandidates, ...subCandidates];
 
-    // Prefer directed edges before reverse edges at each hop
-    nextCandidates.sort((a, b) => {
+    const unvisitedCandidates = nextCandidates.filter(
+      (nextEdge) => !current.visitedKeys.has(nextEdge.toKey)
+    );
+
+    // Prefer exact hub match and directed edges before reverse edges at each hop
+    unvisitedCandidates.sort((a, b) => {
       const exactA = a.fromKey === lastToKey ? 0 : 1;
       const exactB = b.fromKey === lastToKey ? 0 : 1;
       if (exactA !== exactB) return exactA - exactB;
-      return Number(a.isReverse) - Number(b.isReverse);
+      if (a.isReverse !== b.isReverse) {
+        return Number(a.isReverse) - Number(b.isReverse);
+      }
+      return b.doc.score - a.doc.score;
     });
 
-    for (const nextEdge of nextCandidates.slice(0, 12)) {
-      if (current.visitedKeys.has(nextEdge.toKey)) continue;
+    for (const nextEdge of unvisitedCandidates.slice(0, 24)) {
       const nextVisited = new Set(current.visitedKeys);
       nextVisited.add(nextEdge.toKey);
       queue.push({
