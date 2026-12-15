@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { UserAvatar } from "./UserAvatar";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -1077,24 +1078,34 @@ export function PinDetailSheet({
             {/* Author & Follow actions */}
             <div className="mt-4 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3">
               <div className="flex items-center justify-between gap-2">
-                <div>
+                <div className="flex items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => onInspectUser?.(selectedPin.authorUsername)}
-                    className="text-left text-sm font-semibold text-[var(--text-primary)] underline decoration-[var(--border-hairline)] underline-offset-2 hover:text-[var(--minibus-cobalt)]"
+                    className="shrink-0 rounded-full"
+                    aria-label={`@${selectedPin.authorUsername}`}
                   >
-                    @{selectedPin.authorUsername}
+                    <UserAvatar username={selectedPin.authorUsername} size={34} />
                   </button>
-                  <div className="flex items-center gap-2 text-xs">
-                    <span
-                      className="font-semibold"
-                      style={{ color: getTierColor(selectedPin.authorTier) }}
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => onInspectUser?.(selectedPin.authorUsername)}
+                      className="text-left text-sm font-semibold text-[var(--text-primary)] underline decoration-[var(--border-hairline)] underline-offset-2 hover:text-[var(--minibus-cobalt)]"
                     >
-                      {t.tiers[selectedPin.authorTier] ?? selectedPin.authorTier}
-                    </span>
-                    <span className="tabular-nums text-[var(--text-muted)]">
-                      {t.trustLabel(selectedPin.authorTrustScore)}
-                    </span>
+                      @{selectedPin.authorUsername}
+                    </button>
+                    <div className="flex items-center gap-2 text-xs">
+                      <span
+                        className="font-semibold"
+                        style={{ color: getTierColor(selectedPin.authorTier) }}
+                      >
+                        {t.tiers[selectedPin.authorTier] ?? selectedPin.authorTier}
+                      </span>
+                      <span className="tabular-nums text-[var(--text-muted)]">
+                        {t.trustLabel(selectedPin.authorTrustScore)}
+                      </span>
+                    </div>
                   </div>
                 </div>
 

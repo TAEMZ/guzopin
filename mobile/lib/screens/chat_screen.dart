@@ -12,6 +12,7 @@ import '../services/api_client.dart';
 import '../theme/guzopin_theme.dart';
 import '../utils/ethiopian_calendar.dart';
 import '../widgets/chapa_checkout_dialog.dart';
+import '../widgets/user_avatar.dart';
 
 class ChatScreen extends StatefulWidget {
   final GuzoPinApiClient apiClient;
@@ -972,113 +973,156 @@ class _ChatBubble extends StatelessWidget {
     final imageBytes = _decodeImage(msg.imageDataUrl);
     final isReply = msg.replyTo != null;
 
-    final Color surfaceColor = isHighlighted
-        ? const Color(0xFF3B82F6).withOpacity(0.14)
-        : isReply
-            ? const Color(0xFF3B82F6).withOpacity(isDark ? 0.08 : 0.05)
-            : Colors.transparent;
+    final Color bubbleColor = isReply
+        ? (isDark ? const Color(0xFF25211A) : const Color(0xFFFBF7EF))
+        : isMe
+            ? (isDark ? const Color(0xFF1D2B25) : const Color(0xFFEEF5F1))
+            : (isDark ? const Color(0xFF1B212C) : cardColor);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: surfaceColor,
-        borderRadius: BorderRadius.circular(8),
-        border: isHighlighted
-            ? Border.all(
-                color: const Color(0xFF3B82F6).withOpacity(0.55),
-                width: 1.5,
+    final Color bubbleBorderColor = isHighlighted
+        ? const Color(0xFF62B6CB)
+        : isReply
+            ? (isDark
+                ? const Color(0xFFFCD34D).withOpacity(0.22)
+                : const Color(0xFFB47828).withOpacity(0.25))
+            : isMe
+                ? (isDark
+                    ? const Color(0xFF84D2A7).withOpacity(0.22)
+                    : const Color(0xFF1F6F50).withOpacity(0.22))
+                : borderColor;
+
+    final BorderRadius bubbleRadius = isReply
+        ? BorderRadius.circular(18)
+        : isMe
+            ? const BorderRadius.only(
+                topLeft: Radius.circular(20),
+                topRight: Radius.circular(6),
+                bottomLeft: Radius.circular(20),
+                bottomRight: Radius.circular(20),
               )
-            : null,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 2,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      '@${msg.authorUsername}${isMe ? " (you)" : ""}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                      ),
-                    ),
-                    Text(
-                      timeLabel,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: mutedColor,
-                        fontFeatures: GuzoPinTheme.tabularNums,
-                      ),
-                    ),
-                    Text(
-                      msg.authorTier.label,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: mutedColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (onReply != null)
-                InkWell(
-                  onTap: onReply,
-                  borderRadius: BorderRadius.circular(6),
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(
-                      Icons.reply_rounded,
-                      size: 16,
-                      color: mutedColor,
-                    ),
-                  ),
-                ),
-            ],
+            : const BorderRadius.only(
+                topLeft: Radius.circular(6),
+                topRight: Radius.circular(20),
+                bottomLeft: Radius.circular(20),
+                bottomRight: Radius.circular(20),
+              );
+
+    final bool alignRight = isMe && !isReply;
+
+    return Row(
+      mainAxisAlignment:
+          alignRight ? MainAxisAlignment.end : MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!alignRight) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: UserAvatar(username: msg.authorUsername, size: 34),
           ),
-          if (msg.replyTo != null && !inThreadView) ...[
-            const SizedBox(height: 4),
-            InkWell(
-              onTap: onTapQuote,
-              borderRadius: BorderRadius.circular(4),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
-                decoration: const BoxDecoration(
-                  border: Border(
-                    left: BorderSide(color: Color(0xFF3B82F6), width: 2),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      '@${msg.replyTo!.username}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF3B82F6),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        msg.replyTo!.text,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: mutedColor),
-                      ),
-                    ),
-                  ],
-                ),
+          const SizedBox(width: 8),
+        ],
+        Flexible(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+            decoration: BoxDecoration(
+              color: bubbleColor,
+              borderRadius: bubbleRadius,
+              border: Border.all(
+                color: bubbleBorderColor,
+                width: isHighlighted ? 2.0 : 1.0,
               ),
             ),
-          ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            '@${msg.authorUsername}${isMe ? " (you)" : ""}',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: textColor,
+                            ),
+                          ),
+                          Text(
+                            timeLabel,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: mutedColor,
+                              fontFeatures: GuzoPinTheme.tabularNums,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (onReply != null) ...[
+                      const SizedBox(width: 8),
+                      InkWell(
+                        onTap: onReply,
+                        borderRadius: BorderRadius.circular(999),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.reply_rounded,
+                            size: 15,
+                            color: mutedColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                if (msg.replyTo != null && !inThreadView) ...[
+                  const SizedBox(height: 5),
+                  InkWell(
+                    onTap: onTapQuote,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white.withOpacity(0.06)
+                            : Colors.black.withOpacity(0.05),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '@${msg.replyTo!.username}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? const Color(0xFFFCD34D)
+                                  : const Color(0xFFB45309),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              msg.replyTo!.text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  TextStyle(fontSize: 11, color: mutedColor),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
           if (msg.message.isNotEmpty) ...[
             const SizedBox(height: 6),
             RichText(
@@ -1224,31 +1268,37 @@ class _ChatBubble extends StatelessWidget {
             ),
           ],
           if (!inThreadView && replyCount > 0 && onOpenThread != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             InkWell(
               onTap: onOpenThread,
-              borderRadius: BorderRadius.circular(6),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF84D2A7).withOpacity(0.14)
+                      : const Color(0xFF1F6F50).withOpacity(0.10),
+                  borderRadius: BorderRadius.circular(999),
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
                       Icons.forum_outlined,
-                      size: 13,
+                      size: 12,
                       color: isDark
-                          ? const Color(0xFF38BDF8)
-                          : const Color(0xFF2563EB),
+                          ? const Color(0xFF84D2A7)
+                          : const Color(0xFF1F6F50),
                     ),
                     const SizedBox(width: 5),
                     Text(
                       '$replyCount ${replyCount == 1 ? 'reply' : 'replies'} ›',
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: isDark
-                            ? const Color(0xFF38BDF8)
-                            : const Color(0xFF2563EB),
+                            ? const Color(0xFF84D2A7)
+                            : const Color(0xFF1F6F50),
                       ),
                     ),
                   ],
@@ -1258,6 +1308,16 @@ class _ChatBubble extends StatelessWidget {
           ],
         ],
       ),
+    ),
+        ),
+        if (alignRight) ...[
+          const SizedBox(width: 8),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: UserAvatar(username: msg.authorUsername, size: 34),
+          ),
+        ],
+      ],
     );
   }
 }

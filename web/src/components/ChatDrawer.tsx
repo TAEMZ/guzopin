@@ -27,22 +27,7 @@ import type {
 import { ApiError, fetchChatMessages, postChatMessage } from "@/lib/api";
 import { formatPinTimestamp, getStrings } from "@/lib/i18n";
 import { formatFareEtb, getTierColor, TRANSPORT_META } from "@/lib/ui-helpers";
-
-const AVATAR_PALETTE = [
-  "bg-[#2563EB] text-white",
-  "bg-[#3B82F6] text-white",
-  "bg-[#1D4ED8] text-white",
-  "bg-[#4F46E5] text-white",
-  "bg-[#0EA5E9] text-white",
-];
-
-function getAvatarColor(username: string): string {
-  let hash = 0;
-  for (let i = 0; i < username.length; i++) {
-    hash = (hash * 31 + username.charCodeAt(i)) | 0;
-  }
-  return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
-}
+import { UserAvatar } from "./UserAvatar";
 
 interface ChatDrawerProps {
   open: boolean;
@@ -457,9 +442,9 @@ export function ChatDrawer({
               </p>
             </div>
           ) : (
-            <ul className="space-y-0.5 px-2 py-2">
+            <ul className="space-y-3 px-3 py-3">
               {activeThreadRoot && (
-                <li className="mb-1.5 flex items-center justify-between rounded-lg bg-[#3B82F6]/10 px-3 py-1.5 text-[11px] font-semibold text-[#2563EB] dark:text-[#38BDF8]">
+                <li className="mb-1 flex items-center justify-between rounded-full bg-[#1F6F50]/12 px-3.5 py-1.5 text-[11px] font-semibold text-[#1F6F50] dark:text-[#84D2A7]">
                   <span>Thread</span>
                   <button
                     type="button"
@@ -484,8 +469,11 @@ export function ChatDrawer({
                 const isReply = Boolean(msg.replyTo);
                 const threadReplies = repliesByParentId.get(msg.id) ?? [];
                 const isHighlighted = highlightedId === msg.id;
-                const rowClass = isReply ? "gp-chat-row-reply" : "gp-chat-row";
-                const initial = (msg.authorUsername.charAt(0) || "G").toUpperCase();
+                const bubbleClass = isReply
+                  ? "gp-bubble-thread"
+                  : isMe
+                    ? "gp-bubble-me"
+                    : "gp-bubble-normal";
                 return (
                   <li
                     key={msg.id}
@@ -494,76 +482,78 @@ export function ChatDrawer({
                         msgRefs.current[msg.id] = el;
                       }
                     }}
-                    className={`${rowClass} ${isHighlighted ? "gp-chat-highlight" : ""} group flex items-start gap-2.5`}
+                    className={`group flex items-start gap-2.5 ${isMe && !isReply ? "flex-row-reverse" : ""}`}
                   >
                     <button
                       type="button"
                       onClick={() => onInspectUser?.(msg.authorUsername)}
                       aria-label={`@${msg.authorUsername}`}
-                      className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${getAvatarColor(msg.authorUsername)}`}
+                      className="mt-0.5 shrink-0 rounded-full transition-transform hover:scale-105"
                     >
-                      {initial}
+                      <UserAvatar username={msg.authorUsername} size={34} />
                     </button>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <div className="flex min-w-0 items-baseline gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => onInspectUser?.(msg.authorUsername)}
-                            className="truncate text-left text-[13px] font-bold text-[var(--text-primary)] hover:underline"
-                          >
-                            @{msg.authorUsername}
-                            {isMe ? " (you)" : ""}
-                          </button>
-                          <span className="tabular-nums shrink-0 text-[10.5px] text-[var(--text-muted)]">
-                            {formatPinTimestamp(msg.createdAt, lang, useEthCalendar)}
-                          </span>
-                          <span className="hidden shrink-0 text-[10px] text-[var(--text-muted)] sm:inline">
-                            {t.tiers[msg.authorTier] ?? msg.authorTier}
-                          </span>
+                    <div
+                      className={`min-w-0 flex flex-col ${isMe && !isReply ? "items-end" : "items-start"} flex-1`}
+                    >
+                      <div
+                        className={`${bubbleClass} ${isHighlighted ? "gp-chat-highlight" : ""}`}
+                      >
+                        <div className="flex items-baseline justify-between gap-3">
+                          <div className="flex min-w-0 items-baseline gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onInspectUser?.(msg.authorUsername)}
+                              className="truncate text-left text-[12.5px] font-bold text-[var(--text-primary)] hover:underline"
+                            >
+                              @{msg.authorUsername}
+                              {isMe ? " (you)" : ""}
+                            </button>
+                            <span className="tabular-nums shrink-0 text-[10px] text-[var(--text-muted)]">
+                              {formatPinTimestamp(msg.createdAt, lang, useEthCalendar)}
+                            </span>
+                          </div>
+                          {token && !isTrialExpired && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReplyTo({
+                                  id: msg.id,
+                                  username: msg.authorUsername,
+                                  text:
+                                    msg.message ||
+                                    (msg.sharedPin
+                                      ? `${msg.sharedPin.fromPlace} - ${msg.sharedPin.toPlace}`
+                                      : msg.sharedLocation
+                                        ? msg.sharedLocation.label
+                                        : "[Photo]"),
+                                });
+                                inputRef.current?.focus();
+                              }}
+                              aria-label={t.replyAction}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)] opacity-80 hover:bg-black/5 hover:text-[#1F6F50] dark:hover:bg-white/10"
+                            >
+                              <Reply className="h-3 w-3" />
+                              <span>{t.replyAction}</span>
+                            </button>
+                          )}
                         </div>
-                        {token && !isTrialExpired && (
+
+                        {/* Compact pill quote -> jumps to parent */}
+                        {msg.replyTo && !activeThreadRoot && (
                           <button
                             type="button"
-                            onClick={() => {
-                              setReplyTo({
-                                id: msg.id,
-                                username: msg.authorUsername,
-                                text:
-                                  msg.message ||
-                                  (msg.sharedPin
-                                    ? `${msg.sharedPin.fromPlace} - ${msg.sharedPin.toPlace}`
-                                    : msg.sharedLocation
-                                      ? msg.sharedLocation.label
-                                      : "[Photo]"),
-                              });
-                              inputRef.current?.focus();
-                            }}
-                            aria-label={t.replyAction}
-                            className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--text-muted)] opacity-80 hover:bg-[var(--bg-card)] hover:text-[#3B82F6] hover:opacity-100"
+                            onClick={() => jumpToMessage(msg.replyTo!.id)}
+                            className="gp-quote-pill"
                           >
-                            <Reply className="h-3 w-3" />
-                            <span>{t.replyAction}</span>
+                            <span className="shrink-0 text-[11px] font-semibold text-[#B45309] dark:text-[#FCD34D]">
+                              @{msg.replyTo.username}
+                            </span>
+                            <span className="truncate text-[11px] text-[var(--text-muted)]">
+                              {msg.replyTo.text}
+                            </span>
                           </button>
                         )}
-                      </div>
-
-                      {/* Compact clickable quoted reply -> jumps to parent */}
-                      {msg.replyTo && !activeThreadRoot && (
-                        <button
-                          type="button"
-                          onClick={() => jumpToMessage(msg.replyTo!.id)}
-                          className="gp-chat-quote-btn"
-                        >
-                          <span className="shrink-0 text-[11px] font-semibold text-[#3B82F6]">
-                            @{msg.replyTo.username}
-                          </span>
-                          <span className="truncate text-[11px] text-[var(--text-muted)]">
-                            {msg.replyTo.text}
-                          </span>
-                        </button>
-                      )}
 
                       {/* Message text */}
                       {msg.message && (
@@ -680,6 +670,7 @@ export function ChatDrawer({
                           </span>
                         </button>
                       )}
+                      </div>
                     </div>
                   </li>
                 );

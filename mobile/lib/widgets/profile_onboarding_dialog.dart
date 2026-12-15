@@ -12,6 +12,7 @@ import '../storage/local_cache.dart';
 import '../theme/guzopin_theme.dart';
 import 'chapa_checkout_dialog.dart';
 import 'pro_benefits_sheet.dart';
+import 'user_avatar.dart';
 
 class ProfileOnboardingDialog extends StatefulWidget {
   final GuzoPinApiClient apiClient;
@@ -57,8 +58,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 49;
-  static const String currentVersionName = '2.1.19';
+  static const int currentVersionCode = 50;
+  static const String currentVersionName = '2.1.20';
 
   // Lighter blue palette tokens
   static const Color _skyBlue = Color(0xFF60A5FA);
@@ -706,15 +707,13 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                                   ),
                                   child: Padding(
                                     padding: const EdgeInsets.all(2.5),
-                                    child: CircleAvatar(
-                                      backgroundColor: isDark
-                                          ? const Color(0xFF0F1623)
-                                          : const Color(0xFFF8FBFF),
-                                      child: Icon(
-                                        Icons.person_rounded,
-                                        size: 32,
-                                        color: accentBlue,
-                                      ),
+                                    child: UserAvatar(
+                                      username: _profile?.username ??
+                                          widget.apiClient.cache
+                                              .getAuthCredentials()
+                                              .username ??
+                                          'Guzo',
+                                      size: 56,
                                     ),
                                   ),
                                 ),

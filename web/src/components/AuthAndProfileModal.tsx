@@ -32,6 +32,7 @@ import type {
 import { ETHIOPIAN_CITIES } from "@/lib/cities";
 import { fetchUserProfile, quickAuth } from "@/lib/api";
 import { formatPinTimestamp, getStrings } from "@/lib/i18n";
+import { UserAvatar } from "./UserAvatar";
 import {
   formatFareEtb,
   getTierColor,
@@ -255,8 +256,8 @@ export function AuthAndProfileModal({
       {/* Curved lighter-blue hero header */}
       <div className="relative rounded-b-[24px] bg-gradient-to-br from-[#60A5FA] via-[#3B82F6] to-[#2563EB] px-4 pb-5 pt-4 text-white">
         <div className="flex items-center gap-3.5">
-          <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-white/40 bg-white/20 backdrop-blur-sm">
-            <User className="h-7 w-7 text-white" />
+          <div className="relative shrink-0">
+            <UserAvatar username={username} size={56} className="border-2 border-white/50" />
             <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#2563EB] bg-[#FBBF24] text-[#0F172A]">
               <Star className="h-2.5 w-2.5 fill-current" />
             </span>
