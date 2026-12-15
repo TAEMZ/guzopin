@@ -46,9 +46,9 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  static const Color _skyBlue = Color(0xFF60A5FA);
-  static const Color _brightBlue = Color(0xFF3B82F6);
-  static const Color _deepBlue = Color(0xFF2563EB);
+  static const Color _skyBlue = Color(0xFF62B6CB);
+  static const Color _brightBlue = Color(0xFF2C7DA0);
+  static const Color _deepBlue = Color(0xFF1B4965);
 
   final TextEditingController _msgCtrl = TextEditingController();
   final ScrollController _scrollController = ScrollController();
@@ -797,8 +797,8 @@ class _ChatScreenState extends State<ChatScreen> {
 }
 
 class _ChatBubble extends StatelessWidget {
-  static const Color _brightBlue = Color(0xFF3B82F6);
-  static const Color _deepBlue = Color(0xFF2563EB);
+  static const Color _brightBlue = Color(0xFF2C7DA0);
+  static const Color _deepBlue = Color(0xFF1B4965);
 
   final ChatMessageModel msg;
   final AppLang lang;
@@ -871,8 +871,15 @@ class _ChatBubble extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF102A43).withOpacity(0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

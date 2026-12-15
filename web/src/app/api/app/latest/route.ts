@@ -26,8 +26,8 @@ export async function GET() {
   }
 
   const info: AppReleaseInfo = {
-    version: process.env.GUZOPIN_APP_VERSION || "2.1.16",
-    versionCode: Number(process.env.GUZOPIN_APP_VERSION_CODE || "46"),
+    version: process.env.GUZOPIN_APP_VERSION || "2.1.17",
+    versionCode: Number(process.env.GUZOPIN_APP_VERSION_CODE || "47"),
     buildDate,
     sizeBytes,
     downloadUrl: "/api/app/apk",

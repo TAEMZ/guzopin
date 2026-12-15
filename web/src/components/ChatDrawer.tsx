@@ -403,7 +403,7 @@ export function ChatDrawer({
               </p>
             </div>
           ) : (
-            <ul className="py-2">
+            <ul className="space-y-2.5 px-3 py-3">
               {messages.map((msg) => {
                 const isMe =
                   currentUsername &&
@@ -413,7 +413,7 @@ export function ChatDrawer({
                 return (
                   <li
                     key={msg.id}
-                    className="group flex items-start gap-3 px-4 py-2 transition-colors hover:bg-[var(--bg-card)]/50"
+                    className="gp-porcelain-card group flex items-start gap-3 px-3.5 py-2.5 transition-colors"
                   >
                     <button
                       type="button"
@@ -470,11 +470,14 @@ export function ChatDrawer({
 
                       {/* Quoted reply bar */}
                       {msg.replyTo && (
-                        <div className="mt-1.5 rounded-lg border border-[var(--border-hairline)] border-l-2 border-l-[#3B82F6] bg-[var(--bg-card)] px-2.5 py-1.5 text-[11.5px]">
-                          <div className="font-bold text-[#3B82F6]">
+                        <div className="gp-swiss-trace">
+                          <div
+                            style={{ color: "var(--enamel-glaze)" }}
+                            className="text-[11px] font-bold"
+                          >
                             ↳ @{msg.replyTo.username}
                           </div>
-                          <div className="truncate text-[var(--text-secondary)]">
+                          <div className="truncate text-[11.5px] text-[var(--text-secondary)]">
                             {msg.replyTo.text}
                           </div>
                         </div>

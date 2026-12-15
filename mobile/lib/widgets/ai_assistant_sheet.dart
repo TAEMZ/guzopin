@@ -297,24 +297,67 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
     final cardBg = isDark ? const Color(0xFF19222D) : const Color(0xFFF8FAFC);
     final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
     final muted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final accent = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
+    final accent = isDark ? const Color(0xFF62B6CB) : const Color(0xFF1B4965);
+    const pine = Color(0xFF1F6F50);
+    const glaze = Color(0xFF2C7DA0);
+    const terracotta = Color(0xFFC4532D);
 
-    final quickPrompts = widget.lang == AppLang.am
+    final bentoTiles = widget.lang == AppLang.am
         ? const [
-            'ከስታዲየም ወደ መገናኛ አጭር መንገድ',
-            'በቅርብ ያለ ተርሚናል አሳየኝ',
-            'አዲስ ቦታ ፒን ማድረግ እፈልጋለሁ',
-            'የከተማ ውይይት ክፈት',
+            (
+              title: 'አጭር መንገድ',
+              prompt: 'ከስታዲየም ወደ መገናኛ አጭር መንገድ',
+              icon: Icons.route,
+              color: glaze,
+            ),
+            (
+              title: 'ቅርብ ተርሚናል',
+              prompt: 'በቅርብ ያለ ተርሚናል አሳየኝ',
+              icon: Icons.explore,
+              color: pine,
+            ),
+            (
+              title: 'ቦታ ፒን አድርግ',
+              prompt: 'አዲስ ቦታ ፒን ማድረግ እፈልጋለሁ',
+              icon: Icons.push_pin,
+              color: terracotta,
+            ),
+            (
+              title: 'የከተማ ውይይት',
+              prompt: 'የከተማ ውይይት ክፈት',
+              icon: Icons.forum_outlined,
+              color: Color(0xFF1B4965),
+            ),
           ]
         : const [
-            'Shortest route from Stadium to Megenagna',
-            'Find nearest terminal to me',
-            'Pin a minibus spot',
-            'Open City Chat',
+            (
+              title: 'Shortest Route',
+              prompt: 'Shortest route from Stadium to Megenagna',
+              icon: Icons.route,
+              color: glaze,
+            ),
+            (
+              title: 'Nearest Terminal',
+              prompt: 'Find nearest terminal to me',
+              icon: Icons.explore,
+              color: pine,
+            ),
+            (
+              title: 'Guided Pinning',
+              prompt: 'Pin a minibus spot',
+              icon: Icons.push_pin,
+              color: terracotta,
+            ),
+            (
+              title: 'Open City Chat',
+              prompt: 'Open City Chat',
+              icon: Icons.forum_outlined,
+              color: Color(0xFF1B4965),
+            ),
           ];
 
     return Container(
-      height: MediaQuery.of(context).size.height * 0.76,
+      height: MediaQuery.of(context).size.height * 0.78,
       decoration: BoxDecoration(
         color: bg,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
@@ -325,7 +368,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
             padding: const EdgeInsets.fromLTRB(16, 14, 10, 12),
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+                colors: [Color(0xFF102A43), Color(0xFF1B4965)],
               ),
               borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
             ),
@@ -336,11 +379,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                   height: 34,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF10B981),
-                        Color(0xFF0EA5E9),
-                        Color(0xFF2563EB),
-                      ],
+                      colors: [pine, glaze],
                     ),
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -369,7 +408,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                         '${widget.activeCity.name} • $_remaining/10 left today',
                         style: const TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF38BDF8),
+                          color: Color(0xFF62B6CB),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -387,53 +426,120 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
             child: ListView(
               padding: const EdgeInsets.all(14),
               children: [
-                if (_messages.isEmpty)
+                if (_messages.isEmpty) ...[
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          const Color(0xFF0EA5E9).withOpacity(0.1),
-                          const Color(0xFF10B981).withOpacity(0.1),
+                          const Color(0xFF1B4965).withOpacity(0.14),
+                          pine.withOpacity(0.1),
                         ],
                       ),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: const Color(0xFF0EA5E9).withOpacity(0.28),
-                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: glaze.withOpacity(0.32)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              widget.lang == AppLang.am
+                                  ? 'የመንገድ መሪ'
+                                  : 'Transit Dispatch AI',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: textColor,
+                              ),
+                            ),
+                            Text(
+                              '$_remaining/10',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: pine,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
                         Text(
                           widget.lang == AppLang.am
-                              ? 'መንገድ መፈለግ፣ ተርሚናል ማግኘት፣ ፒን መለጠፍ ወይም መተግበሪያውን መምራት እችላለሁ።'
-                              : 'Ask me to find shortest multi-hop routes, locate nearest terminals, pin a spot step-by-step, or open any screen.',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: textColor,
-                          ),
+                              ? 'አጭር መንገድ መፈለግ፣ ቅርብ ተርሚናል ማግኘት ወይም ቦታ ፒን ማድረግ።'
+                              : 'Real DB route hops, road-snapped pinning, and full app navigation.',
+                          style: TextStyle(fontSize: 11.5, color: muted),
                         ),
                         const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: quickPrompts
-                              .map(
-                                (p) => ActionChip(
-                                  label: Text(
-                                    p,
-                                    style: const TextStyle(fontSize: 11.5),
-                                  ),
-                                  onPressed: () => _send(p),
-                                ),
-                              )
-                              .toList(),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: LinearProgressIndicator(
+                            value: (_remaining / 10).clamp(0.05, 1.0),
+                            minHeight: 5,
+                            backgroundColor: Colors.black.withOpacity(0.1),
+                            valueColor: const AlwaysStoppedAnimation<Color>(pine),
+                          ),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(height: 10),
+                  GridView.count(
+                    crossAxisCount: 2,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 1.55,
+                    children: bentoTiles.map((tile) {
+                      return InkWell(
+                        onTap: () => _send(tile.prompt),
+                        borderRadius: BorderRadius.circular(18),
+                        child: Container(
+                          padding: const EdgeInsets.all(11),
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: glaze.withOpacity(0.28)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF102A43).withOpacity(0.1),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(tile.icon, size: 18, color: tile.color),
+                              const SizedBox(height: 5),
+                              Text(
+                                tile.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: textColor,
+                                ),
+                              ),
+                              Text(
+                                tile.prompt,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 10, color: muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
                 ..._messages.asMap().entries.map((entry) {
                   final idx = entry.key;
                   final m = entry.value;

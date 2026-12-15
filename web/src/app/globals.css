@@ -206,9 +206,89 @@ body {
   background: linear-gradient(135deg, var(--enamel-terracotta), #9c3d1e);
 }
 
+/* Porcelain Luster, Claymorphism, Bento Grid, Liquid Glass & Swiss Trace */
+.gp-porcelain-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 4px 14px rgba(16, 42, 67, 0.08);
+}
+
+[data-theme="dark"] .gp-porcelain-card {
+  box-shadow:
+    inset 0 1px 0 rgba(98, 182, 203, 0.16),
+    0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+.gp-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gp-bento-hero {
+  grid-column: span 2 / span 2;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(44, 125, 160, 0.32);
+  background: linear-gradient(
+    135deg,
+    rgba(27, 73, 101, 0.14),
+    rgba(31, 111, 80, 0.1)
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.gp-clay-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 11px 12px;
+  border-radius: 18px;
+  text-align: left;
+  background: var(--bg-card);
+  border: 1px solid rgba(44, 125, 160, 0.28);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.28),
+    inset 0 -2px 4px rgba(16, 42, 67, 0.08),
+    0 6px 14px rgba(16, 42, 67, 0.1);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.gp-clay-tile:hover {
+  transform: translateY(-1px);
+  border-color: var(--enamel-glaze);
+}
+
+.gp-liquid-dock {
+  border-top: 1px solid rgba(98, 182, 203, 0.22);
+  background: rgba(248, 250, 252, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+[data-theme="dark"] .gp-liquid-dock {
+  background: rgba(16, 42, 67, 0.72);
+}
+
+.gp-swiss-trace {
+  margin-top: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  border-left: 2px solid var(--enamel-glaze);
+  background: var(--bg-card);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gp-ai-trigger,
-  .gp-ai-cta {
+  .gp-ai-cta,
+  .gp-clay-tile {
     transition: none;
+    transform: none;
   }
 }

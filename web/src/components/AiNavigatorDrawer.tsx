@@ -2,11 +2,14 @@
 
 import { useState, type ReactNode } from "react";
 import {
+  Compass,
   Crown,
   Database,
   Lock,
   MapPin,
+  MessageSquare,
   Navigation,
+  Pin,
   Send,
   Sparkles,
   X,
@@ -155,19 +158,59 @@ export function AiNavigatorDrawer({
 
   if (!open) return null;
 
-  const quickPrompts =
+  const bentoTiles =
     lang === "am"
       ? [
-          "ከስታዲየም ወደ መገናኛ አጭር መንገድ",
-          "በቅርብ ያለ ተርሚናል አሳየኝ",
-          "አዲስ ቦታ ፒን ማድረግ እፈልጋለሁ",
-          "የከተማ ውይይት ክፈት",
+          {
+            title: "አጭር መንገድ",
+            prompt: "ከስታዲየም ወደ መገናኛ አጭር መንገድ",
+            icon: Navigation,
+            color: "var(--enamel-glaze)",
+          },
+          {
+            title: "ቅርብ ተርሚናል",
+            prompt: "በቅርብ ያለ ተርሚናል አሳየኝ",
+            icon: Compass,
+            color: "var(--enamel-pine)",
+          },
+          {
+            title: "ቦታ ፒን አድርግ",
+            prompt: "አዲስ ቦታ ፒን ማድረግ እፈልጋለሁ",
+            icon: Pin,
+            color: "var(--enamel-terracotta)",
+          },
+          {
+            title: "የከተማ ውይይት",
+            prompt: "የከተማ ውይይት ክፈት",
+            icon: MessageSquare,
+            color: "var(--enamel-cobalt)",
+          },
         ]
       : [
-          "Shortest route from Stadium to Megenagna",
-          "Find nearest terminal to me",
-          "Pin a minibus spot",
-          "Open City Chat",
+          {
+            title: "Shortest Route",
+            prompt: "Shortest route from Stadium to Megenagna",
+            icon: Navigation,
+            color: "var(--enamel-glaze)",
+          },
+          {
+            title: "Nearest Terminal",
+            prompt: "Find nearest terminal to me",
+            icon: Compass,
+            color: "var(--enamel-pine)",
+          },
+          {
+            title: "Guided Pinning",
+            prompt: "Pin a minibus spot",
+            icon: Pin,
+            color: "var(--enamel-terracotta)",
+          },
+          {
+            title: "Open City Chat",
+            prompt: "Open City Chat",
+            icon: MessageSquare,
+            color: "var(--enamel-cobalt)",
+          },
         ];
 
   const handleSend = async (textOverride?: string) => {
@@ -243,6 +286,7 @@ export function AiNavigatorDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-black/45"
     >
       <div className="flex h-full w-full max-w-md flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl">
+        {/* Liquid-glass Mineral Dispatch Header */}
         <div className="gp-dispatch-header">
           <div className="flex items-center gap-2.5">
             <div
@@ -258,7 +302,7 @@ export function AiNavigatorDrawer({
               <h2 className="text-sm font-extrabold tracking-tight">
                 {lang === "am" ? "GuzoPin AI መሪ" : "GuzoPin AI Navigator"}
               </h2>
-              <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-300">
+              <div className="tabular-nums mt-0.5 flex items-center gap-2 text-[11px] text-slate-300">
                 <span>{city.name}</span>
                 <span
                   style={{ color: "var(--enamel-sky)" }}
@@ -278,37 +322,63 @@ export function AiNavigatorDrawer({
           </button>
         </div>
 
-        <div className="flex-1 space-y-3 overflow-y-auto p-4">
+        <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto p-4">
+          {/* Bento Grid + Claymorphic Quick Actions Empty State */}
           {messages.length === 0 && (
-            <div
-              style={{
-                borderColor: "rgba(44, 125, 160, 0.3)",
-                background:
-                  "linear-gradient(135deg, rgba(44,125,160,0.08), rgba(31,111,80,0.08))",
-              }}
-              className="rounded-2xl border p-4"
-            >
-              <p className="text-xs font-semibold leading-relaxed text-[var(--text-primary)]">
-                {lang === "am"
-                  ? "መንገድ መፈለግ፣ ተርሚናል ማግኘት፣ ፒን መለጠፍ ወይም መተግበሪያውን መምራት እችላለሁ።"
-                  : "Ask me to find shortest multi-hop routes, locate nearest terminals, pin a spot step-by-step, or open any screen."}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {quickPrompts.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => void handleSend(p)}
-                    style={{
-                      borderColor: "rgba(44, 125, 160, 0.4)",
-                      color: "var(--enamel-glaze)",
-                    }}
-                    className="rounded-xl border bg-[var(--bg-card)] px-2.5 py-1.5 text-[11px] font-semibold"
+            <div className="gp-bento-grid">
+              <div className="gp-bento-hero">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[var(--text-primary)]">
+                    {lang === "am" ? "የመንገድ መሪ" : "Transit Dispatch AI"}
+                  </span>
+                  <span
+                    style={{ color: "var(--enamel-pine)" }}
+                    className="tabular-nums text-[11px] font-bold"
                   >
-                    {p}
-                  </button>
-                ))}
+                    {remaining}/10
+                  </span>
+                </div>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--text-secondary)]">
+                  {lang === "am"
+                    ? "አጭር መንገድ መፈለግ፣ ቅርብ ተርሚናል ማግኘት ወይም ቦታ ፒን ማድረግ።"
+                    : "Real DB route hops, road-snapped pinning, and full app navigation."}
+                </p>
+                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-black/10">
+                  <div
+                    style={{
+                      width: `${Math.max(5, remaining * 10)}%`,
+                      background:
+                        "linear-gradient(90deg, var(--enamel-pine), var(--enamel-glaze))",
+                    }}
+                    className="h-full rounded-full"
+                  />
+                </div>
               </div>
+
+              {bentoTiles.map((tile) => {
+                const Icon = tile.icon;
+                return (
+                  <button
+                    key={tile.title}
+                    type="button"
+                    onClick={() => void handleSend(tile.prompt)}
+                    className="gp-clay-tile"
+                  >
+                    <span
+                      style={{ color: tile.color }}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-black/5"
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="text-xs font-extrabold text-[var(--text-primary)]">
+                      {tile.title}
+                    </span>
+                    <span className="line-clamp-1 text-[10.5px] text-[var(--text-muted)]">
+                      {tile.prompt}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -335,10 +405,10 @@ export function AiNavigatorDrawer({
                         }
                       : undefined
                   }
-                  className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 shadow-sm ${
+                  className={`max-w-[90%] px-3.5 py-2.5 ${
                     m.role === "user"
-                      ? "rounded-br-sm text-xs font-medium text-white"
-                      : "rounded-bl-sm border border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)]"
+                      ? "rounded-2xl rounded-br-sm text-xs font-medium text-white shadow-sm"
+                      : "gp-porcelain-card rounded-bl-sm text-[var(--text-primary)]"
                   }`}
                 >
                   {m.role === "user" ? (
@@ -405,7 +475,7 @@ export function AiNavigatorDrawer({
                         {m.toolTrace.length === 1 ? "DB tool" : "DB tools"} used
                       </button>
                       {expandedTraceIdx === idx && (
-                        <div className="mt-1 space-y-0.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[10px] text-[var(--text-muted)]">
+                        <div className="gp-swiss-trace space-y-0.5 text-[10px] text-[var(--text-muted)]">
                           {m.toolTrace.map((tr, tIdx) => (
                             <div key={tIdx} className="truncate font-mono">
                               • {tr.summary}
@@ -478,12 +548,13 @@ export function AiNavigatorDrawer({
           )}
         </div>
 
+        {/* Liquid Glass Composer Dock */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void handleSend();
           }}
-          className="flex items-center gap-2 border-t border-[var(--border-hairline)] bg-[var(--bg-card)] p-3"
+          className="gp-liquid-dock flex items-center gap-2 p-3"
         >
           <input
             type="text"
