@@ -7,7 +7,7 @@ import type { UserDoc } from "./auth";
 import type { AppLang, PinDTO, TransportType } from "./types";
 
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_MODEL = "llama-3.3-70b-versatile";
+const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 export const AI_DAILY_LIMIT = 10;
 
 export interface AiChatTurn {
