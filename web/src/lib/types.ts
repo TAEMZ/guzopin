@@ -241,6 +241,7 @@ export interface MultiLegRouteDTO {
   legs: PinDTO[];
   hubs: string[];
   totalHops: number;
+  totalDistanceKm?: number | null;
   combinedFareMinEtb: number | null;
   combinedFareMaxEtb: number | null;
 }

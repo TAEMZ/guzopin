@@ -1909,7 +1909,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                                   children: [
                                     Expanded(
                                       child: Text(
-                                        '${mr.totalHops} legs: ${mr.hubs.join(' → ')}',
+                                        '${mr.totalHops} legs: ${mr.hubs.join(' → ')}${mr.totalDistanceKm != null ? ' • ~${mr.totalDistanceKm!.toStringAsFixed(1)} km' : ''}',
                                         style: const TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w800,

@@ -1,7 +1,7 @@
 name: guzopin_mobile
 description: GuzoPin — Ethiopia Crowdsourced Transport Map & Commuter Network
 publish_to: "none"
-version: 2.1.10+40
+version: 2.1.11+41
 
 environment:
   sdk: ">=3.3.0 <4.0.0"

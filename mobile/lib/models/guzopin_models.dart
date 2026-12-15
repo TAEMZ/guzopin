@@ -688,6 +688,7 @@ class MultiLegRouteModel {
   final List<PinModel> legs;
   final List<String> hubs;
   final int totalHops;
+  final double? totalDistanceKm;
   final int? combinedFareMinEtb;
   final int? combinedFareMaxEtb;
 
@@ -695,6 +696,7 @@ class MultiLegRouteModel {
     required this.legs,
     required this.hubs,
     required this.totalHops,
+    this.totalDistanceKm,
     this.combinedFareMinEtb,
     this.combinedFareMaxEtb,
   });
@@ -721,6 +723,7 @@ class MultiLegRouteModel {
           .map((e) => e.toString())
           .toList(),
       totalHops: (json['totalHops'] as num?)?.toInt() ?? legs.length,
+      totalDistanceKm: (json['totalDistanceKm'] as num?)?.toDouble(),
       combinedFareMinEtb: (json['combinedFareMinEtb'] as num?)?.toInt(),
       combinedFareMaxEtb: (json['combinedFareMaxEtb'] as num?)?.toInt(),
     );

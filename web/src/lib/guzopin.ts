@@ -2403,6 +2403,18 @@ export async function suggestRoutes(
 
   const directPins = await hydratePins(directDocs, viewerUsername);
 
+  // Only show transfer/multi-leg suggestions when no direct route exists
+  if (directPins.length > 0) {
+    return {
+      from: fromTrim,
+      to: toTrim,
+      directPins,
+      transferHubs: [],
+      transferRoutes: [],
+      multiLegRoutes: [],
+    };
+  }
+
   // Generalized >2 leg BFS route graph (supports 2, 3, and up to 4 legs)
   const cityPinsForGraph = await pinsCol
     .find({
@@ -2537,31 +2549,65 @@ export async function suggestRoutes(
     return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   };
 
-  const fromHub = activeCity.hubs.find((h) => {
+  const placeCoordsMap = new Map<string, { lat: number; lng: number }>();
+  for (const h of activeCity.hubs) {
     const k = normalizePlaceKey(h.name);
-    return k === fromKey || k.includes(fromKey) || fromKey.includes(k);
-  });
+    if (k) placeCoordsMap.set(k, { lat: h.lat, lng: h.lng });
+  }
+  for (const d of cityPinsForGraph) {
+    const k = normalizePlaceKey(d.fromPlace);
+    if (k && !placeCoordsMap.has(k)) {
+      const [lng, lat] = d.location.coordinates;
+      placeCoordsMap.set(k, { lat, lng });
+    }
+  }
 
-  const destHub = activeCity.hubs.find((h) => {
-    const k = normalizePlaceKey(h.name);
-    return k === toKey || k.includes(toKey) || toKey.includes(k);
-  });
+  const resolvePlaceCoords = (
+    key: string,
+    fallbackDoc?: PinDoc
+  ): { lat: number; lng: number } | null => {
+    const exact = placeCoordsMap.get(key);
+    if (exact) return exact;
+    for (const [k, coords] of placeCoordsMap.entries()) {
+      if (k.includes(key) || key.includes(k)) return coords;
+    }
+    if (fallbackDoc) {
+      const [lng, lat] = fallbackDoc.location.coordinates;
+      return { lat, lng };
+    }
+    return null;
+  };
+
+  const fromCoords = resolvePlaceCoords(fromKey);
+  const destCoords = resolvePlaceCoords(toKey);
 
   const directHubDistMeters =
-    fromHub && destHub
-      ? haversineMeters(fromHub.lat, fromHub.lng, destHub.lat, destHub.lng)
+    fromCoords && destCoords
+      ? haversineMeters(
+          fromCoords.lat,
+          fromCoords.lng,
+          destCoords.lat,
+          destCoords.lng
+        )
       : null;
 
-  const pathDistanceMeters = (docs: PinDoc[]): number => {
-    let total = 0;
-    for (let i = 0; i < docs.length - 1; i++) {
-      const [lng1, lat1] = docs[i].location.coordinates;
-      const [lng2, lat2] = docs[i + 1].location.coordinates;
-      total += haversineMeters(lat1, lng1, lat2, lng2);
+  const pathDistanceMeters = (steps: GraphEdge[]): number => {
+    if (steps.length === 0) return 0;
+    const points: { lat: number; lng: number }[] = [];
+    const startPt = resolvePlaceCoords(steps[0].fromKey, steps[0].doc);
+    if (startPt) points.push(startPt);
+    for (const s of steps) {
+      const pt = resolvePlaceCoords(s.toKey, s.doc);
+      if (pt) points.push(pt);
     }
-    if (destHub && docs.length > 0) {
-      const [lastLng, lastLat] = docs[docs.length - 1].location.coordinates;
-      total += haversineMeters(lastLat, lastLng, destHub.lat, destHub.lng);
+    let total = 0;
+    for (let i = 0; i < points.length - 1; i++) {
+      total += haversineMeters(
+        points[i].lat,
+        points[i].lng,
+        points[i + 1].lat,
+        points[i + 1].lng
+      );
     }
     return total;
   };
@@ -2569,10 +2615,8 @@ export async function suggestRoutes(
   foundMultiPaths.sort((a, b) => {
     if (a.steps.length !== b.steps.length) return a.steps.length - b.steps.length;
     if (a.reverseCount !== b.reverseCount) return a.reverseCount - b.reverseCount;
-    const docsA = a.steps.map((s) => s.doc);
-    const docsB = b.steps.map((s) => s.doc);
-    const distBucketA = Math.round(pathDistanceMeters(docsA) / 200);
-    const distBucketB = Math.round(pathDistanceMeters(docsB) / 200);
+    const distBucketA = Math.round(pathDistanceMeters(a.steps) / 200);
+    const distBucketB = Math.round(pathDistanceMeters(b.steps) / 200);
     if (distBucketA !== distBucketB) return distBucketA - distBucketB;
     if (b.exactBonus !== a.exactBonus) return b.exactBonus - a.exactBonus;
     return b.scoreSum - a.scoreSum;
@@ -2594,11 +2638,10 @@ export async function suggestRoutes(
   const hydratedById = new Map(hydratedGraphList.map((p) => [p.id, p]));
 
   const validPaths = foundMultiPaths.filter((p) => {
-    const docs = p.steps.map((s) => s.doc);
     if (
       directHubDistMeters !== null &&
       directHubDistMeters > 1200 &&
-      pathDistanceMeters(docs) > directHubDistMeters * 2.4
+      pathDistanceMeters(p.steps) > directHubDistMeters * 1.8
     ) {
       return false;
     }
@@ -2641,10 +2684,15 @@ export async function suggestRoutes(
     const hasAllMin = legs.every((l) => l.fareMinEtb !== null);
     const hasAllMax = legs.every((l) => l.fareMaxEtb !== null);
 
+    const totalMeters = pathDistanceMeters(p.steps);
+    const totalDistanceKm =
+      totalMeters > 0 ? Math.round((totalMeters / 1000) * 10) / 10 : null;
+
     multiLegRoutes.push({
       legs,
       hubs,
       totalHops: legs.length,
+      totalDistanceKm,
       combinedFareMinEtb: hasAllMin
         ? legs.reduce((sum, l) => sum + (l.fareMinEtb ?? 0), 0)
         : null,

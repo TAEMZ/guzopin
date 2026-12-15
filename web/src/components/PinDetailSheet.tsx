@@ -1254,6 +1254,11 @@ export function PinDetailSheet({
                                   <span className="font-bold text-[var(--text-primary)]">
                                     {mr.totalHops} {lang === "am" ? "ደረጃዎች" : "legs"}:{" "}
                                     {mr.hubs.join(" → ")}
+                                    {mr.totalDistanceKm != null && (
+                                      <span className="ml-1.5 font-semibold text-[#60A5FA]">
+                                        • ~{mr.totalDistanceKm} km
+                                      </span>
+                                    )}
                                   </span>
                                   <div className="flex items-center gap-2">
                                     {combinedFare && (
