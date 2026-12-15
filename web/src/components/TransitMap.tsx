@@ -74,7 +74,7 @@ function getPrimaryStyle(
 
 function groupCoLocatedPins(pins: PinDTO[], selectedPinId: string | null): PinDTO[][] {
   const groups: PinDTO[][] = [];
-  const THRESHOLD_DEG = 0.00035; // ~38m
+  const THRESHOLD_DEG = 0.0006; // ~65m
   for (const pin of pins) {
     const [lng, lat] = pin.location.coordinates;
     const match = groups.find((g) => {
@@ -125,6 +125,7 @@ export function TransitMap({
     pins: PinDTO[];
     x: number;
     y: number;
+    pinned: boolean;
   } | null>(null);
   const hoverCloseTimerRef = useRef<number | null>(null);
 
@@ -133,8 +134,8 @@ export function TransitMap({
       window.clearTimeout(hoverCloseTimerRef.current);
     }
     hoverCloseTimerRef.current = window.setTimeout(() => {
-      setHoveredCluster(null);
-    }, 180);
+      setHoveredCluster((curr) => (curr?.pinned ? curr : null));
+    }, 420);
   };
 
   const cancelCloseCluster = () => {
@@ -317,7 +318,6 @@ export function TransitMap({
 
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
-    setHoveredCluster(null);
 
     const groups = groupCoLocatedPins(pins, selectedPinId);
 
@@ -428,7 +428,9 @@ export function TransitMap({
         el.addEventListener("mouseenter", () => {
           cancelCloseCluster();
           const pt = map.project([lng, lat]);
-          setHoveredCluster({ pins: group, x: pt.x, y: pt.y });
+          setHoveredCluster((curr) =>
+            curr?.pinned ? curr : { pins: group, x: pt.x, y: pt.y, pinned: false }
+          );
         });
         el.addEventListener("mouseleave", () => {
           scheduleCloseCluster();
@@ -444,7 +446,7 @@ export function TransitMap({
         if (isCluster) {
           cancelCloseCluster();
           const pt = map.project([lng, lat]);
-          setHoveredCluster({ pins: group, x: pt.x, y: pt.y });
+          setHoveredCluster({ pins: group, x: pt.x, y: pt.y, pinned: true });
           return;
         }
         setHoveredCluster(null);
@@ -672,12 +674,13 @@ export function TransitMap({
           onMouseEnter={cancelCloseCluster}
           onMouseLeave={scheduleCloseCluster}
           style={{
-            left: Math.max(16, Math.min(hoveredCluster.x - 140, (containerRef.current?.clientWidth ?? 600) - 296)),
-            top: Math.max(16, hoveredCluster.y - 16),
+            left: Math.max(16, Math.min(hoveredCluster.x - 145, (containerRef.current?.clientWidth ?? 600) - 306)),
+            top: Math.max(16, hoveredCluster.y),
             transform: "translateY(-100%)",
           }}
-          className="pointer-events-auto absolute z-40 w-[290px] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl"
+          className="pointer-events-auto absolute z-40 w-[290px] pb-3"
         >
+          <div className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl">
           <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-2.5">
             <span className="text-[11.5px] font-bold text-[var(--text-primary)]">
               {hoveredCluster.pins.length} routes at this stop
@@ -736,6 +739,7 @@ export function TransitMap({
               );
             })}
           </ul>
+          </div>
         </div>
       )}
 
