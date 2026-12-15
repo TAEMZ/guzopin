@@ -9,8 +9,10 @@ import {
   Bookmark,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Clock,
+  Footprints,
   Link2,
   MapPin,
   MessageSquare,
@@ -22,6 +24,7 @@ import {
   Share2,
   ThumbsDown,
   ThumbsUp,
+  Ticket,
   Trash2,
   TrendingUp,
   UserCheck,
@@ -127,6 +130,10 @@ function PatronusSpotCard({
   const tMeta = TRANSPORT_META[pin.transportType];
   const fare = formatFareEtb(pin.fareMinEtb, pin.fareMaxEtb);
   const dist = formatDistance(pin.distanceMeters);
+  const walkMins =
+    pin.distanceMeters != null && Number.isFinite(pin.distanceMeters)
+      ? Math.max(1, Math.round(pin.distanceMeters / 80))
+      : null;
   const alertMeta =
     pin.kind === "live_alert" && pin.alertType
       ? LIVE_ALERT_META[pin.alertType]
@@ -139,8 +146,8 @@ function PatronusSpotCard({
     const nx = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
     const ny = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
     setTilt({
-      rx: (0.5 - ny) * 16,
-      ry: (nx - 0.5) * 16,
+      rx: (0.5 - ny) * 8,
+      ry: (nx - 0.5) * 8,
       px: nx * 100,
       py: ny * 100,
       active: true,
@@ -164,134 +171,82 @@ function PatronusSpotCard({
           transition: tilt.active
             ? "none"
             : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
-          backgroundColor: "var(--patronus-card-bg)",
-          borderColor: `color-mix(in srgb, ${tMeta.color} 38%, var(--border-hairline))`,
-          boxShadow: `0 12px 24px -8px rgba(15, 23, 42, 0.28), 0 4px 10px -2px color-mix(in srgb, ${tMeta.color} 22%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22)`,
+          boxShadow:
+            "inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 20px -10px rgba(10, 20, 36, 0.35)",
         }}
-        className="relative block w-full rounded-2xl border p-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+        className="relative flex w-full items-center gap-3 overflow-hidden rounded-[18px] border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-3 text-left transition-colors hover:border-[var(--border-active)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
       >
-        {/* Back layer: full-bleed misty highway_bg + atmospheric gradient + mid-ground pointer mist */}
+        {/* Subtle radial spotlight behind vehicle */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"
-        >
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: `radial-gradient(circle 130px at 16% 50%, color-mix(in srgb, ${tMeta.color} 14%, transparent), transparent 72%)`,
+          }}
+        />
+
+        {/* Left: clean floating vehicle cutout */}
+        <div className="relative flex h-[56px] w-[76px] shrink-0 items-center justify-center">
           <img
-            src="/icons/transport/highway_bg.jpg"
-            alt=""
-            className="h-full w-full object-cover"
-            style={{ opacity: "var(--patronus-bg-opacity)" }}
-          />
-          <div
-            className="absolute inset-0"
-            style={{ background: "var(--patronus-overlay)" }}
-          />
-          <div
-            className="absolute inset-0"
+            src={`/icons/transport/${pin.transportType}.png`}
+            alt={t.transport[pin.transportType].shortLabel}
+            className="pointer-events-none h-[54px] w-[74px] object-contain"
             style={{
-              background: `radial-gradient(circle 160px at ${tilt.px.toFixed(1)}% ${tilt.py.toFixed(1)}%, color-mix(in srgb, ${tMeta.color} 22%, transparent), transparent 72%)`,
+              filter: "drop-shadow(0 8px 12px rgba(0, 0, 0, 0.42))",
             }}
           />
         </div>
 
-        {/* Foreground 3D scene */}
-        <div
-          className="relative flex items-center gap-3"
-          style={{ transformStyle: "preserve-3d" }}
-        >
-          {/* Vehicle cutout stage floating forward at translateZ(26px) */}
-          <div
-            style={{
-              transformStyle: "preserve-3d",
-              borderColor: "var(--patronus-stage-border)",
-              background: `radial-gradient(circle at ${tilt.px.toFixed(1)}% ${tilt.py.toFixed(1)}%, color-mix(in srgb, ${tMeta.color} 22%, transparent), transparent 76%)`,
-            }}
-            className="relative h-[84px] w-[100px] shrink-0 rounded-xl border"
-          >
-            <img
-              src={`/icons/transport/${pin.transportType}.png`}
-              alt={t.transport[pin.transportType].shortLabel}
-              className="pointer-events-none absolute inset-0 m-auto h-[68px] w-[88px] object-contain"
-              style={{
-                transform: `translate3d(${((tilt.px - 50) * 0.14).toFixed(2)}px, ${((tilt.py - 50) * 0.14).toFixed(2)}px, 26px)`,
-                transition: tilt.active
-                  ? "none"
-                  : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
-                filter: `drop-shadow(0 10px 14px rgba(10, 20, 36, 0.48)) drop-shadow(0 0 10px color-mix(in srgb, ${tMeta.color} 34%, transparent))`,
-              }}
-            />
-          </div>
+        {/* Middle: uppercase transport type, bold route, green fare pill + walk min */}
+        <div className="relative min-w-0 flex-1">
+          <p className="truncate text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            {t.transport[pin.transportType].shortLabel}
+          </p>
 
-          {/* Typography layer */}
-          <div
-            className="min-w-0 flex-1"
-            style={{
-              transform: "translateZ(12px)",
-              transformStyle: "preserve-3d",
-            }}
-          >
-            <div className="flex items-baseline justify-between gap-2">
+          <p className="mt-0.5 truncate text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
+            {pin.fromPlace} → {pin.toPlace}
+          </p>
+
+          <div className="mt-1.5 flex items-center gap-2.5">
+            {fare ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#1F6F50]/60 bg-[#14402E] px-2.5 py-0.5 text-[11px] font-bold text-[#E6F4EC] tabular-nums">
+                <Ticket className="h-3 w-3 shrink-0" />
+                <span>{fare}</span>
+              </span>
+            ) : alertMeta && pin.alertType ? (
               <span
                 style={{
-                  backgroundImage: `linear-gradient(90deg, ${tMeta.color}, var(--anbessa-amber))`,
+                  color: alertMeta.color,
+                  borderColor: `color-mix(in srgb, ${alertMeta.color} 40%, transparent)`,
+                  backgroundColor: `color-mix(in srgb, ${alertMeta.color} 12%, transparent)`,
                 }}
-                className="truncate bg-clip-text text-[15px] font-black tracking-wide text-transparent"
-              >
-                {t.transport[pin.transportType].shortLabel}
-              </span>
-              {dist && (
-                <span
-                  style={{ color: tMeta.color }}
-                  className="tabular-nums shrink-0 text-[11.5px] font-extrabold"
-                >
-                  {dist}
-                </span>
-              )}
-            </div>
-
-            {alertMeta && pin.alertType && (
-              <p
-                style={{ color: alertMeta.color }}
-                className="mt-0.5 text-[11px] font-extrabold"
+                className="inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
               >
                 {t.alerts[pin.alertType].label}
-              </p>
-            )}
-
-            <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)] tabular-nums">
-              {t.confirmedAgo(
-                formatPinTimestamp(pin.lastConfirmedAt, lang, useEthCalendar)
-              )}
-              {` | @${pin.authorUsername}`}
-              {pin.queueStatus && (
-                <>
-                  {" | "}
-                  <span
-                    style={{
-                      color: QUEUE_STATUS_META[pin.queueStatus].color,
-                    }}
-                    className="font-bold"
-                  >
-                    {t.queueStatuses[pin.queueStatus]}
-                  </span>
-                </>
-              )}
-            </p>
-
-            <p className="mt-1 truncate text-sm font-extrabold tracking-tight text-[var(--text-primary)]">
-              {pin.fromPlace} → {pin.toPlace}
-            </p>
-
-            <div className="mt-1 flex items-center gap-2.5">
-              {fare && (
-                <span className="tabular-nums shrink-0 bg-gradient-to-r from-[#2563EB] to-[#64748B] bg-clip-text text-[12.5px] font-black text-transparent">
-                  {fare}
-                </span>
-              )}
-              <span className="truncate text-[11.5px] text-[var(--text-secondary)]">
+              </span>
+            ) : pin.landmark ? (
+              <span className="truncate text-[11px] font-medium text-[var(--text-secondary)]">
                 {pin.landmark}
               </span>
-            </div>
+            ) : null}
+
+            {walkMins !== null && (
+              <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-[var(--text-muted)] tabular-nums">
+                <Footprints className="h-3 w-3" />
+                <span>{walkMins} min</span>
+              </span>
+            )}
           </div>
+        </div>
+
+        {/* Right: distance top + circular chevron bottom */}
+        <div className="relative flex shrink-0 flex-col items-end justify-between self-stretch py-0.5">
+          <span className="tabular-nums text-[12px] font-semibold text-[var(--text-secondary)]">
+            {dist ?? ""}
+          </span>
+          <span className="mt-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/5 text-[var(--text-secondary)] dark:bg-white/10">
+            <ChevronRight className="h-4 w-4" />
+          </span>
         </div>
       </button>
     </div>
