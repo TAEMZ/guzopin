@@ -17,6 +17,11 @@ class PlaceAutocompleteField extends StatefulWidget {
   final String labelText;
   final String hintText;
   final bool isDense;
+  final InputDecoration? decoration;
+  final TextStyle? style;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final double? dropdownWidth;
   final ValueChanged<GeocodeResult>? onSelected;
 
   const PlaceAutocompleteField({
@@ -28,6 +33,11 @@ class PlaceAutocompleteField extends StatefulWidget {
     required this.labelText,
     required this.hintText,
     this.isDense = false,
+    this.decoration,
+    this.style,
+    this.textInputAction,
+    this.onSubmitted,
+    this.dropdownWidth,
     this.onSelected,
   });
 
@@ -37,6 +47,8 @@ class PlaceAutocompleteField extends StatefulWidget {
 
 class _PlaceAutocompleteFieldState extends State<PlaceAutocompleteField> {
   final FocusNode _focusNode = FocusNode();
+  final LayerLink _layerLink = LayerLink();
+  OverlayEntry? _overlayEntry;
   Timer? _debounce;
   List<GeocodeResult> _suggestions = const [];
   bool _suppressNext = false;
@@ -46,9 +58,9 @@ class _PlaceAutocompleteFieldState extends State<PlaceAutocompleteField> {
     super.initState();
     _focusNode.addListener(() {
       if (!_focusNode.hasFocus && mounted) {
-        Future.delayed(const Duration(milliseconds: 150), () {
+        Future.delayed(const Duration(milliseconds: 160), () {
           if (mounted && !_focusNode.hasFocus) {
-            setState(() => _suggestions = const []);
+            _setSuggestions(const []);
           }
         });
       }
@@ -57,9 +69,23 @@ class _PlaceAutocompleteFieldState extends State<PlaceAutocompleteField> {
 
   @override
   void dispose() {
+    _removeOverlay();
     _debounce?.cancel();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  void _removeOverlay() {
+    _overlayEntry?.remove();
+    _overlayEntry = null;
+  }
+
+  void _setSuggestions(List<GeocodeResult> next) {
+    _suggestions = next;
+    _removeOverlay();
+    if (next.isEmpty || !mounted) return;
+    _overlayEntry = _buildOverlayEntry();
+    Overlay.of(context, rootOverlay: true).insert(_overlayEntry!);
   }
 
   void _onChanged(String raw) {
@@ -70,7 +96,7 @@ class _PlaceAutocompleteFieldState extends State<PlaceAutocompleteField> {
     _debounce?.cancel();
     final q = raw.trim();
     if (q.length < 2) {
-      setState(() => _suggestions = const []);
+      _setSuggestions(const []);
       return;
     }
 
@@ -92,7 +118,7 @@ class _PlaceAutocompleteFieldState extends State<PlaceAutocompleteField> {
         .toList();
 
     if (localHubs.isNotEmpty) {
-      setState(() => _suggestions = localHubs.take(5).toList());
+      _setSuggestions(localHubs.take(5).toList());
     }
 
     _debounce = Timer(const Duration(milliseconds: 240), () async {
@@ -108,13 +134,15 @@ class _PlaceAutocompleteFieldState extends State<PlaceAutocompleteField> {
           final k = item.name.trim().toLowerCase();
           if (seen.add(k)) merged.add(item);
         }
-        setState(() => _suggestions = merged.take(5).toList());
+        _setSuggestions(merged.take(5).toList());
       } catch (_) {}
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
+  OverlayEntry _buildOverlayEntry() {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    final width = widget.dropdownWidth ?? renderBox?.size.width ?? 260;
+    final height = renderBox?.size.height ?? 44;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF19222D) : Colors.white;
     final borderColor =
@@ -124,102 +152,118 @@ class _PlaceAutocompleteFieldState extends State<PlaceAutocompleteField> {
     final mutedColor =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          controller: widget.controller,
-          focusNode: _focusNode,
-          onChanged: _onChanged,
-          decoration: InputDecoration(
-            labelText: widget.labelText,
-            hintText: widget.hintText,
-            isDense: widget.isDense,
+    return OverlayEntry(
+      builder: (_) => Positioned(
+        width: width,
+        child: CompositedTransformFollower(
+          link: _layerLink,
+          showWhenUnlinked: false,
+          offset: Offset(0, height + 6),
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              constraints: const BoxConstraints(maxHeight: 200),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: borderColor),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.18),
+                    blurRadius: 12,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                itemCount: _suggestions.length,
+                separatorBuilder: (_, __) =>
+                    Divider(height: 1, color: borderColor.withOpacity(0.6)),
+                itemBuilder: (_, idx) {
+                  final item = _suggestions[idx];
+                  return InkWell(
+                    onTap: () {
+                      _suppressNext = true;
+                      widget.controller.text = item.name;
+                      widget.controller.selection = TextSelection.collapsed(
+                        offset: item.name.length,
+                      );
+                      widget.onSelected?.call(item);
+                      _setSuggestions(const []);
+                      _focusNode.unfocus();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 16,
+                            color: Color(0xFF3B82F6),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: textColor,
+                                  ),
+                                ),
+                                Text(
+                                  item.displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: mutedColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
         ),
-        if (_suggestions.isNotEmpty)
-          Container(
-            margin: const EdgeInsets.only(top: 4),
-            constraints: const BoxConstraints(maxHeight: 170),
-            decoration: BoxDecoration(
-              color: cardBg,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: borderColor),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.12),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CompositedTransformTarget(
+      link: _layerLink,
+      child: TextField(
+        controller: widget.controller,
+        focusNode: _focusNode,
+        onChanged: _onChanged,
+        textInputAction: widget.textInputAction,
+        onSubmitted: widget.onSubmitted,
+        style: widget.style,
+        decoration: widget.decoration ??
+            InputDecoration(
+              labelText: widget.labelText,
+              hintText: widget.hintText,
+              isDense: widget.isDense,
             ),
-            child: ListView.separated(
-              shrinkWrap: true,
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              itemCount: _suggestions.length,
-              separatorBuilder: (_, __) =>
-                  Divider(height: 1, color: borderColor.withOpacity(0.6)),
-              itemBuilder: (_, idx) {
-                final item = _suggestions[idx];
-                return InkWell(
-                  onTap: () {
-                    _suppressNext = true;
-                    widget.controller.text = item.name;
-                    widget.controller.selection = TextSelection.collapsed(
-                      offset: item.name.length,
-                    );
-                    widget.onSelected?.call(item);
-                    setState(() => _suggestions = const []);
-                    _focusNode.unfocus();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 7,
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on_outlined,
-                          size: 16,
-                          color: Color(0xFF3B82F6),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: textColor,
-                                ),
-                              ),
-                              Text(
-                                item.displayName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: mutedColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-      ],
+      ),
     );
   }
 }

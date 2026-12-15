@@ -1476,8 +1476,14 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                               ),
                               const SizedBox(width: 6),
                               Expanded(
-                                child: TextField(
+                                child: PlaceAutocompleteField(
                                   controller: _fromCtrl,
+                                  apiClient: widget.apiClient,
+                                  activeCity: _activeCity,
+                                  lang: widget.lang,
+                                  labelText: '',
+                                  hintText: strings.fromHint,
+                                  dropdownWidth: 240,
                                   textInputAction: TextInputAction.next,
                                   style: TextStyle(
                                     fontSize: 13,
@@ -1516,10 +1522,17 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                               ),
                               const SizedBox(width: 6),
                               Expanded(
-                                child: TextField(
+                                child: PlaceAutocompleteField(
                                   controller: _toCtrl,
+                                  apiClient: widget.apiClient,
+                                  activeCity: _activeCity,
+                                  lang: widget.lang,
+                                  labelText: '',
+                                  hintText: strings.whereToPill,
+                                  dropdownWidth: 240,
                                   textInputAction: TextInputAction.search,
                                   onSubmitted: (_) => _refreshNearby(),
+                                  onSelected: (_) => _refreshNearby(),
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
