@@ -459,9 +459,15 @@ export type AiUiAction =
       name: string;
     };
 
+export interface AiToolTrace {
+  tool: string;
+  summary: string;
+}
+
 export interface AiAssistantResponse {
   reply: string;
   actions: AiUiAction[];
+  toolTrace?: AiToolTrace[];
   remaining: number;
   limit: number;
 }

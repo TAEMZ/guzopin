@@ -204,6 +204,11 @@ const TOOLS = [
   },
 ];
 
+export interface AiToolTrace {
+  tool: string;
+  summary: string;
+}
+
 export async function runAiAssistant(params: {
   ip: string;
   message: string;
@@ -216,6 +221,7 @@ export async function runAiAssistant(params: {
 }): Promise<{
   reply: string;
   actions: AiUiAction[];
+  toolTrace: AiToolTrace[];
   remaining: number;
   limit: number;
 }> {
@@ -232,6 +238,7 @@ export async function runAiAssistant(params: {
   const quota = await consumeDailyAiQuota(params.ip);
   const city = getCityByNameOrSlug(params.citySlug || "addis-ababa")!;
   const actions: AiUiAction[] = [];
+  const toolTrace: AiToolTrace[] = [];
 
   const systemPrompt = [
     `You are GuzoPin AI Navigator, a concise, helpful Ethiopian transit assistant.`,
@@ -242,11 +249,11 @@ export async function runAiAssistant(params: {
     params.viewer
       ? `Signed-in user: @${params.viewer.username}.`
       : `User is currently not signed in (if they want to create a pin, ask them to claim a @username first and call navigate_app("profile")).`,
-    `Rules:`,
+    `Strict Rules:`,
     `1. Use tools to search real routes (search_route), find nearest terminals (find_nearest_terminal), navigate screens (navigate_app), switch cities (switch_city), or create pins (create_pin).`,
-    `2. NEVER invent fake routes, fares, or terminal locations—only report what tools return.`,
-    `3. Before calling create_pin, make sure you have: fromPlace, toPlace, landmark, and transportType (and optionally fare in ETB). If any are missing, ask the user concisely!`,
-    `4. Keep answers short and clear.`,
+    `2. ZERO HALLUCINATION: Only mention routes, stops, landmarks, and fares that appear verbatim in tool results. NEVER invent connections (e.g. never say a Saris bus stops at 4 Kilo unless a tool returned that exact leg). If search_route finds 0 direct and 0 multi-leg routes, clearly say no registered route exists yet in GuzoPin and offer to pin it.`,
+    `3. FORMAT: NEVER use Markdown tables (| ... |). Keep answers very short and clean using bold labels and 2-5 short bullet or numbered lines.`,
+    `4. Before calling create_pin, make sure you have: fromPlace, toPlace, landmark, and transportType (and optionally fare in ETB). If any are missing, ask the user concisely.`,
   ].join("\n");
 
   const messages: Array<Record<string, unknown>> = [
@@ -499,6 +506,14 @@ export async function runAiAssistant(params: {
         };
       }
 
+      console.log(`[AI Tool] ${tc.function.name}`, JSON.stringify(args), "->", JSON.stringify(toolOutput).slice(0, 260));
+      toolTrace.push({
+        tool: tc.function.name,
+        summary: `${tc.function.name}(${Object.entries(args)
+          .map(([k, v]) => `${k}=${String(v)}`)
+          .join(", ")})`,
+      });
+
       messages.push({
         role: "tool",
         tool_call_id: tc.id,
@@ -514,6 +529,7 @@ export async function runAiAssistant(params: {
         ? "ጥያቄዎን ተከናውኗል።"
         : "Done! I updated the map for you."),
     actions,
+    toolTrace,
     remaining: quota.remaining,
     limit: quota.limit,
   };

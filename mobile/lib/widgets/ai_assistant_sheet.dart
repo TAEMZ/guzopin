@@ -28,10 +28,11 @@ class AiAssistantSheet extends StatefulWidget {
 
 class _AiAssistantSheetState extends State<AiAssistantSheet> {
   final TextEditingController _ctrl = TextEditingController();
-  final List<Map<String, String>> _messages = [];
+  final List<Map<String, dynamic>> _messages = [];
   bool _loading = false;
   int _remaining = 10;
   String? _error;
+  int? _expandedTraceIdx;
 
   @override
   void dispose() {
@@ -43,7 +44,13 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
     final q = (override ?? _ctrl.text).trim();
     if (q.isEmpty || _loading) return;
 
-    final history = List<Map<String, String>>.from(_messages);
+    final history = _messages
+        .map((m) => {
+              'role': m['role'] as String,
+              'content': m['content'] as String,
+            })
+        .toList();
+
     setState(() {
       _messages.add({'role': 'user', 'content': q});
       if (override == null) _ctrl.clear();
@@ -66,10 +73,19 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
       final actions = ((res['actions'] as List<dynamic>?) ?? const [])
           .whereType<Map<String, dynamic>>()
           .toList();
+      final trace = ((res['toolTrace'] as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((e) => e['summary'] as String? ?? '')
+          .where((s) => s.isNotEmpty)
+          .toList();
 
       setState(() {
         _remaining = rem;
-        _messages.add({'role': 'assistant', 'content': reply});
+        _messages.add({
+          'role': 'assistant',
+          'content': reply,
+          'trace': trace,
+        });
       });
       if (actions.isNotEmpty) {
         widget.onExecuteActions(actions);
@@ -82,6 +98,169 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
     }
   }
 
+  List<InlineSpan> _parseBoldSpans(
+    String text,
+    Color textColor,
+    Color accentColor,
+  ) {
+    final spans = <InlineSpan>[];
+    final parts = text.split('**');
+    for (var i = 0; i < parts.length; i++) {
+      final part = parts[i];
+      if (part.isEmpty) continue;
+      final isBold = i % 2 == 1;
+      final isRoute = part.contains('→') || part.contains('->');
+      spans.add(
+        TextSpan(
+          text: part,
+          style: TextStyle(
+            fontSize: 12.5,
+            height: 1.4,
+            fontWeight: isBold ? FontWeight.w800 : FontWeight.w400,
+            color: (isBold && isRoute) ? accentColor : textColor,
+          ),
+        ),
+      );
+    }
+    return spans;
+  }
+
+  Widget _buildFormattedReply(
+    String raw,
+    Color textColor,
+    Color accentColor,
+  ) {
+    final lines = raw
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty && !RegExp(r'^\|[\s\-:|]+\|$').hasMatch(l))
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: lines.map((line) {
+        if (line.startsWith('|') && line.endsWith('|')) {
+          final cells = line
+              .substring(1, line.length - 1)
+              .split('|')
+              .map((c) => c.trim())
+              .where((c) => c.isNotEmpty)
+              .join(' • ');
+          return Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: accentColor.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: accentColor.withOpacity(0.25)),
+            ),
+            child: RichText(
+              text: TextSpan(
+                children: _parseBoldSpans(cells, textColor, accentColor),
+              ),
+            ),
+          );
+        }
+
+        final numMatch = RegExp(r'^(\d+)\.\s+(.*)$').firstMatch(line);
+        if (numMatch != null) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 5),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 18,
+                  height: 18,
+                  margin: const EdgeInsets.only(top: 1, right: 7),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: accentColor.withOpacity(0.18),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    numMatch.group(1)!,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: accentColor,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: RichText(
+                    text: TextSpan(
+                      children: _parseBoldSpans(
+                        numMatch.group(2)!,
+                        textColor,
+                        accentColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final bulletMatch = RegExp(r'^[-•*]\s+(.*)$').firstMatch(line);
+        if (bulletMatch != null) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 5),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  margin: const EdgeInsets.only(top: 6, right: 8),
+                  decoration: BoxDecoration(
+                    color: accentColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                Expanded(
+                  child: RichText(
+                    text: TextSpan(
+                      children: _parseBoldSpans(
+                        bulletMatch.group(1)!,
+                        textColor,
+                        accentColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        if (line.startsWith('#')) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              line.replaceFirst(RegExp(r'^#+\s*'), '').replaceAll('**', ''),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: accentColor,
+              ),
+            ),
+          );
+        }
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 5),
+          child: RichText(
+            text: TextSpan(
+              children: _parseBoldSpans(line, textColor, accentColor),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -89,6 +268,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
     final cardBg = isDark ? const Color(0xFF19222D) : const Color(0xFFF8FAFC);
     final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
     final muted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final accent = isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
 
     final quickPrompts = widget.lang == AppLang.am
         ? const [
@@ -205,37 +385,106 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                       ],
                     ),
                   ),
-                ..._messages.map((m) {
+                ..._messages.asMap().entries.map((entry) {
+                  final idx = entry.key;
+                  final m = entry.value;
                   final isUser = m['role'] == 'user';
-                  return Align(
-                    alignment:
-                        isUser ? Alignment.centerRight : Alignment.centerLeft,
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
-                      ),
-                      constraints: BoxConstraints(
-                        maxWidth: MediaQuery.of(context).size.width * 0.78,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isUser ? const Color(0xFF2563EB) : cardBg,
-                        borderRadius: BorderRadius.circular(12),
-                        border: isUser
-                            ? null
-                            : Border.all(
-                                color: Theme.of(context).dividerColor,
+                  final trace = (m['trace'] as List<String>?) ?? const [];
+                  return Column(
+                    crossAxisAlignment: isUser
+                        ? CrossAxisAlignment.end
+                        : CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.of(context).size.width * 0.82,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isUser ? const Color(0xFF2563EB) : cardBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: isUser
+                              ? null
+                              : Border.all(
+                                  color: Theme.of(context).dividerColor,
+                                ),
+                        ),
+                        child: isUser
+                            ? Text(
+                                m['content'] as String? ?? '',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : _buildFormattedReply(
+                                m['content'] as String? ?? '',
+                                textColor,
+                                accent,
                               ),
                       ),
-                      child: Text(
-                        m['content'] ?? '',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: isUser ? Colors.white : textColor,
+                      if (!isUser && trace.isNotEmpty) ...[
+                        InkWell(
+                          onTap: () => setState(() {
+                            _expandedTraceIdx =
+                                _expandedTraceIdx == idx ? null : idx;
+                          }),
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cardBg,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: Theme.of(context).dividerColor,
+                              ),
+                            ),
+                            child: Text(
+                              'DB tools (${trace.length})',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: accent,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                        if (_expandedTraceIdx == idx)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: cardBg,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: Theme.of(context).dividerColor,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: trace
+                                  .map(
+                                    (t) => Text(
+                                      '• $t',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: muted,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ),
+                      ] else
+                        const SizedBox(height: 6),
+                    ],
                   );
                 }),
                 if (_loading)
@@ -244,7 +493,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                     child: Text(
                       widget.lang == AppLang.am
                           ? 'በመፈለግ ላይ...'
-                          : 'Thinking...',
+                          : 'Checking GuzoPin pins...',
                       style: TextStyle(fontSize: 12, color: muted),
                     ),
                   ),
