@@ -778,7 +778,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                                     children: [
                                       Text(
                                         isSignedIn
-                                            ? displayHandle
+                                            ? (displayHandle ?? strings.claimUser)
                                             : strings.claimUser,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
