@@ -1555,9 +1555,15 @@ export function GuzoPinApp() {
             onClick={() => setAiOpen(true)}
             title="AI Navigator"
             aria-label="AI Navigator"
-            className="group relative inline-flex items-center gap-1.5 overflow-hidden rounded-xl border border-[#38BDF8]/40 bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#0F172A] px-3 py-1.5 text-xs font-extrabold text-white shadow-[0_4px_16px_rgba(14,165,233,0.28)] transition hover:border-[#38BDF8] hover:shadow-[0_6px_22px_rgba(14,165,233,0.42)]"
+            className="gp-ai-trigger"
           >
-            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-[#10B981] to-[#0EA5E9]">
+            <span
+              style={{
+                background:
+                  "linear-gradient(135deg, var(--enamel-pine), var(--enamel-glaze))",
+              }}
+              className="flex h-5 w-5 items-center justify-center rounded-md"
+            >
               <Sparkles className="h-3 w-3 text-white" />
             </span>
             <span className="hidden sm:inline tracking-tight">AI Guide</span>

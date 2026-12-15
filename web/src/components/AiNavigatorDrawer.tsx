@@ -47,11 +47,8 @@ function renderInlineFormatted(text: string): ReactNode[] {
       return (
         <strong
           key={idx}
-          className={
-            isRoute
-              ? "font-bold text-[#38BDF8]"
-              : "font-bold text-[var(--text-primary)]"
-          }
+          style={isRoute ? { color: "var(--enamel-sky)" } : undefined}
+          className="font-bold"
         >
           {inner}
         </strong>
@@ -82,7 +79,11 @@ function FormattedAiReply({ text }: { text: string }) {
           return (
             <div
               key={idx}
-              className="rounded-lg border border-[#0EA5E9]/25 bg-[#0EA5E9]/10 px-2.5 py-1.5 text-[11.5px]"
+              style={{
+                borderColor: "rgba(44, 125, 160, 0.35)",
+                background: "rgba(44, 125, 160, 0.1)",
+              }}
+              className="rounded-lg border px-2.5 py-1.5 text-[11.5px]"
             >
               {renderInlineFormatted(cells.join(" • "))}
             </div>
@@ -93,9 +94,7 @@ function FormattedAiReply({ text }: { text: string }) {
         if (numMatch) {
           return (
             <div key={idx} className="flex items-start gap-2">
-              <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0EA5E9]/30 to-[#2563EB]/30 text-[10px] font-extrabold text-[#38BDF8]">
-                {numMatch[1]}
-              </span>
+              <span className="gp-ai-step">{numMatch[1]}</span>
               <span className="flex-1">{renderInlineFormatted(numMatch[2])}</span>
             </div>
           );
@@ -105,7 +104,10 @@ function FormattedAiReply({ text }: { text: string }) {
         if (bulletMatch) {
           return (
             <div key={idx} className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#10B981]" />
+              <span
+                style={{ backgroundColor: "var(--enamel-pine)" }}
+                className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
+              />
               <span className="flex-1">
                 {renderInlineFormatted(bulletMatch[1])}
               </span>
@@ -118,7 +120,8 @@ function FormattedAiReply({ text }: { text: string }) {
           return (
             <div
               key={idx}
-              className="pt-0.5 text-[12.5px] font-extrabold text-[#38BDF8]"
+              style={{ color: "var(--enamel-sky)" }}
+              className="pt-0.5 text-[12.5px] font-extrabold"
             >
               {clean.replace(/\*\*/g, "")}
             </div>
@@ -212,7 +215,6 @@ export function AiNavigatorDrawer({
         },
       ]);
 
-      // Only non-map navigation actions run automatically; map actions use the colorful "Check on map" button!
       const autoNavActions = returnedActions.filter(
         (a) => a.type === "open_screen" || a.type === "switch_city"
       );
@@ -238,13 +240,18 @@ export function AiNavigatorDrawer({
       role="dialog"
       aria-modal="true"
       aria-label="GuzoPin AI Navigator"
-      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex justify-end bg-black/45"
     >
       <div className="flex h-full w-full max-w-md flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl">
-        {/* Transit-dispatch header */}
-        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#0F172A] px-4 py-3 text-white">
+        <div className="gp-dispatch-header">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#0EA5E9] via-[#2563EB] to-[#10B981] shadow-md">
+            <div
+              style={{
+                background:
+                  "linear-gradient(135deg, var(--enamel-pine), var(--enamel-glaze))",
+              }}
+              className="flex h-8 w-8 items-center justify-center rounded-xl shadow-md"
+            >
               <Sparkles className="h-4 w-4 text-white" />
             </div>
             <div>
@@ -253,7 +260,10 @@ export function AiNavigatorDrawer({
               </h2>
               <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-300">
                 <span>{city.name}</span>
-                <span className="rounded-full bg-white/10 px-1.5 py-0.5 font-semibold text-[#38BDF8]">
+                <span
+                  style={{ color: "var(--enamel-sky)" }}
+                  className="rounded-full bg-white/10 px-1.5 py-0.5 font-semibold"
+                >
                   {remaining}/10 {lang === "am" ? "ዛሬ" : "left"}
                 </span>
               </div>
@@ -270,7 +280,14 @@ export function AiNavigatorDrawer({
 
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
           {messages.length === 0 && (
-            <div className="rounded-2xl border border-[#0EA5E9]/25 bg-gradient-to-br from-[#0EA5E9]/10 via-[var(--bg-card)] to-[#10B981]/10 p-4">
+            <div
+              style={{
+                borderColor: "rgba(44, 125, 160, 0.3)",
+                background:
+                  "linear-gradient(135deg, rgba(44,125,160,0.08), rgba(31,111,80,0.08))",
+              }}
+              className="rounded-2xl border p-4"
+            >
               <p className="text-xs font-semibold leading-relaxed text-[var(--text-primary)]">
                 {lang === "am"
                   ? "መንገድ መፈለግ፣ ተርሚናል ማግኘት፣ ፒን መለጠፍ ወይም መተግበሪያውን መምራት እችላለሁ።"
@@ -282,7 +299,11 @@ export function AiNavigatorDrawer({
                     key={p}
                     type="button"
                     onClick={() => void handleSend(p)}
-                    className="rounded-xl border border-[#0EA5E9]/35 bg-[var(--bg-card)] px-2.5 py-1.5 text-[11px] font-semibold text-[#0EA5E9] transition hover:bg-[#0EA5E9]/15"
+                    style={{
+                      borderColor: "rgba(44, 125, 160, 0.4)",
+                      color: "var(--enamel-glaze)",
+                    }}
+                    className="rounded-xl border bg-[var(--bg-card)] px-2.5 py-1.5 text-[11px] font-semibold"
                   >
                     {p}
                   </button>
@@ -306,9 +327,17 @@ export function AiNavigatorDrawer({
                 }`}
               >
                 <div
+                  style={
+                    m.role === "user"
+                      ? {
+                          background:
+                            "linear-gradient(135deg, var(--enamel-cobalt), var(--enamel-glaze))",
+                        }
+                      : undefined
+                  }
                   className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 shadow-sm ${
                     m.role === "user"
-                      ? "rounded-br-sm bg-gradient-to-r from-[#2563EB] to-[#0EA5E9] text-xs font-medium text-white"
+                      ? "rounded-br-sm text-xs font-medium text-white"
                       : "rounded-bl-sm border border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)]"
                   }`}
                 >
@@ -318,7 +347,6 @@ export function AiNavigatorDrawer({
                     <FormattedAiReply text={m.content} />
                   )}
 
-                  {/* Colorful "Check on map" CTA buttons inside AI reply */}
                   {m.role === "assistant" && mapActions.length > 0 && (
                     <div className="mt-2.5 flex flex-wrap gap-2 border-t border-[var(--border-hairline)] pt-2">
                       {mapActions.map((act, aIdx) => (
@@ -326,7 +354,7 @@ export function AiNavigatorDrawer({
                           key={aIdx}
                           type="button"
                           onClick={() => onExecuteActions([act])}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#10B981] via-[#0EA5E9] to-[#2563EB] px-3 py-1.5 text-[11px] font-extrabold text-white shadow-md transition hover:brightness-110"
+                          className="gp-ai-cta"
                         >
                           {act.type === "show_route" ? (
                             <>
@@ -367,9 +395,12 @@ export function AiNavigatorDrawer({
                             expandedTraceIdx === idx ? null : idx
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-muted)] hover:text-[#38BDF8]"
+                        className="gp-ai-trace-btn"
                       >
-                        <Database className="h-2.5 w-2.5 text-[#0EA5E9]" />
+                        <Database
+                          style={{ color: "var(--enamel-glaze)" }}
+                          className="h-2.5 w-2.5"
+                        />
                         {m.toolTrace.length}{" "}
                         {m.toolTrace.length === 1 ? "DB tool" : "DB tools"} used
                       </button>
@@ -389,15 +420,31 @@ export function AiNavigatorDrawer({
           })}
 
           {loading && (
-            <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#0EA5E9]/25 bg-[#0EA5E9]/10 px-3 py-1.5 text-xs font-semibold text-[#38BDF8]">
-              <Sparkles className="h-3.5 w-3.5 animate-pulse" />
+            <div
+              style={{
+                borderColor: "rgba(44, 125, 160, 0.3)",
+                background: "rgba(44, 125, 160, 0.1)",
+                color: "var(--enamel-sky)",
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
               {lang === "am" ? "በመፈለግ ላይ..." : "Checking GuzoPin pins..."}
             </div>
           )}
 
           {error && (
-            <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-[var(--text-primary)]">
-              <div className="flex items-center gap-1.5 font-bold text-amber-500">
+            <div
+              style={{
+                borderColor: "rgba(196, 83, 45, 0.4)",
+                background: "rgba(196, 83, 45, 0.1)",
+              }}
+              className="rounded-xl border p-3 text-xs text-[var(--text-primary)]"
+            >
+              <div
+                style={{ color: "var(--enamel-terracotta)" }}
+                className="flex items-center gap-1.5 font-bold"
+              >
                 <Lock className="h-3.5 w-3.5" />
                 {error}
               </div>
@@ -408,7 +455,8 @@ export function AiNavigatorDrawer({
                     onClose();
                     onOpenAuth();
                   }}
-                  className="mt-2 rounded-lg bg-[#2563EB] px-3 py-1.5 text-[11px] font-bold text-white"
+                  style={{ backgroundColor: "var(--enamel-cobalt)" }}
+                  className="mt-2 rounded-lg px-3 py-1.5 text-[11px] font-bold text-white"
                 >
                   {lang === "am" ? "ይግቡ" : "Sign in"}
                 </button>
@@ -420,7 +468,7 @@ export function AiNavigatorDrawer({
                     onClose();
                     onStartProCheckout();
                   }}
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#D97706] px-3 py-1.5 text-[11px] font-extrabold text-white"
+                  className="gp-ai-pro-btn"
                 >
                   <Crown className="h-3.5 w-3.5" />
                   {lang === "am" ? "ወደ Pro ያሳድጉ" : "Upgrade to 1-Year Pro"}
@@ -446,12 +494,16 @@ export function AiNavigatorDrawer({
                 ? "ለምሳሌ፡ ከቦሌ ወደ መገናኛ..."
                 : "Ask anything (e.g. Stadium to Megenagna)..."
             }
-            className="flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[#0EA5E9] focus:outline-none"
+            className="flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none"
           />
           <button
             type="submit"
             disabled={loading || !input.trim() || remaining <= 0}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-r from-[#2563EB] to-[#0EA5E9] text-white shadow-sm hover:opacity-90 disabled:opacity-50"
+            style={{
+              background:
+                "linear-gradient(135deg, var(--enamel-cobalt), var(--enamel-glaze))",
+            }}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-white disabled:opacity-50"
           >
             <Send className="h-4 w-4" />
           </button>

@@ -338,10 +338,16 @@ export function ChatDrawer({
     >
       <div className="flex h-full w-full max-w-md flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl">
         {/* Transit-dispatch Slack-inspired Header */}
-        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#0F172A] px-4 py-3 text-white">
+        <div className="gp-dispatch-header">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#0EA5E9] to-[#2563EB] shadow-sm">
+              <span
+                style={{
+                  background:
+                    "linear-gradient(135deg, var(--enamel-pine), var(--enamel-glaze))",
+                }}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg shadow-sm"
+              >
                 <Hash className="h-3.5 w-3.5 text-white" />
               </span>
               <h2 className="truncate text-sm font-extrabold tracking-tight">
