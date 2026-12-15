@@ -789,7 +789,7 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                               try {
                                 await widget.apiClient!.deletePin(pin.id);
                                 if (!mounted) return;
-                                widget.onPinDeleted?.(pin.id);
+                                widget.onPinDeleted?.call(pin.id);
                                 Navigator.of(context).pop();
                               } catch (e) {
                                 if (!mounted) return;
@@ -817,9 +817,9 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
+                      color: Theme.of(context).colorScheme.surface,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: theme.dividerColor),
+                      border: Border.all(color: Theme.of(context).dividerColor),
                     ),
                     child: Column(
                       children: [
@@ -934,7 +934,7 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                                         );
                                         if (!mounted) return;
                                         setState(() => _editingPin = false);
-                                        widget.onPinUpdated?.(updated);
+                                        widget.onPinUpdated?.call(updated);
                                       } catch (e) {
                                         if (!mounted) return;
                                         ScaffoldMessenger.of(context)
