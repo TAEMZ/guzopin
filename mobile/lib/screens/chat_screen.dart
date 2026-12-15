@@ -1336,12 +1336,6 @@ class _ChatBubble extends StatelessWidget {
                 ),
             ],
           ),
-            style: TextStyle(
-              fontSize: 11,
-              color: mutedColor,
-              fontFeatures: GuzoPinTheme.tabularNums,
-            ),
-          ),
         ],
       ),
     );
