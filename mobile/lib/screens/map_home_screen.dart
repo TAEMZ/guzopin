@@ -18,6 +18,7 @@ import '../theme/guzopin_theme.dart';
 import '../utils/ethiopian_calendar.dart';
 import '../widgets/feature_tour_overlay.dart';
 import '../widgets/pin_detail_sheet.dart';
+import '../widgets/place_autocomplete_field.dart';
 import '../widgets/profile_onboarding_dialog.dart';
 import '../widgets/quick_post_sheet.dart';
 import '../widgets/route_connector.dart';
