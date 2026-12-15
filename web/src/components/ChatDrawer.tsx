@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeft,
   Hash,
   ImagePlus,
   Lock,
   MapPin,
+  MessageSquare,
   Navigation,
   Paperclip,
   RefreshCw,
@@ -142,6 +144,8 @@ export function ChatDrawer({
 
   // Slack + Telegram composer attachments & reply
   const [replyTo, setReplyTo] = useState<ChatReplySnippet | null>(null);
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
   const [compressingImg, setCompressingImg] = useState(false);
   const [sharedLocation, setSharedLocation] =
@@ -153,6 +157,38 @@ export function ChatDrawer({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const msgRefs = useRef<Record<string, HTMLLIElement | null>>({});
+
+  const repliesByParentId = useMemo(() => {
+    const map = new Map<string, ChatMessageDTO[]>();
+    for (const m of messages) {
+      const pid = m.replyTo?.id;
+      if (!pid) continue;
+      const list = map.get(pid);
+      if (list) list.push(m);
+      else map.set(pid, [m]);
+    }
+    return map;
+  }, [messages]);
+
+  const activeThreadRoot = useMemo(
+    () => (activeThreadId ? messages.find((m) => m.id === activeThreadId) ?? null : null),
+    [activeThreadId, messages]
+  );
+
+  const jumpToMessage = useCallback((targetId: string) => {
+    setActiveThreadId(null);
+    requestAnimationFrame(() => {
+      const el = msgRefs.current[targetId];
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        setHighlightedId(targetId);
+        window.setTimeout(() => {
+          setHighlightedId((curr) => (curr === targetId ? null : curr));
+        }, 1800);
+      }
+    });
+  }, []);
 
   const cityName = lang === "am" ? city.nameAm : city.name;
 
@@ -293,8 +329,9 @@ export function ChatDrawer({
     setSending(true);
     setError(null);
     try {
+      const effectiveReplyToId = activeThreadRoot?.id ?? replyTo?.id ?? null;
       const res = await postChatMessage(city.slug, text, token, {
-        replyToId: replyTo?.id ?? null,
+        replyToId: effectiveReplyToId,
         imageDataUrl: imageDataUrl ?? null,
         mentions: foundMentions,
         sharedLocation: sharedLocation ?? null,
@@ -302,7 +339,9 @@ export function ChatDrawer({
       });
       setMessages((curr) => [...curr, res.message]);
       setDraft("");
-      setReplyTo(null);
+      if (!activeThreadRoot) {
+        setReplyTo(null);
+      }
       setImageDataUrl(null);
       setSharedLocation(null);
       setSharedPin(null);
@@ -341,21 +380,36 @@ export function ChatDrawer({
         <div className="gp-dispatch-header">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span
-                style={{
-                  background:
-                    "linear-gradient(135deg, var(--enamel-pine), var(--enamel-glaze))",
-                }}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg shadow-sm"
-              >
-                <Hash className="h-3.5 w-3.5 text-white" />
-              </span>
+              {activeThreadRoot ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveThreadId(null)}
+                  aria-label="Back to chat"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                </button>
+              ) : (
+                <span
+                  style={{
+                    background:
+                      "linear-gradient(135deg, var(--enamel-pine), var(--enamel-glaze))",
+                  }}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg shadow-sm"
+                >
+                  <Hash className="h-3.5 w-3.5 text-white" />
+                </span>
+              )}
               <h2 className="truncate text-sm font-extrabold tracking-tight">
-                {cityName}
+                {activeThreadRoot
+                  ? `Thread · @${activeThreadRoot.authorUsername}`
+                  : cityName}
               </h2>
             </div>
             <p className="mt-0.5 truncate text-[11px] text-slate-300">
-              {t.chatTtlNote}
+              {activeThreadRoot
+                ? `${(repliesByParentId.get(activeThreadRoot.id) ?? []).length} replies · Replying directly to this thread`
+                : t.chatTtlNote}
             </p>
           </div>
 
@@ -404,16 +458,47 @@ export function ChatDrawer({
             </div>
           ) : (
             <ul className="space-y-2.5 px-3 py-3">
-              {messages.map((msg) => {
+              {activeThreadRoot && (
+                <li className="mb-1 flex items-center justify-between rounded-xl border border-[#C4532D]/30 bg-[#C4532D]/10 px-3 py-1.5 text-[11px] font-bold text-[#C4532D]">
+                  <span>Thread root</span>
+                  <button
+                    type="button"
+                    onClick={() => jumpToMessage(activeThreadRoot.id)}
+                    className="underline hover:opacity-80"
+                  >
+                    Jump in main chat
+                  </button>
+                </li>
+              )}
+              {(activeThreadRoot
+                ? [
+                    activeThreadRoot,
+                    ...(repliesByParentId.get(activeThreadRoot.id) ?? []),
+                  ]
+                : messages
+              ).map((msg) => {
                 const isMe =
                   currentUsername &&
                   msg.authorUsername.toLowerCase() ===
                     currentUsername.toLowerCase();
+                const isReply = Boolean(msg.replyTo);
+                const threadReplies = repliesByParentId.get(msg.id) ?? [];
+                const isHighlighted = highlightedId === msg.id;
+                const cardClass = isReply
+                  ? "gp-chat-thread-card"
+                  : isMe
+                    ? "gp-chat-bubble-me"
+                    : "gp-chat-bubble";
                 const initial = (msg.authorUsername.charAt(0) || "G").toUpperCase();
                 return (
                   <li
                     key={msg.id}
-                    className="gp-porcelain-card group flex items-start gap-3 px-3.5 py-2.5 transition-colors"
+                    ref={(el) => {
+                      if (!activeThreadRoot) {
+                        msgRefs.current[msg.id] = el;
+                      }
+                    }}
+                    className={`${cardClass} ${isHighlighted ? "gp-chat-highlight" : ""} group flex items-start gap-3 px-3.5 py-2.5`}
                   >
                     <button
                       type="button"
@@ -426,7 +511,7 @@ export function ChatDrawer({
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
-                        <div className="flex min-w-0 items-baseline gap-2">
+                        <div className="flex min-w-0 items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => onInspectUser?.(msg.authorUsername)}
@@ -435,6 +520,11 @@ export function ChatDrawer({
                             @{msg.authorUsername}
                             {isMe ? " (you)" : ""}
                           </button>
+                          {isReply && (
+                            <span className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider bg-[#C4532D]/15 text-[#C4532D]">
+                              Thread
+                            </span>
+                          )}
                           <span className="tabular-nums shrink-0 text-[10.5px] text-[var(--text-muted)]">
                             {formatPinTimestamp(msg.createdAt, lang, useEthCalendar)}
                           </span>
@@ -468,19 +558,24 @@ export function ChatDrawer({
                         )}
                       </div>
 
-                      {/* Quoted reply bar */}
-                      {msg.replyTo && (
-                        <div className="gp-swiss-trace">
-                          <div
-                            style={{ color: "var(--enamel-glaze)" }}
-                            className="text-[11px] font-bold"
-                          >
-                            ↳ @{msg.replyTo.username}
+                      {/* Clickable quoted reply bar -> jumps to parent or opens thread */}
+                      {msg.replyTo && !activeThreadRoot && (
+                        <button
+                          type="button"
+                          onClick={() => jumpToMessage(msg.replyTo!.id)}
+                          title="Jump to original message"
+                          className="gp-chat-reply-quote"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-[#C4532D]">
+                            <span>↳ @{msg.replyTo.username}</span>
+                            <span className="text-[10px] font-semibold opacity-80">
+                              Jump to message ↗
+                            </span>
                           </div>
                           <div className="truncate text-[11.5px] text-[var(--text-secondary)]">
                             {msg.replyTo.text}
                           </div>
-                        </div>
+                        </button>
                       )}
 
                       {/* Message text */}
@@ -582,6 +677,22 @@ export function ChatDrawer({
                         <div className="mt-1.5 break-words rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)]">
                           {msg.pinSummary}
                         </div>
+                      )}
+
+                      {/* Slack-style clickable thread pill */}
+                      {!activeThreadRoot && threadReplies.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveThreadId(msg.id)}
+                          className="gp-thread-pill"
+                        >
+                          <MessageSquare className="h-3 w-3" />
+                          <span>
+                            {threadReplies.length}{" "}
+                            {threadReplies.length === 1 ? "reply" : "replies"} ·
+                            Follow thread ›
+                          </span>
+                        </button>
                       )}
                     </div>
                   </li>

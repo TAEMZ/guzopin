@@ -284,6 +284,89 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* City Chat: distinct Normal vs Own vs Thread Reply cards */
+.gp-chat-bubble {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 4px 16px 16px 16px;
+  transition: border-color 150ms ease, box-shadow 180ms ease;
+}
+
+.gp-chat-bubble-me {
+  background: rgba(44, 125, 160, 0.1);
+  border: 1px solid rgba(44, 125, 160, 0.34);
+  border-radius: 16px 4px 16px 16px;
+  transition: border-color 150ms ease, box-shadow 180ms ease;
+}
+
+[data-theme="dark"] .gp-chat-bubble-me {
+  background: rgba(44, 125, 160, 0.2);
+  border-color: rgba(98, 182, 203, 0.36);
+}
+
+.gp-chat-thread-card {
+  margin-left: 14px;
+  background: rgba(196, 83, 45, 0.07);
+  border: 1px solid rgba(196, 83, 45, 0.26);
+  border-left: 3.5px solid var(--enamel-terracotta);
+  border-radius: 6px 14px 14px 6px;
+  transition: border-color 150ms ease, box-shadow 180ms ease;
+}
+
+[data-theme="dark"] .gp-chat-thread-card {
+  background: rgba(196, 83, 45, 0.15);
+  border-color: rgba(196, 83, 45, 0.38);
+  border-left-color: #e06d44;
+}
+
+.gp-chat-reply-quote {
+  margin-top: 6px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(196, 83, 45, 0.24);
+  border-left: 3px solid var(--enamel-terracotta);
+  background: rgba(196, 83, 45, 0.08);
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.gp-chat-reply-quote:hover {
+  background: rgba(196, 83, 45, 0.14);
+  border-color: rgba(196, 83, 45, 0.45);
+}
+
+.gp-thread-pill {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--enamel-terracotta);
+  background: rgba(196, 83, 45, 0.1);
+  border: 1px solid rgba(196, 83, 45, 0.28);
+  cursor: pointer;
+  transition: background 120ms ease, transform 120ms ease;
+}
+
+[data-theme="dark"] .gp-thread-pill {
+  color: #f49b7a;
+  background: rgba(196, 83, 45, 0.2);
+  border-color: rgba(244, 155, 122, 0.35);
+}
+
+.gp-thread-pill:hover {
+  background: rgba(196, 83, 45, 0.18);
+}
+
+.gp-chat-highlight {
+  box-shadow: 0 0 0 2.5px var(--enamel-terracotta), 0 8px 22px rgba(196, 83, 45, 0.22);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gp-ai-trigger,
   .gp-ai-cta,

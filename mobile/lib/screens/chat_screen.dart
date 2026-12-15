@@ -49,10 +49,12 @@ class _ChatScreenState extends State<ChatScreen> {
   static const Color _skyBlue = Color(0xFF62B6CB);
   static const Color _brightBlue = Color(0xFF2C7DA0);
   static const Color _deepBlue = Color(0xFF1B4965);
+  static const Color _terracotta = Color(0xFFC4532D);
 
   final TextEditingController _msgCtrl = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final ImagePicker _imagePicker = ImagePicker();
+  final Map<String, GlobalKey> _msgKeys = {};
 
   List<ChatMessageModel> _messages = const [];
   ChatAccessInfo? _chatAccess;
@@ -62,6 +64,8 @@ class _ChatScreenState extends State<ChatScreen> {
   String? _error;
 
   ChatMessageModel? _replyingTo;
+  String? _activeThreadId;
+  String? _highlightedId;
   String? _attachedImageDataUrl;
   ChatSharedLocation? _attachedLocation;
   PinModel? _attachedPin;
@@ -82,6 +86,39 @@ class _ChatScreenState extends State<ChatScreen> {
     _msgCtrl.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Map<String, List<ChatMessageModel>> _groupRepliesByParent() {
+    final map = <String, List<ChatMessageModel>>{};
+    for (final m in _messages) {
+      final pid = m.replyTo?.id;
+      if (pid == null || pid.isEmpty) continue;
+      map.putIfAbsent(pid, () => []).add(m);
+    }
+    return map;
+  }
+
+  void _jumpToMessage(String targetId) {
+    setState(() {
+      _activeThreadId = null;
+      _highlightedId = targetId;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _msgKeys[targetId]?.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOut,
+          alignment: 0.4,
+        );
+      }
+      Future.delayed(const Duration(milliseconds: 1800), () {
+        if (mounted && _highlightedId == targetId) {
+          setState(() => _highlightedId = null);
+        }
+      });
+    });
   }
 
   void _scrollToBottom({bool animated = true}) {
@@ -328,7 +365,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     ? 'Shared location: ${_attachedLocation!.label}'
                     : 'Shared photo'),
         sharedPinId: _attachedPin?.id,
-        replyToId: _replyingTo?.id,
+        replyToId: _activeThreadId ?? _replyingTo?.id,
         imageDataUrl: _attachedImageDataUrl,
         mentions: parsedMentions.isNotEmpty ? parsedMentions.toList() : null,
         sharedLocation: _attachedLocation,
@@ -338,7 +375,9 @@ class _ChatScreenState extends State<ChatScreen> {
         _selectedMentions.clear();
         setState(() {
           _messages = [..._messages, created];
-          _replyingTo = null;
+          if (_activeThreadId == null) {
+            _replyingTo = null;
+          }
           _attachedImageDataUrl = null;
           _attachedLocation = null;
           _attachedPin = null;
@@ -421,18 +460,42 @@ class _ChatScreenState extends State<ChatScreen> {
     final textColor = isDark ? GuzoPinColors.nightText : GuzoPinColors.asphaltInk;
     final mutedColor = isDark ? GuzoPinColors.nightMuted : GuzoPinColors.mutedInk;
     final isLocked = _chatAccess != null && !_chatAccess!.unlocked;
+    final currentUsername = widget.apiClient.cache.getAuthCredentials().username;
+    final repliesByParent = _groupRepliesByParent();
+    ChatMessageModel? activeThreadRoot;
+    if (_activeThreadId != null) {
+      for (final m in _messages) {
+        if (m.id == _activeThreadId) {
+          activeThreadRoot = m;
+          break;
+        }
+      }
+    }
+    final displayMessages = activeThreadRoot != null
+        ? [activeThreadRoot, ...(repliesByParent[activeThreadRoot.id] ?? const <ChatMessageModel>[])]
+        : _messages;
 
     return Scaffold(
       appBar: AppBar(
+        leading: activeThreadRoot != null
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => setState(() => _activeThreadId = null),
+              )
+            : null,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${widget.city.localizedName(widget.lang)} · ${strings.communityChat}',
+              activeThreadRoot != null
+                  ? 'Thread · @${activeThreadRoot.authorUsername}'
+                  : '${widget.city.localizedName(widget.lang)} · ${strings.communityChat}',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             Text(
-              widget.city.region,
+              activeThreadRoot != null
+                  ? '${(repliesByParent[activeThreadRoot.id] ?? const []).length} replies · Replying in thread'
+                  : widget.city.region,
               style: TextStyle(fontSize: 11, color: mutedColor),
             ),
           ],
@@ -489,11 +552,20 @@ class _ChatScreenState extends State<ChatScreen> {
                         : ListView.separated(
                             controller: _scrollController,
                             padding: const EdgeInsets.all(14),
-                            itemCount: _messages.length,
+                            itemCount: displayMessages.length,
                             separatorBuilder: (_, __) =>
                                 const SizedBox(height: 8),
                             itemBuilder: (context, index) {
-                              final msg = _messages[index];
+                              final msg = displayMessages[index];
+                              final isMe = currentUsername != null &&
+                                  msg.authorUsername.toLowerCase() ==
+                                      currentUsername.toLowerCase();
+                              final replyCount =
+                                  (repliesByParent[msg.id] ?? const []).length;
+                              final itemKey = activeThreadRoot == null
+                                  ? _msgKeys.putIfAbsent(
+                                      msg.id, () => GlobalKey())
+                                  : null;
                               return Dismissible(
                                 key: ValueKey('swipe_${msg.id}_$index'),
                                 direction: DismissDirection.startToEnd,
@@ -511,24 +583,41 @@ class _ChatScreenState extends State<ChatScreen> {
                                     color: _brightBlue,
                                   ),
                                 ),
-                                child: _ChatBubble(
-                                  msg: msg,
-                                  lang: widget.lang,
-                                  ethCalendarEnabled: widget.ethCalendarEnabled,
-                                  cardColor: cardColor,
-                                  borderColor: borderColor,
-                                  textColor: textColor,
-                                  mutedColor: mutedColor,
-                                  onReply: isLocked
-                                      ? null
-                                      : () => setState(() => _replyingTo = msg),
-                                  onTapSharedPin: msg.sharedPin == null
-                                      ? null
-                                      : () {
-                                          widget.onOpenPinById
-                                              ?.call(msg.sharedPin!.id);
-                                          Navigator.of(context).pop();
-                                        },
+                                child: Container(
+                                  key: itemKey,
+                                  child: _ChatBubble(
+                                    msg: msg,
+                                    lang: widget.lang,
+                                    ethCalendarEnabled:
+                                        widget.ethCalendarEnabled,
+                                    isMe: isMe,
+                                    isDark: isDark,
+                                    isHighlighted: _highlightedId == msg.id,
+                                    inThreadView: activeThreadRoot != null,
+                                    replyCount: replyCount,
+                                    cardColor: cardColor,
+                                    borderColor: borderColor,
+                                    textColor: textColor,
+                                    mutedColor: mutedColor,
+                                    onReply: isLocked
+                                        ? null
+                                        : () =>
+                                            setState(() => _replyingTo = msg),
+                                    onTapQuote: msg.replyTo == null
+                                        ? null
+                                        : () => _jumpToMessage(msg.replyTo!.id),
+                                    onOpenThread: replyCount > 0
+                                        ? () => setState(
+                                            () => _activeThreadId = msg.id)
+                                        : null,
+                                    onTapSharedPin: msg.sharedPin == null
+                                        ? null
+                                        : () {
+                                            widget.onOpenPinById
+                                                ?.call(msg.sharedPin!.id);
+                                            Navigator.of(context).pop();
+                                          },
+                                  ),
                                 ),
                               );
                             },
@@ -799,26 +888,41 @@ class _ChatScreenState extends State<ChatScreen> {
 class _ChatBubble extends StatelessWidget {
   static const Color _brightBlue = Color(0xFF2C7DA0);
   static const Color _deepBlue = Color(0xFF1B4965);
+  static const Color _terracotta = Color(0xFFC4532D);
 
   final ChatMessageModel msg;
   final AppLang lang;
   final bool ethCalendarEnabled;
+  final bool isMe;
+  final bool isDark;
+  final bool isHighlighted;
+  final bool inThreadView;
+  final int replyCount;
   final Color cardColor;
   final Color borderColor;
   final Color textColor;
   final Color mutedColor;
   final VoidCallback? onReply;
+  final VoidCallback? onTapQuote;
+  final VoidCallback? onOpenThread;
   final VoidCallback? onTapSharedPin;
 
   const _ChatBubble({
     required this.msg,
     required this.lang,
     required this.ethCalendarEnabled,
+    required this.isMe,
+    required this.isDark,
+    required this.isHighlighted,
+    required this.inThreadView,
+    required this.replyCount,
     required this.cardColor,
     required this.borderColor,
     required this.textColor,
     required this.mutedColor,
     this.onReply,
+    this.onTapQuote,
+    this.onOpenThread,
     this.onTapSharedPin,
   });
 
@@ -866,20 +970,68 @@ class _ChatBubble extends StatelessWidget {
       useEthiopianCalendar: ethCalendarEnabled,
     );
     final imageBytes = _decodeImage(msg.imageDataUrl);
+    final isReply = msg.replyTo != null;
+
+    final Color surfaceColor = isReply
+        ? _terracotta.withOpacity(isDark ? 0.16 : 0.08)
+        : isMe
+            ? _brightBlue.withOpacity(isDark ? 0.20 : 0.10)
+            : cardColor;
+    final Color activeBorderColor = isHighlighted
+        ? _terracotta
+        : isReply
+            ? _terracotta.withOpacity(0.32)
+            : isMe
+                ? _brightBlue.withOpacity(0.35)
+                : borderColor;
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      margin: isReply ? const EdgeInsets.only(left: 14) : EdgeInsets.zero,
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
       decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF102A43).withOpacity(0.08),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+        color: surfaceColor,
+        borderRadius: isReply
+            ? const BorderRadius.only(
+                topLeft: Radius.circular(6),
+                topRight: Radius.circular(14),
+                bottomLeft: Radius.circular(6),
+                bottomRight: Radius.circular(14),
+              )
+            : isMe
+                ? const BorderRadius.only(
+                    topLeft: Radius.circular(16),
+                    topRight: Radius.circular(4),
+                    bottomLeft: Radius.circular(16),
+                    bottomRight: Radius.circular(16),
+                  )
+                : const BorderRadius.only(
+                    topLeft: Radius.circular(4),
+                    topRight: Radius.circular(16),
+                    bottomLeft: Radius.circular(16),
+                    bottomRight: Radius.circular(16),
+                  ),
+        border: Border(
+          top: BorderSide(
+            color: activeBorderColor,
+            width: isHighlighted ? 2.0 : 1.0,
           ),
-        ],
+          right: BorderSide(
+            color: activeBorderColor,
+            width: isHighlighted ? 2.0 : 1.0,
+          ),
+          bottom: BorderSide(
+            color: activeBorderColor,
+            width: isHighlighted ? 2.0 : 1.0,
+          ),
+          left: BorderSide(
+            color: isHighlighted
+                ? _terracotta
+                : isReply
+                    ? _terracotta
+                    : activeBorderColor,
+            width: isReply ? 3.5 : (isHighlighted ? 2.0 : 1.0),
+          ),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -888,18 +1040,36 @@ class _ChatBubble extends StatelessWidget {
             children: [
               Expanded(
                 child: Wrap(
-                  spacing: 8,
+                  spacing: 6,
                   runSpacing: 2,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      '@${msg.authorUsername}',
-                      style: const TextStyle(
+                      '@${msg.authorUsername}${isMe ? " (you)" : ""}',
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: _deepBlue,
+                        color: isReply ? _terracotta : _deepBlue,
                       ),
                     ),
+                    if (isReply)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 5, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: _terracotta.withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'THREAD',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            color: _terracotta,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
                     Text(
                       msg.authorTier.label,
                       style: TextStyle(
@@ -925,34 +1095,52 @@ class _ChatBubble extends StatelessWidget {
                 ),
             ],
           ),
-          if (msg.replyTo != null) ...[
+          if (msg.replyTo != null && !inThreadView) ...[
             const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-              decoration: BoxDecoration(
-                color: _brightBlue.withOpacity(0.06),
-                border: const Border(
-                  left: BorderSide(color: _brightBlue, width: 3),
+            InkWell(
+              onTap: onTapQuote,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(9, 5, 9, 5),
+                decoration: BoxDecoration(
+                  color: _terracotta.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _terracotta.withOpacity(0.24)),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '@${msg.replyTo!.username}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: _deepBlue,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '↳ @${msg.replyTo!.username}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: _terracotta,
+                          ),
+                        ),
+                        const Text(
+                          'Jump ↗',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: _terracotta,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  Text(
-                    msg.replyTo!.text,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, color: mutedColor),
-                  ),
-                ],
+                    const SizedBox(height: 1),
+                    Text(
+                      msg.replyTo!.text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, color: mutedColor),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -1101,8 +1289,53 @@ class _ChatBubble extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 6),
-          Text(
-            timeLabel,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                timeLabel,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: mutedColor,
+                  fontFeatures: GuzoPinTheme.tabularNums,
+                ),
+              ),
+              if (!inThreadView && replyCount > 0 && onOpenThread != null)
+                InkWell(
+                  onTap: onOpenThread,
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 9, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: _terracotta.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                          color: _terracotta.withOpacity(0.30)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.forum_outlined,
+                          size: 12,
+                          color: _terracotta,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '$replyCount ${replyCount == 1 ? 'reply' : 'replies'} · Thread ›',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: _terracotta,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
             style: TextStyle(
               fontSize: 11,
               color: mutedColor,
