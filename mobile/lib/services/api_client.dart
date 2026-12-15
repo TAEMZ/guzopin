@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../l10n/app_strings.dart';
 import '../models/ethiopian_cities.dart';
 import '../models/guzopin_models.dart';
 import '../storage/local_cache.dart';
