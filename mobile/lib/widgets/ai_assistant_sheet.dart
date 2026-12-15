@@ -11,6 +11,7 @@ class AiAssistantSheet extends StatefulWidget {
   final double? gpsLat;
   final double? gpsLng;
   final ValueChanged<List<Map<String, dynamic>>> onExecuteActions;
+  final VoidCallback? onOpenAuth;
 
   const AiAssistantSheet({
     super.key,
@@ -20,6 +21,7 @@ class AiAssistantSheet extends StatefulWidget {
     this.gpsLat,
     this.gpsLng,
     required this.onExecuteActions,
+    this.onOpenAuth,
   });
 
   @override
@@ -32,6 +34,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
   bool _loading = false;
   int _remaining = 10;
   String? _error;
+  String? _gateType; // 'auth' | 'pro'
   int? _expandedTraceIdx;
 
   @override
@@ -44,6 +47,17 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
     final q = (override ?? _ctrl.text).trim();
     if (q.isEmpty || _loading) return;
 
+    final creds = widget.apiClient.cache.getAuthCredentials();
+    if (creds.deviceToken == null || creds.deviceToken!.isEmpty) {
+      setState(() {
+        _gateType = 'auth';
+        _error = widget.lang == AppLang.am
+            ? 'AI መሪን ለመጠቀም መጀመሪያ ይግቡ።'
+            : 'Sign in with a @username to use AI Navigator (14-day trial or Pro).';
+      });
+      return;
+    }
+
     final history = _messages
         .map((m) => {
               'role': m['role'] as String,
@@ -55,6 +69,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
       _messages.add({'role': 'user', 'content': q});
       if (override == null) _ctrl.clear();
       _error = null;
+      _gateType = null;
       _loading = true;
     });
 
@@ -85,11 +100,25 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
           'role': 'assistant',
           'content': reply,
           'trace': trace,
+          'actions': actions,
         });
       });
-      if (actions.isNotEmpty) {
-        widget.onExecuteActions(actions);
+
+      // Only non-map navigation actions run automatically; map actions use the colorful "Check on map" button!
+      final autoNav = actions
+          .where((a) =>
+              a['type'] == 'open_screen' || a['type'] == 'switch_city')
+          .toList();
+      if (autoNav.isNotEmpty) {
+        widget.onExecuteActions(autoNav);
       }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        if (e.statusCode == 401) _gateType = 'auth';
+        if (e.statusCode == 403) _gateType = 'pro';
+        _error = e.message;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = '$e');
@@ -214,8 +243,8 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                   width: 6,
                   height: 6,
                   margin: const EdgeInsets.only(top: 6, right: 8),
-                  decoration: BoxDecoration(
-                    color: accentColor,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF10B981),
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -268,7 +297,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
     final cardBg = isDark ? const Color(0xFF19222D) : const Color(0xFFF8FAFC);
     final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
     final muted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final accent = isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+    final accent = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
 
     final quickPrompts = widget.lang == AppLang.am
         ? const [
@@ -285,23 +314,33 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
           ];
 
     return Container(
-      height: MediaQuery.of(context).size.height * 0.72,
+      height: MediaQuery.of(context).size.height * 0.76,
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
       ),
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 10, 10),
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 14, 10, 12),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+              ),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+            ),
             child: Row(
               children: [
                 Container(
-                  width: 32,
-                  height: 32,
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF2563EB), Color(0xFF3B82F6)],
+                      colors: [
+                        Color(0xFF10B981),
+                        Color(0xFF0EA5E9),
+                        Color(0xFF2563EB),
+                      ],
                     ),
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -320,38 +359,48 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                         widget.lang == AppLang.am
                             ? 'GuzoPin AI መሪ'
                             : 'GuzoPin AI Navigator',
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
-                          color: textColor,
+                          color: Colors.white,
                         ),
                       ),
                       Text(
                         '${widget.activeCity.name} • $_remaining/10 left today',
-                        style: TextStyle(fontSize: 11, color: muted),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF38BDF8),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(Icons.close, color: muted),
+                  icon: const Icon(Icons.close, color: Colors.white70),
                 ),
               ],
             ),
           ),
-          const Divider(height: 1),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(14),
               children: [
                 if (_messages.isEmpty)
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: cardBg,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Theme.of(context).dividerColor),
+                      gradient: LinearGradient(
+                        colors: [
+                          const Color(0xFF0EA5E9).withOpacity(0.1),
+                          const Color(0xFF10B981).withOpacity(0.1),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: const Color(0xFF0EA5E9).withOpacity(0.28),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -390,6 +439,13 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                   final m = entry.value;
                   final isUser = m['role'] == 'user';
                   final trace = (m['trace'] as List<String>?) ?? const [];
+                  final mapActions =
+                      ((m['actions'] as List<Map<String, dynamic>>?) ?? const [])
+                          .where((a) =>
+                              a['type'] == 'show_route' ||
+                              a['type'] == 'focus_location' ||
+                              a['type'] == 'pin_created')
+                          .toList();
                   return Column(
                     crossAxisAlignment: isUser
                         ? CrossAxisAlignment.end
@@ -402,30 +458,114 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                           vertical: 10,
                         ),
                         constraints: BoxConstraints(
-                          maxWidth: MediaQuery.of(context).size.width * 0.82,
+                          maxWidth: MediaQuery.of(context).size.width * 0.84,
                         ),
                         decoration: BoxDecoration(
-                          color: isUser ? const Color(0xFF2563EB) : cardBg,
-                          borderRadius: BorderRadius.circular(12),
+                          gradient: isUser
+                              ? const LinearGradient(
+                                  colors: [
+                                    Color(0xFF2563EB),
+                                    Color(0xFF0EA5E9),
+                                  ],
+                                )
+                              : null,
+                          color: isUser ? null : cardBg,
+                          borderRadius: BorderRadius.circular(14),
                           border: isUser
                               ? null
                               : Border.all(
                                   color: Theme.of(context).dividerColor,
                                 ),
                         ),
-                        child: isUser
-                            ? Text(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (isUser)
+                              Text(
                                 m['content'] as String? ?? '',
                                 style: const TextStyle(
                                   fontSize: 12.5,
                                   color: Colors.white,
                                 ),
                               )
-                            : _buildFormattedReply(
+                            else
+                              _buildFormattedReply(
                                 m['content'] as String? ?? '',
                                 textColor,
                                 accent,
                               ),
+                            if (!isUser && mapActions.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: mapActions.map((act) {
+                                  final type = act['type'] as String?;
+                                  final label = type == 'show_route'
+                                      ? (widget.lang == AppLang.am
+                                          ? 'ካርታ ላይ ይመልከቱ'
+                                          : 'Check route on map')
+                                      : type == 'pin_created'
+                                          ? (widget.lang == AppLang.am
+                                              ? 'ፒኑን ካርታ ላይ እይ'
+                                              : 'Check pin on map')
+                                          : (widget.lang == AppLang.am
+                                              ? 'ተርሚናሉን ካርታ ላይ እይ'
+                                              : 'Check on map');
+                                  return InkWell(
+                                    onTap: () => widget.onExecuteActions([act]),
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 7,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          colors: [
+                                            Color(0xFF10B981),
+                                            Color(0xFF0EA5E9),
+                                            Color(0xFF2563EB),
+                                          ],
+                                        ),
+                                        borderRadius: BorderRadius.circular(10),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: const Color(0xFF0EA5E9)
+                                                .withOpacity(0.35),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 3),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            type == 'show_route'
+                                                ? Icons.route
+                                                : Icons.location_on,
+                                            size: 14,
+                                            color: Colors.white,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            label,
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                       if (!isUser && trace.isNotEmpty) ...[
                         InkWell(
@@ -499,14 +639,48 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                   ),
                 if (_error != null)
                   Container(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(10),
+                      color: Colors.amber.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.amber.withOpacity(0.4)),
                     ),
-                    child: Text(
-                      _error!,
-                      style: const TextStyle(fontSize: 12, color: Colors.red),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _error!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: textColor,
+                          ),
+                        ),
+                        if (_gateType != null && widget.onOpenAuth != null) ...[
+                          const SizedBox(height: 8),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              widget.onOpenAuth!();
+                            },
+                            icon: Icon(
+                              _gateType == 'pro' ? Icons.star : Icons.login,
+                              size: 15,
+                            ),
+                            label: Text(
+                              _gateType == 'pro'
+                                  ? 'Upgrade to 1-Year Pro'
+                                  : 'Sign in',
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _gateType == 'pro'
+                                  ? const Color(0xFFD97706)
+                                  : const Color(0xFF2563EB),
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
               ],

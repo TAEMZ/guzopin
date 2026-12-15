@@ -1,8 +1,18 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Database, Send, Sparkles, X } from "lucide-react";
 import {
+  Crown,
+  Database,
+  Lock,
+  MapPin,
+  Navigation,
+  Send,
+  Sparkles,
+  X,
+} from "lucide-react";
+import {
+  ApiError,
   askAiAssistant,
   type AiToolTrace,
   type AiUiAction,
@@ -13,6 +23,7 @@ interface AiMessage {
   role: "user" | "assistant";
   content: string;
   toolTrace?: AiToolTrace[];
+  actions?: AiUiAction[];
 }
 
 interface AiNavigatorDrawerProps {
@@ -23,6 +34,8 @@ interface AiNavigatorDrawerProps {
   token?: string | null;
   onClose: () => void;
   onExecuteActions: (actions: AiUiAction[]) => void;
+  onOpenAuth?: () => void;
+  onStartProCheckout?: () => void;
 }
 
 function renderInlineFormatted(text: string): ReactNode[] {
@@ -36,7 +49,7 @@ function renderInlineFormatted(text: string): ReactNode[] {
           key={idx}
           className={
             isRoute
-              ? "font-bold text-[#60A5FA]"
+              ? "font-bold text-[#38BDF8]"
               : "font-bold text-[var(--text-primary)]"
           }
         >
@@ -60,7 +73,6 @@ function FormattedAiReply({ text }: { text: string }) {
         const line = rawLine.trim();
         if (!line) return <div key={idx} className="h-1" />;
 
-        // Convert accidental pipe table rows into clean bullet lines
         if (line.startsWith("|") && line.endsWith("|")) {
           const cells = line
             .slice(1, -1)
@@ -70,7 +82,7 @@ function FormattedAiReply({ text }: { text: string }) {
           return (
             <div
               key={idx}
-              className="rounded-lg border border-[#3B82F6]/25 bg-[#3B82F6]/10 px-2.5 py-1.5 text-[11.5px]"
+              className="rounded-lg border border-[#0EA5E9]/25 bg-[#0EA5E9]/10 px-2.5 py-1.5 text-[11.5px]"
             >
               {renderInlineFormatted(cells.join(" • "))}
             </div>
@@ -81,7 +93,7 @@ function FormattedAiReply({ text }: { text: string }) {
         if (numMatch) {
           return (
             <div key={idx} className="flex items-start gap-2">
-              <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#2563EB]/20 text-[10px] font-bold text-[#60A5FA]">
+              <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0EA5E9]/30 to-[#2563EB]/30 text-[10px] font-extrabold text-[#38BDF8]">
                 {numMatch[1]}
               </span>
               <span className="flex-1">{renderInlineFormatted(numMatch[2])}</span>
@@ -93,7 +105,7 @@ function FormattedAiReply({ text }: { text: string }) {
         if (bulletMatch) {
           return (
             <div key={idx} className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#3B82F6]" />
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#10B981]" />
               <span className="flex-1">
                 {renderInlineFormatted(bulletMatch[1])}
               </span>
@@ -106,7 +118,7 @@ function FormattedAiReply({ text }: { text: string }) {
           return (
             <div
               key={idx}
-              className="pt-0.5 text-[12.5px] font-extrabold text-[#60A5FA]"
+              className="pt-0.5 text-[12.5px] font-extrabold text-[#38BDF8]"
             >
               {clean.replace(/\*\*/g, "")}
             </div>
@@ -127,12 +139,15 @@ export function AiNavigatorDrawer({
   token,
   onClose,
   onExecuteActions,
+  onOpenAuth,
+  onStartProCheckout,
 }: AiNavigatorDrawerProps) {
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [remaining, setRemaining] = useState<number>(10);
   const [error, setError] = useState<string | null>(null);
+  const [gateType, setGateType] = useState<"auth" | "pro" | null>(null);
   const [expandedTraceIdx, setExpandedTraceIdx] = useState<number | null>(null);
 
   if (!open) return null;
@@ -156,10 +171,21 @@ export function AiNavigatorDrawer({
     const q = (textOverride ?? input).trim();
     if (!q || loading) return;
 
+    if (!token) {
+      setGateType("auth");
+      setError(
+        lang === "am"
+          ? "AI መሪን ለመጠቀም መጀመሪያ ይግቡ።"
+          : "Sign in with a @username to use AI Navigator."
+      );
+      return;
+    }
+
     const nextHistory = [...messages, { role: "user" as const, content: q }];
     setMessages(nextHistory);
     if (!textOverride) setInput("");
     setError(null);
+    setGateType(null);
     setLoading(true);
 
     try {
@@ -175,18 +201,30 @@ export function AiNavigatorDrawer({
         token
       );
       setRemaining(res.remaining);
+      const returnedActions = res.actions ?? [];
       setMessages([
         ...nextHistory,
         {
           role: "assistant",
           content: res.reply,
           toolTrace: res.toolTrace ?? [],
+          actions: returnedActions,
         },
       ]);
-      if (res.actions?.length) {
-        onExecuteActions(res.actions);
+
+      // Only non-map navigation actions run automatically; map actions use the colorful "Check on map" button!
+      const autoNavActions = returnedActions.filter(
+        (a) => a.type === "open_screen" || a.type === "switch_city"
+      );
+      if (autoNavActions.length > 0) {
+        onExecuteActions(autoNavActions);
       }
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setGateType("auth");
+      } else if (err instanceof ApiError && err.status === 403) {
+        setGateType("pro");
+      }
       setError(
         err instanceof Error ? err.message : "AI Navigator failed to respond"
       );
@@ -200,28 +238,31 @@ export function AiNavigatorDrawer({
       role="dialog"
       aria-modal="true"
       aria-label="GuzoPin AI Navigator"
-      className="fixed inset-0 z-50 flex justify-end bg-black/40"
+      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[2px]"
     >
-      <div className="flex h-full w-full max-w-md flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#2563EB] to-[#3B82F6] text-white">
-              <Sparkles className="h-4 w-4" />
+      <div className="flex h-full w-full max-w-md flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl">
+        {/* Transit-dispatch header */}
+        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#0F172A] px-4 py-3 text-white">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#0EA5E9] via-[#2563EB] to-[#10B981] shadow-md">
+              <Sparkles className="h-4 w-4 text-white" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-[var(--text-primary)]">
+              <h2 className="text-sm font-extrabold tracking-tight">
                 {lang === "am" ? "GuzoPin AI መሪ" : "GuzoPin AI Navigator"}
               </h2>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                {city.name} • {remaining}/10{" "}
-                {lang === "am" ? "ዛሬ የቀረ" : "left today"}
-              </p>
+              <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-300">
+                <span>{city.name}</span>
+                <span className="rounded-full bg-white/10 px-1.5 py-0.5 font-semibold text-[#38BDF8]">
+                  {remaining}/10 {lang === "am" ? "ዛሬ" : "left"}
+                </span>
+              </div>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="rounded-lg border border-white/15 bg-white/10 p-1.5 text-slate-200 hover:bg-white/20"
           >
             <X className="h-4 w-4" />
           </button>
@@ -229,19 +270,19 @@ export function AiNavigatorDrawer({
 
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
           {messages.length === 0 && (
-            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3.5">
-              <p className="text-xs font-semibold text-[var(--text-primary)]">
+            <div className="rounded-2xl border border-[#0EA5E9]/25 bg-gradient-to-br from-[#0EA5E9]/10 via-[var(--bg-card)] to-[#10B981]/10 p-4">
+              <p className="text-xs font-semibold leading-relaxed text-[var(--text-primary)]">
                 {lang === "am"
                   ? "መንገድ መፈለግ፣ ተርሚናል ማግኘት፣ ፒን መለጠፍ ወይም መተግበሪያውን መምራት እችላለሁ።"
                   : "Ask me to find shortest multi-hop routes, locate nearest terminals, pin a spot step-by-step, or open any screen."}
               </p>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <div className="mt-3 flex flex-wrap gap-1.5">
                 {quickPrompts.map((p) => (
                   <button
                     key={p}
                     type="button"
                     onClick={() => void handleSend(p)}
-                    className="rounded-lg border border-[#3B82F6]/30 bg-[#3B82F6]/10 px-2.5 py-1 text-[11px] font-semibold text-[#2563EB] hover:bg-[#3B82F6]/20"
+                    className="rounded-xl border border-[#0EA5E9]/35 bg-[var(--bg-card)] px-2.5 py-1.5 text-[11px] font-semibold text-[#0EA5E9] transition hover:bg-[#0EA5E9]/15"
                   >
                     {p}
                   </button>
@@ -250,67 +291,141 @@ export function AiNavigatorDrawer({
             </div>
           )}
 
-          {messages.map((m, idx) => (
-            <div
-              key={idx}
-              className={`flex flex-col ${
-                m.role === "user" ? "items-end" : "items-start"
-              }`}
-            >
+          {messages.map((m, idx) => {
+            const mapActions = (m.actions ?? []).filter(
+              (a) =>
+                a.type === "show_route" ||
+                a.type === "focus_location" ||
+                a.type === "pin_created"
+            );
+            return (
               <div
-                className={`max-w-[88%] rounded-xl px-3.5 py-2.5 ${
-                  m.role === "user"
-                    ? "bg-[#2563EB] text-xs font-medium text-white"
-                    : "border border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)]"
+                key={idx}
+                className={`flex flex-col ${
+                  m.role === "user" ? "items-end" : "items-start"
                 }`}
               >
-                {m.role === "user" ? (
-                  m.content
-                ) : (
-                  <FormattedAiReply text={m.content} />
-                )}
-              </div>
+                <div
+                  className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 shadow-sm ${
+                    m.role === "user"
+                      ? "rounded-br-sm bg-gradient-to-r from-[#2563EB] to-[#0EA5E9] text-xs font-medium text-white"
+                      : "rounded-bl-sm border border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)]"
+                  }`}
+                >
+                  {m.role === "user" ? (
+                    m.content
+                  ) : (
+                    <FormattedAiReply text={m.content} />
+                  )}
 
-              {m.role === "assistant" &&
-                m.toolTrace &&
-                m.toolTrace.length > 0 && (
-                  <div className="mt-1 max-w-[88%]">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedTraceIdx(
-                          expandedTraceIdx === idx ? null : idx
-                        )
-                      }
-                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-muted)] hover:text-[#60A5FA]"
-                    >
-                      <Database className="h-2.5 w-2.5 text-[#3B82F6]" />
-                      {m.toolTrace.length}{" "}
-                      {m.toolTrace.length === 1 ? "DB tool" : "DB tools"} used
-                    </button>
-                    {expandedTraceIdx === idx && (
-                      <div className="mt-1 space-y-0.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[10px] text-[var(--text-muted)]">
-                        {m.toolTrace.map((tr, tIdx) => (
-                          <div key={tIdx} className="truncate font-mono">
-                            • {tr.summary}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-            </div>
-          ))}
+                  {/* Colorful "Check on map" CTA buttons inside AI reply */}
+                  {m.role === "assistant" && mapActions.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-2 border-t border-[var(--border-hairline)] pt-2">
+                      {mapActions.map((act, aIdx) => (
+                        <button
+                          key={aIdx}
+                          type="button"
+                          onClick={() => onExecuteActions([act])}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#10B981] via-[#0EA5E9] to-[#2563EB] px-3 py-1.5 text-[11px] font-extrabold text-white shadow-md transition hover:brightness-110"
+                        >
+                          {act.type === "show_route" ? (
+                            <>
+                              <Navigation className="h-3.5 w-3.5" />
+                              {lang === "am"
+                                ? "ካርታ ላይ ይመልከቱ"
+                                : "Check route on map"}
+                            </>
+                          ) : act.type === "pin_created" ? (
+                            <>
+                              <MapPin className="h-3.5 w-3.5" />
+                              {lang === "am"
+                                ? "ፒኑን ካርታ ላይ እይ"
+                                : "Check pin on map"}
+                            </>
+                          ) : (
+                            <>
+                              <MapPin className="h-3.5 w-3.5" />
+                              {lang === "am"
+                                ? "ተርሚናሉን ካርታ ላይ እይ"
+                                : "Check on map"}
+                            </>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {m.role === "assistant" &&
+                  m.toolTrace &&
+                  m.toolTrace.length > 0 && (
+                    <div className="mt-1 max-w-[90%]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedTraceIdx(
+                            expandedTraceIdx === idx ? null : idx
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-muted)] hover:text-[#38BDF8]"
+                      >
+                        <Database className="h-2.5 w-2.5 text-[#0EA5E9]" />
+                        {m.toolTrace.length}{" "}
+                        {m.toolTrace.length === 1 ? "DB tool" : "DB tools"} used
+                      </button>
+                      {expandedTraceIdx === idx && (
+                        <div className="mt-1 space-y-0.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[10px] text-[var(--text-muted)]">
+                          {m.toolTrace.map((tr, tIdx) => (
+                            <div key={tIdx} className="truncate font-mono">
+                              • {tr.summary}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+              </div>
+            );
+          })}
 
           {loading && (
-            <div className="text-xs font-medium text-[var(--text-muted)]">
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#0EA5E9]/25 bg-[#0EA5E9]/10 px-3 py-1.5 text-xs font-semibold text-[#38BDF8]">
+              <Sparkles className="h-3.5 w-3.5 animate-pulse" />
               {lang === "am" ? "በመፈለግ ላይ..." : "Checking GuzoPin pins..."}
             </div>
           )}
 
           {error && (
-            <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-500">
-              {error}
+            <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-[var(--text-primary)]">
+              <div className="flex items-center gap-1.5 font-bold text-amber-500">
+                <Lock className="h-3.5 w-3.5" />
+                {error}
+              </div>
+              {gateType === "auth" && onOpenAuth && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAuth();
+                  }}
+                  className="mt-2 rounded-lg bg-[#2563EB] px-3 py-1.5 text-[11px] font-bold text-white"
+                >
+                  {lang === "am" ? "ይግቡ" : "Sign in"}
+                </button>
+              )}
+              {gateType === "pro" && onStartProCheckout && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onStartProCheckout();
+                  }}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#D97706] px-3 py-1.5 text-[11px] font-extrabold text-white"
+                >
+                  <Crown className="h-3.5 w-3.5" />
+                  {lang === "am" ? "ወደ Pro ያሳድጉ" : "Upgrade to 1-Year Pro"}
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -320,7 +435,7 @@ export function AiNavigatorDrawer({
             e.preventDefault();
             void handleSend();
           }}
-          className="flex items-center gap-2 border-t border-[var(--border-hairline)] p-3"
+          className="flex items-center gap-2 border-t border-[var(--border-hairline)] bg-[var(--bg-card)] p-3"
         >
           <input
             type="text"
@@ -331,14 +446,14 @@ export function AiNavigatorDrawer({
                 ? "ለምሳሌ፡ ከቦሌ ወደ መገናኛ..."
                 : "Ask anything (e.g. Stadium to Megenagna)..."
             }
-            className="flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none"
+            className="flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[#0EA5E9] focus:outline-none"
           />
           <button
             type="submit"
             disabled={loading || !input.trim() || remaining <= 0}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#2563EB] text-white hover:bg-[#1D4ED8] disabled:opacity-50"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-r from-[#2563EB] to-[#0EA5E9] text-white shadow-sm hover:opacity-90 disabled:opacity-50"
           >
-            <Send className="h-3.5 w-3.5" />
+            <Send className="h-4 w-4" />
           </button>
         </form>
       </div>

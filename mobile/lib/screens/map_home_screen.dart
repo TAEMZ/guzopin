@@ -1736,107 +1736,149 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
-                _GlassIconButton(
-                  tooltip: 'AI Navigator',
-                  glassBg: glassBg,
-                  borderColor: borderColor,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (ctx) => AiAssistantSheet(
-                        apiClient: widget.apiClient,
-                        activeCity: _activeCity,
-                        lang: widget.lang,
-                        gpsLat: _gpsPosition?.latitude,
-                        gpsLng: _gpsPosition?.longitude,
-                        onExecuteActions: (actions) {
-                          for (final act in actions) {
-                            final type = act['type'] as String?;
-                            if (type == 'show_route') {
-                              final from = act['from'] as String? ?? '';
-                              final to = act['to'] as String? ?? '';
-                              _fromCtrl.text = from;
-                              _toCtrl.text = to;
-                              _refreshNearby();
-                              final rawLegs =
-                                  (act['legs'] as List<dynamic>?) ?? const [];
-                              final legs = rawLegs
-                                  .whereType<Map<String, dynamic>>()
-                                  .map(PinModel.fromJson)
-                                  .toList();
-                              if (legs.isNotEmpty) {
-                                _showRouteForLegs(legs);
-                              }
-                              if (ctx.mounted) Navigator.of(ctx).pop();
-                            } else if (type == 'focus_location') {
-                              final lat = (act['lat'] as num?)?.toDouble();
-                              final lng = (act['lng'] as num?)?.toDouble();
-                              if (lat != null && lng != null) {
-                                final target = LatLng(lat, lng);
-                                setState(() => _center = target);
-                                _mapController.move(target, 14.5);
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (ctx) => AiAssistantSheet(
+                          apiClient: widget.apiClient,
+                          activeCity: _activeCity,
+                          lang: widget.lang,
+                          gpsLat: _gpsPosition?.latitude,
+                          gpsLng: _gpsPosition?.longitude,
+                          onOpenAuth: () => _openOnboarding(),
+                          onExecuteActions: (actions) {
+                            for (final act in actions) {
+                              final type = act['type'] as String?;
+                              if (type == 'show_route') {
+                                final from = act['from'] as String? ?? '';
+                                final to = act['to'] as String? ?? '';
+                                _fromCtrl.text = from;
+                                _toCtrl.text = to;
                                 _refreshNearby();
-                              }
-                              if (ctx.mounted) Navigator.of(ctx).pop();
-                            } else if (type == 'pin_created') {
-                              final rawPin = act['pin'];
-                              if (rawPin is Map<String, dynamic>) {
-                                final created = PinModel.fromJson(rawPin);
-                                setState(() {
-                                  _pins = [created, ..._pins];
-                                  _center = LatLng(
-                                    created.location.lat,
-                                    created.location.lng,
-                                  );
-                                });
-                                _mapController.move(_center, 14.5);
-                              }
-                              if (ctx.mounted) Navigator.of(ctx).pop();
-                            } else if (type == 'switch_city') {
-                              final slug = act['citySlug'] as String? ?? '';
-                              final found = _cities
-                                  .where((c) => c.slug == slug)
-                                  .firstOrNull;
-                              if (found != null) {
-                                _selectCity(found);
-                              }
-                            } else if (type == 'open_screen') {
-                              if (ctx.mounted) Navigator.of(ctx).pop();
-                              final screen = act['screen'] as String?;
-                              if (screen == 'chat') {
-                                _openChat();
-                              } else if (screen == 'notifications') {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => NotificationsScreen(
-                                      apiClient: widget.apiClient,
-                                      initialNotifications: _notifications,
+                                final rawLegs =
+                                    (act['legs'] as List<dynamic>?) ?? const [];
+                                final legs = rawLegs
+                                    .whereType<Map<String, dynamic>>()
+                                    .map(PinModel.fromJson)
+                                    .toList();
+                                if (legs.isNotEmpty) {
+                                  _showRouteForLegs(legs);
+                                }
+                                if (ctx.mounted) Navigator.of(ctx).pop();
+                              } else if (type == 'focus_location') {
+                                final lat = (act['lat'] as num?)?.toDouble();
+                                final lng = (act['lng'] as num?)?.toDouble();
+                                if (lat != null && lng != null) {
+                                  final target = LatLng(lat, lng);
+                                  setState(() => _center = target);
+                                  _mapController.move(target, 14.5);
+                                  _refreshNearby();
+                                }
+                                if (ctx.mounted) Navigator.of(ctx).pop();
+                              } else if (type == 'pin_created') {
+                                final rawPin = act['pin'];
+                                if (rawPin is Map<String, dynamic>) {
+                                  final created = PinModel.fromJson(rawPin);
+                                  setState(() {
+                                    _pins = [created, ..._pins];
+                                    _center = LatLng(
+                                      created.location.lat,
+                                      created.location.lng,
+                                    );
+                                  });
+                                  _mapController.move(_center, 14.5);
+                                }
+                                if (ctx.mounted) Navigator.of(ctx).pop();
+                              } else if (type == 'switch_city') {
+                                final slug = act['citySlug'] as String? ?? '';
+                                final found = _cities
+                                    .where((c) => c.slug == slug)
+                                    .firstOrNull;
+                                if (found != null) {
+                                  _selectCity(found);
+                                }
+                              } else if (type == 'open_screen') {
+                                if (ctx.mounted) Navigator.of(ctx).pop();
+                                final screen = act['screen'] as String?;
+                                if (screen == 'chat') {
+                                  _openChat();
+                                } else if (screen == 'notifications') {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => NotificationsScreen(
+                                        apiClient: widget.apiClient,
+                                        initialNotifications: _notifications,
+                                      ),
                                     ),
-                                  ),
-                                );
-                              } else if (screen == 'profile' ||
-                                  screen == 'auth' ||
-                                  screen == 'cities') {
-                                _openOnboarding();
-                              } else if (screen == 'pin_modal') {
-                                _openQuickPost(
-                                  overrideLat: _center.latitude,
-                                  overrideLng: _center.longitude,
-                                );
+                                  );
+                                } else if (screen == 'profile' ||
+                                    screen == 'auth' ||
+                                    screen == 'cities') {
+                                  _openOnboarding();
+                                } else if (screen == 'pin_modal') {
+                                  _openQuickPost(
+                                    overrideLat: _center.latitude,
+                                    overrideLng: _center.longitude,
+                                  );
+                                }
                               }
                             }
-                          }
-                        },
+                          },
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 8,
                       ),
-                    );
-                  },
-                  icon: const Icon(
-                    Icons.auto_awesome,
-                    size: 18,
-                    color: Color(0xFF2563EB),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [
+                            Color(0xFF0F172A),
+                            Color(0xFF1E3A8A),
+                            Color(0xFF0F172A),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFF38BDF8).withOpacity(0.55),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF0EA5E9).withOpacity(0.32),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.auto_awesome,
+                            size: 16,
+                            color: Color(0xFF38BDF8),
+                          ),
+                          SizedBox(width: 5),
+                          Text(
+                            'AI',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),

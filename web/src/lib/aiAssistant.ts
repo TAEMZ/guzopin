@@ -3,7 +3,7 @@ import { HttpError } from "./errors";
 import { getCityByNameOrSlug } from "./cities";
 import { geocodeQuery } from "./geocode";
 import { createPin, nearbyPins, suggestRoutes } from "./guzopin";
-import type { UserDoc } from "./auth";
+import { resolveUserTrialAndPlan, type UserDoc } from "./auth";
 import type { AppLang, PinDTO, TransportType } from "./types";
 
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -241,6 +241,22 @@ export async function runAiAssistant(params: {
   const cleanMessage = params.message?.trim();
   if (!cleanMessage) {
     throw new HttpError(400, "Message is required");
+  }
+
+  // Gate AI Navigator with the same 14-day free trial / 1-Year Pro rule as City Chat
+  if (!params.viewer) {
+    throw new HttpError(
+      401,
+      "Sign in with a @username to use AI Navigator (14-day free trial or 1-Year Pro)."
+    );
+  }
+  const access = resolveUserTrialAndPlan(params.viewer);
+  if (!access.unlocked) {
+    throw new HttpError(
+      403,
+      "14-day free trial ended. Upgrade to 1-Year Pro to unlock AI Navigator.",
+      "PRO_REQUIRED"
+    );
   }
 
   const quota = await consumeDailyAiQuota(params.ip);

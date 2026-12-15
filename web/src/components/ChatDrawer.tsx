@@ -336,17 +336,19 @@ export function ChatDrawer({
       aria-label={t.cityChatTitle(cityName)}
       className="fixed inset-0 z-50 flex justify-end bg-black/40"
     >
-      <div className="flex h-full w-full max-w-md flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-        {/* Slack-inspired Header */}
-        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
+      <div className="flex h-full w-full max-w-md flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl">
+        {/* Transit-dispatch Slack-inspired Header */}
+        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#0F172A] px-4 py-3 text-white">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <Hash className="h-4 w-4 shrink-0 text-[#3B82F6]" />
-              <h2 className="truncate text-sm font-bold text-[var(--text-primary)]">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#0EA5E9] to-[#2563EB] shadow-sm">
+                <Hash className="h-3.5 w-3.5 text-white" />
+              </span>
+              <h2 className="truncate text-sm font-extrabold tracking-tight">
                 {cityName}
               </h2>
             </div>
-            <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+            <p className="mt-0.5 truncate text-[11px] text-slate-300">
               {t.chatTtlNote}
             </p>
           </div>
@@ -357,7 +359,7 @@ export function ChatDrawer({
               onClick={loadMessages}
               disabled={loading}
               aria-label={t.refresh}
-              className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
+              className="rounded-lg border border-white/15 bg-white/10 p-1.5 text-slate-200 hover:bg-white/20 disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
@@ -367,7 +369,7 @@ export function ChatDrawer({
               type="button"
               onClick={onClose}
               aria-label={t.cancel}
-              className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              className="rounded-lg border border-white/15 bg-white/10 p-1.5 text-slate-200 hover:bg-white/20"
             >
               <X className="h-4 w-4" />
             </button>
