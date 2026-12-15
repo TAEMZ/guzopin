@@ -676,22 +676,22 @@ export function TransitMap({
             top: Math.max(16, hoveredCluster.y - 16),
             transform: "translateY(-100%)",
           }}
-          className="pointer-events-auto absolute z-40 w-[280px] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 shadow-2xl backdrop-blur-md"
+          className="pointer-events-auto absolute z-40 w-[290px] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl"
         >
-          <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3.5 py-2">
-            <span className="text-[11px] font-bold text-[var(--text-primary)]">
+          <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-2.5">
+            <span className="text-[11.5px] font-bold text-[var(--text-primary)]">
               {hoveredCluster.pins.length} routes at this stop
             </span>
             <button
               type="button"
               onClick={() => setHoveredCluster(null)}
               aria-label="Close"
-              className="rounded-full p-0.5 text-[var(--text-muted)] hover:bg-black/5 hover:text-[var(--text-primary)] dark:hover:bg-white/10"
+              className="rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <ul className="max-h-60 divide-y divide-[var(--border-hairline)] overflow-y-auto">
+          <ul className="no-scrollbar max-h-64 divide-y divide-[var(--border-hairline)] overflow-y-auto">
             {hoveredCluster.pins.map((p) => {
               const meta = TRANSPORT_META[p.transportType];
               const pFare = formatFareEtb(p.fareMinEtb, p.fareMaxEtb);
