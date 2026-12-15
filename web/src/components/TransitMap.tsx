@@ -125,25 +125,7 @@ export function TransitMap({
     pins: PinDTO[];
     x: number;
     y: number;
-    pinned: boolean;
   } | null>(null);
-  const hoverCloseTimerRef = useRef<number | null>(null);
-
-  const scheduleCloseCluster = () => {
-    if (hoverCloseTimerRef.current !== null) {
-      window.clearTimeout(hoverCloseTimerRef.current);
-    }
-    hoverCloseTimerRef.current = window.setTimeout(() => {
-      setHoveredCluster((curr) => (curr?.pinned ? curr : null));
-    }, 420);
-  };
-
-  const cancelCloseCluster = () => {
-    if (hoverCloseTimerRef.current !== null) {
-      window.clearTimeout(hoverCloseTimerRef.current);
-      hoverCloseTimerRef.current = null;
-    }
-  };
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const routeMarkersRef = useRef<maplibregl.Marker[]>([]);
   const pickMarkerRef = useRef<maplibregl.Marker | null>(null);
@@ -426,14 +408,8 @@ export function TransitMap({
 
       if (isCluster) {
         el.addEventListener("mouseenter", () => {
-          cancelCloseCluster();
           const pt = map.project([lng, lat]);
-          setHoveredCluster((curr) =>
-            curr?.pinned ? curr : { pins: group, x: pt.x, y: pt.y, pinned: false }
-          );
-        });
-        el.addEventListener("mouseleave", () => {
-          scheduleCloseCluster();
+          setHoveredCluster({ pins: group, x: pt.x, y: pt.y - 54 });
         });
       }
 
@@ -444,9 +420,8 @@ export function TransitMap({
           return;
         }
         if (isCluster) {
-          cancelCloseCluster();
           const pt = map.project([lng, lat]);
-          setHoveredCluster({ pins: group, x: pt.x, y: pt.y, pinned: true });
+          setHoveredCluster({ pins: group, x: pt.x, y: pt.y - 54 });
           return;
         }
         setHoveredCluster(null);
@@ -671,14 +646,12 @@ export function TransitMap({
 
       {hoveredCluster && (
         <div
-          onMouseEnter={cancelCloseCluster}
-          onMouseLeave={scheduleCloseCluster}
           style={{
             left: Math.max(16, Math.min(hoveredCluster.x - 145, (containerRef.current?.clientWidth ?? 600) - 306)),
             top: Math.max(16, hoveredCluster.y),
             transform: "translateY(-100%)",
           }}
-          className="pointer-events-auto absolute z-40 w-[290px] pb-3"
+          className="pointer-events-auto absolute z-40 w-[290px]"
         >
           <div className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl">
           <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-2.5">
