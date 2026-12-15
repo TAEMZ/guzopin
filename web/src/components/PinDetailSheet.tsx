@@ -176,14 +176,31 @@ function PatronusSpotCard({
         }}
         className="relative flex w-full items-center gap-3 overflow-hidden rounded-[18px] border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-3 text-left transition-colors hover:border-[var(--border-active)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
       >
-        {/* Subtle radial spotlight behind vehicle */}
+        {/* Subtle misty background image + cool white atmospheric sheen */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: `radial-gradient(circle 130px at 16% 50%, color-mix(in srgb, ${tMeta.color} 14%, transparent), transparent 72%)`,
-          }}
-        />
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+        >
+          <img
+            src="/icons/transport/highway_bg.jpg"
+            alt=""
+            className="h-full w-full object-cover"
+            style={{ opacity: "var(--patronus-bg-opacity)" }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(125deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.14) 48%, rgba(148,163,184,0.04) 100%)",
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: `radial-gradient(circle 140px at 16% 50%, color-mix(in srgb, ${tMeta.color} 15%, transparent), transparent 72%)`,
+            }}
+          />
+        </div>
 
         {/* Left: clean floating vehicle cutout */}
         <div className="relative flex h-[56px] w-[76px] shrink-0 items-center justify-center">
@@ -1430,32 +1447,66 @@ export function PinDetailSheet({
                   )}
 
                   {commutes.length > 0 && (
-                    <div className="no-scrollbar mt-1.5 flex items-center gap-1.5 overflow-x-auto">
+                    <div className="no-scrollbar mt-2 space-y-2">
                       {commutes.map((c) => (
                         <div
                           key={c.id}
-                          className="inline-flex shrink-0 items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11px]"
+                          className="relative flex items-center gap-3 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 shadow-sm"
                         >
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 overflow-hidden"
+                          >
+                            <img
+                              src="/icons/transport/highway_bg.jpg"
+                              alt=""
+                              className="h-full w-full object-cover opacity-20"
+                            />
+                            <div
+                              className="absolute inset-0"
+                              style={{
+                                background:
+                                  "linear-gradient(90deg, var(--bg-surface) 22%, rgba(255,255,255,0.10) 65%, transparent 100%)",
+                              }}
+                            />
+                          </div>
+                          <Bookmark className="relative h-5 w-5 shrink-0 fill-[#F59E0B] text-[#F59E0B]" />
                           <button
                             type="button"
                             onClick={() =>
                               onApplyCommute?.(c.fromPlace, c.toPlace)
                             }
-                            className="px-2 py-1 font-semibold text-[var(--text-primary)] hover:text-[#2563EB]"
+                            className="relative min-w-0 flex-1 text-left"
                           >
-                            <span className="text-[#2563EB]">{c.label}:</span>{" "}
-                            {c.fromPlace} → {c.toPlace}
+                            <div className="truncate text-[13px] font-bold text-[var(--text-primary)]">
+                              {c.label || t.savedCommutesLabel}
+                            </div>
+                            <div className="truncate text-[11.5px] text-[var(--text-muted)]">
+                              {c.fromPlace} → {c.toPlace}
+                            </div>
                           </button>
-                          {onDeleteCommute && (
+                          <div className="relative flex shrink-0 items-center gap-1">
+                            {onDeleteCommute && (
+                              <button
+                                type="button"
+                                aria-label={`Delete ${c.label}`}
+                                onClick={() => onDeleteCommute(c.id)}
+                                className="rounded-full p-1 text-[var(--text-muted)] hover:bg-black/5 hover:text-[var(--signal-crimson)] dark:hover:bg-white/10"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                             <button
                               type="button"
-                              aria-label={`Delete ${c.label}`}
-                              onClick={() => onDeleteCommute(c.id)}
-                              className="border-l border-[var(--border-hairline)] px-1.5 py-1 text-[var(--text-muted)] hover:text-[var(--signal-crimson)]"
+                              aria-label={`Open ${c.label}`}
+                              onClick={() =>
+                                onApplyCommute?.(c.fromPlace, c.toPlace)
+                              }
+                              className="rounded-full p-1 text-[var(--text-secondary)]"
                             >
-                              <Trash2 className="h-3 w-3" />
+                              <ChevronRight className="h-4 w-4" />
                             </button>
-                          )}
+                          </div>
                         </div>
                       ))}
                     </div>

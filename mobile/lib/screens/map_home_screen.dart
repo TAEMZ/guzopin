@@ -2130,43 +2130,134 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                       ],
                     ),
                     if (_savedCommutes.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      SizedBox(
-                        height: 34,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _savedCommutes.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 6),
-                          itemBuilder: (_, idx) {
-                            final commute = _savedCommutes[idx];
-                            return InputChip(
-                              label: Text(
-                                commute.label.isNotEmpty
-                                    ? commute.label
-                                    : '${commute.fromPlace} → ${commute.toPlace}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                      const SizedBox(height: 8),
+                      ..._savedCommutes.take(3).map((commute) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF11161E)
+                                  : GuzoPinColors.pureWhite,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: borderColor),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: Stack(
+                                children: [
+                                  Positioned.fill(
+                                    child: Opacity(
+                                      opacity: isDark ? 0.22 : 0.10,
+                                      child: Image.asset(
+                                        'assets/transport/highway_bg.jpg',
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) =>
+                                            const SizedBox.shrink(),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned.fill(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.centerLeft,
+                                          end: Alignment.centerRight,
+                                          colors: [
+                                            (isDark
+                                                    ? const Color(0xFF11161E)
+                                                    : GuzoPinColors.pureWhite)
+                                                .withOpacity(0.95),
+                                            Colors.white.withOpacity(
+                                                isDark ? 0.10 : 0.40),
+                                            Colors.transparent,
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      onTap: () {
+                                        _fromCtrl.text = commute.fromPlace;
+                                        _toCtrl.text = commute.toPlace;
+                                        _refreshNearby();
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 11,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            const Icon(
+                                              Icons.bookmark_rounded,
+                                              size: 20,
+                                              color: Color(0xFFF59E0B),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    commute.label.isNotEmpty
+                                                        ? commute.label
+                                                        : 'Saved commute',
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: textColor,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 1),
+                                                  Text(
+                                                    '${commute.fromPlace} → ${commute.toPlace}',
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 11.5,
+                                                      color: mutedColor,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            IconButton(
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              icon: Icon(
+                                                Icons.delete_outline_rounded,
+                                                size: 16,
+                                                color: mutedColor,
+                                              ),
+                                              onPressed: () =>
+                                                  _deleteSavedCommute(
+                                                      commute.id),
+                                            ),
+                                            Icon(
+                                              Icons.chevron_right_rounded,
+                                              size: 18,
+                                              color: mutedColor,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              avatar: const Icon(
-                                Icons.bookmark_outline,
-                                size: 15,
-                                color: Color(0xFF2563EB),
-                              ),
-                              onPressed: () {
-                                _fromCtrl.text = commute.fromPlace;
-                                _toCtrl.text = commute.toPlace;
-                                _refreshNearby();
-                              },
-                              onDeleted: () => _deleteSavedCommute(commute.id),
-                              deleteIconColor: mutedColor,
-                              side: BorderSide(color: borderColor),
-                              backgroundColor: cardBg,
-                            );
-                          },
-                        ),
-                      ),
+                            ),
+                          ),
+                        );
+                      }),
                     ],
                     if (_multiLegRoutes.isNotEmpty) ...[
                       const SizedBox(height: 10),
@@ -2840,6 +2931,38 @@ class _PinListCardState extends State<_PinListCard> {
                   borderRadius: BorderRadius.circular(18),
                   child: Stack(
                     children: [
+                      Positioned.fill(
+                        child: Opacity(
+                          opacity: isDark ? 0.16 : 0.06,
+                          child: Image.asset(
+                            'assets/transport/highway_bg.jpg',
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment(-0.8, -0.9),
+                              end: Alignment(0.9, 0.9),
+                              colors: isDark
+                                  ? [
+                                      Colors.white.withOpacity(0.03),
+                                      Colors.white.withOpacity(0.13),
+                                      const Color(0xFF94A3B8).withOpacity(0.04),
+                                    ]
+                                  : [
+                                      Colors.white.withOpacity(0.75),
+                                      const Color(0xFFEFF6FF).withOpacity(0.55),
+                                      Colors.white.withOpacity(0.85),
+                                    ],
+                            ),
+                          ),
+                        ),
+                      ),
                       Positioned.fill(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
