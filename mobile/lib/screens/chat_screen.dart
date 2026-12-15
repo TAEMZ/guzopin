@@ -972,66 +972,23 @@ class _ChatBubble extends StatelessWidget {
     final imageBytes = _decodeImage(msg.imageDataUrl);
     final isReply = msg.replyTo != null;
 
-    final Color surfaceColor = isReply
-        ? _terracotta.withOpacity(isDark ? 0.16 : 0.08)
-        : isMe
-            ? _brightBlue.withOpacity(isDark ? 0.20 : 0.10)
-            : cardColor;
-    final Color activeBorderColor = isHighlighted
-        ? _terracotta
+    final Color surfaceColor = isHighlighted
+        ? const Color(0xFF3B82F6).withOpacity(0.14)
         : isReply
-            ? _terracotta.withOpacity(0.32)
-            : isMe
-                ? _brightBlue.withOpacity(0.35)
-                : borderColor;
+            ? const Color(0xFF3B82F6).withOpacity(isDark ? 0.08 : 0.05)
+            : Colors.transparent;
 
     return Container(
-      margin: isReply ? const EdgeInsets.only(left: 14) : EdgeInsets.zero,
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: surfaceColor,
-        borderRadius: isReply
-            ? const BorderRadius.only(
-                topLeft: Radius.circular(6),
-                topRight: Radius.circular(14),
-                bottomLeft: Radius.circular(6),
-                bottomRight: Radius.circular(14),
+        borderRadius: BorderRadius.circular(8),
+        border: isHighlighted
+            ? Border.all(
+                color: const Color(0xFF3B82F6).withOpacity(0.55),
+                width: 1.5,
               )
-            : isMe
-                ? const BorderRadius.only(
-                    topLeft: Radius.circular(16),
-                    topRight: Radius.circular(4),
-                    bottomLeft: Radius.circular(16),
-                    bottomRight: Radius.circular(16),
-                  )
-                : const BorderRadius.only(
-                    topLeft: Radius.circular(4),
-                    topRight: Radius.circular(16),
-                    bottomLeft: Radius.circular(16),
-                    bottomRight: Radius.circular(16),
-                  ),
-        border: Border(
-          top: BorderSide(
-            color: activeBorderColor,
-            width: isHighlighted ? 2.0 : 1.0,
-          ),
-          right: BorderSide(
-            color: activeBorderColor,
-            width: isHighlighted ? 2.0 : 1.0,
-          ),
-          bottom: BorderSide(
-            color: activeBorderColor,
-            width: isHighlighted ? 2.0 : 1.0,
-          ),
-          left: BorderSide(
-            color: isHighlighted
-                ? _terracotta
-                : isReply
-                    ? _terracotta
-                    : activeBorderColor,
-            width: isReply ? 3.5 : (isHighlighted ? 2.0 : 1.0),
-          ),
-        ),
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1047,33 +1004,23 @@ class _ChatBubble extends StatelessWidget {
                     Text(
                       '@${msg.authorUsername}${isMe ? " (you)" : ""}',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: isReply ? _terracotta : _deepBlue,
+                        color: textColor,
                       ),
                     ),
-                    if (isReply)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: _terracotta.withOpacity(0.14),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: const Text(
-                          'THREAD',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            color: _terracotta,
-                            letterSpacing: 0.4,
-                          ),
-                        ),
+                    Text(
+                      timeLabel,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: mutedColor,
+                        fontFeatures: GuzoPinTheme.tabularNums,
                       ),
+                    ),
                     Text(
                       msg.authorTier.label,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 10.5,
                         color: mutedColor,
                       ),
                     ),
@@ -1096,48 +1043,36 @@ class _ChatBubble extends StatelessWidget {
             ],
           ),
           if (msg.replyTo != null && !inThreadView) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             InkWell(
               onTap: onTapQuote,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(4),
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(9, 5, 9, 5),
-                decoration: BoxDecoration(
-                  color: _terracotta.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _terracotta.withOpacity(0.24)),
+                padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
+                decoration: const BoxDecoration(
+                  border: Border(
+                    left: BorderSide(color: Color(0xFF3B82F6), width: 2),
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '↳ @${msg.replyTo!.username}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: _terracotta,
-                          ),
-                        ),
-                        const Text(
-                          'Jump ↗',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: _terracotta,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 1),
                     Text(
-                      msg.replyTo!.text,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11.5, color: mutedColor),
+                      '@${msg.replyTo!.username}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF3B82F6),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        msg.replyTo!.text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: mutedColor),
+                      ),
                     ),
                   ],
                 ),
@@ -1288,54 +1223,39 @@ class _ChatBubble extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                timeLabel,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: mutedColor,
-                  fontFeatures: GuzoPinTheme.tabularNums,
+          if (!inThreadView && replyCount > 0 && onOpenThread != null) ...[
+            const SizedBox(height: 4),
+            InkWell(
+              onTap: onOpenThread,
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.forum_outlined,
+                      size: 13,
+                      color: isDark
+                          ? const Color(0xFF38BDF8)
+                          : const Color(0xFF2563EB),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      '$replyCount ${replyCount == 1 ? 'reply' : 'replies'} ›',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? const Color(0xFF38BDF8)
+                            : const Color(0xFF2563EB),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              if (!inThreadView && replyCount > 0 && onOpenThread != null)
-                InkWell(
-                  onTap: onOpenThread,
-                  borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 9, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: _terracotta.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                          color: _terracotta.withOpacity(0.30)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.forum_outlined,
-                          size: 12,
-                          color: _terracotta,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '$replyCount ${replyCount == 1 ? 'reply' : 'replies'} · Thread ›',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: _terracotta,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
+            ),
+          ],
         ],
       ),
     );
