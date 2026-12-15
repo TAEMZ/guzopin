@@ -316,6 +316,80 @@ class GuzoPinApiClient {
     return 0;
   }
 
+  /// PATCH /api/pins/[id]
+  Future<PinModel> updatePin(
+    String pinId, {
+    required String fromPlace,
+    required String toPlace,
+    required String landmark,
+    int? fareMinEtb,
+    int? fareMaxEtb,
+    String? lastTaxiTime,
+    required bool wellLitNight,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/pins/${Uri.encodeComponent(pinId)}');
+    final res = await _http
+        .patch(
+          uri,
+          headers: _headers(authenticated: true),
+          body: jsonEncode({
+            'fromPlace': fromPlace,
+            'toPlace': toPlace,
+            'landmark': landmark,
+            'fareMinEtb': fareMinEtb,
+            'fareMaxEtb': fareMaxEtb,
+            'lastTaxiTime': lastTaxiTime,
+            'wellLitNight': wellLitNight,
+          }),
+        )
+        .timeout(timeout);
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    return PinModel.fromJson(data['pin'] as Map<String, dynamic>);
+  }
+
+  /// DELETE /api/pins/[id]
+  Future<void> deletePin(String pinId) async {
+    final uri = Uri.parse('$baseUrl/api/pins/${Uri.encodeComponent(pinId)}');
+    final res = await _http
+        .delete(uri, headers: _headers(authenticated: true))
+        .timeout(timeout);
+    _decodeResponse(res);
+  }
+
+  /// POST /api/pins/[id]/request-update
+  Future<void> requestPinUpdate(String pinId, String note) async {
+    final uri = Uri.parse(
+      '$baseUrl/api/pins/${Uri.encodeComponent(pinId)}/request-update',
+    );
+    final res = await _http
+        .post(
+          uri,
+          headers: _headers(authenticated: true),
+          body: jsonEncode({'note': note}),
+        )
+        .timeout(timeout);
+    _decodeResponse(res);
+  }
+
+  /// PATCH /api/notifications (approve / dismiss update request)
+  Future<NotificationModel> resolveUpdateRequest(
+    String notificationId,
+    String action,
+  ) async {
+    final uri = Uri.parse('$baseUrl/api/notifications');
+    final res = await _http
+        .patch(
+          uri,
+          headers: _headers(authenticated: true),
+          body: jsonEncode({'id': notificationId, 'action': action}),
+        )
+        .timeout(timeout);
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    return NotificationModel.fromJson(
+      data['notification'] as Map<String, dynamic>,
+    );
+  }
+
   /// GET /api/routes/suggest?from=&to=
   Future<RouteSuggestionResult> suggestRoutes({
     required String from,

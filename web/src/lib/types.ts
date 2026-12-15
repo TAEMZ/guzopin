@@ -143,6 +143,7 @@ export interface PinDTO {
   lastConfirmedAt: string;
   expireAt?: string | null;
   myReaction?: ReactionType | null;
+  isReverse?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -150,11 +151,13 @@ export interface PinDTO {
 export interface NotificationDTO {
   id: string;
   recipientUsername: string;
-  type: "followed_user_pin" | "followed_route_pin" | "pin_confirmed";
+  type: "followed_user_pin" | "followed_route_pin" | "pin_confirmed" | "update_request";
   title: string;
   body: string;
   pinId: string;
   fromUsername: string;
+  note?: string | null;
+  requestStatus?: "pending" | "approved" | "dismissed" | null;
   read: boolean;
   createdAt: string;
 }

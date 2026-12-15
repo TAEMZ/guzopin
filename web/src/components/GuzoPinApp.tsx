@@ -44,6 +44,7 @@ import {
 import {
   createPin,
   deleteCommute,
+  deletePin,
   fetchCities,
   fetchCommutes,
   fetchFollows,
@@ -57,10 +58,13 @@ import {
   followTarget,
   markNotificationsRead,
   reactToPin,
+  requestPinUpdateNote,
+  resolveUpdateRequest,
   saveCommute,
   startProCheckout,
   subscribePush,
   unfollowTarget,
+  updatePin,
   verifyProSubscription,
   type CreatePinPayload,
 } from "@/lib/api";
@@ -1702,6 +1706,61 @@ export function GuzoPinApp() {
         onShowRouteOnMap={(legs) => {
           void showRouteForLegs(legs);
         }}
+        onUpdatePin={async (pinId, payload) => {
+          if (!auth?.deviceToken) {
+            setAuthModalOpen(true);
+            return;
+          }
+          try {
+            const res = await updatePin(pinId, payload, auth.deviceToken);
+            setPins((prev) =>
+              prev.map((p) => (p.id === pinId ? res.pin : p))
+            );
+            setSelectedPin(res.pin);
+            showToast(lang === "am" ? "ፒኑ ተሻሽሏል" : "Pin updated");
+          } catch (err) {
+            showToast(
+              err instanceof Error ? err.message : "Failed to update pin",
+              "error"
+            );
+          }
+        }}
+        onDeletePin={async (pinId) => {
+          if (!auth?.deviceToken) {
+            setAuthModalOpen(true);
+            return;
+          }
+          try {
+            await deletePin(pinId, auth.deviceToken);
+            setPins((prev) => prev.filter((p) => p.id !== pinId));
+            setSelectedPin(null);
+            showToast(lang === "am" ? "ፒኑ ተሰርዟል" : "Pin deleted");
+          } catch (err) {
+            showToast(
+              err instanceof Error ? err.message : "Failed to delete pin",
+              "error"
+            );
+          }
+        }}
+        onRequestUpdate={async (pinId, note) => {
+          if (!auth?.deviceToken) {
+            setAuthModalOpen(true);
+            return;
+          }
+          try {
+            await requestPinUpdateNote(pinId, note, auth.deviceToken);
+            showToast(
+              lang === "am"
+                ? "የማሻሻያ ጥያቄ ለባለቤቱ ተልኳል"
+                : "Update request sent to pin author"
+            );
+          } catch (err) {
+            showToast(
+              err instanceof Error ? err.message : "Failed to send request",
+              "error"
+            );
+          }
+        }}
         onNotify={(msg) => showToast(msg)}
       />
 
@@ -1884,6 +1943,40 @@ export function GuzoPinApp() {
         onClose={() => setNotifOpen(false)}
         onMarkAllRead={handleMarkAllRead}
         onSelectNotification={handleSelectNotification}
+        onInspectUser={(username) => {
+          setNotifOpen(false);
+          setInspectUsername(username);
+        }}
+        onResolveUpdateRequest={async (notificationId, action) => {
+          if (!auth?.deviceToken) return;
+          try {
+            const res = await resolveUpdateRequest(
+              notificationId,
+              action,
+              auth.deviceToken
+            );
+            setNotifications((prev) =>
+              prev.map((n) =>
+                n.id === notificationId ? res.notification : n
+              )
+            );
+            setUnreadCount((c) => Math.max(0, c - 1));
+            showToast(
+              action === "approve"
+                ? lang === "am"
+                  ? "ማሻሻያው ጸድቋል (+3 trust)"
+                  : "Update request approved"
+                : lang === "am"
+                  ? "ታልፏል"
+                  : "Update request dismissed"
+            );
+          } catch (err) {
+            showToast(
+              err instanceof Error ? err.message : "Failed to update request",
+              "error"
+            );
+          }
+        }}
         onOpenAuth={() => setAuthModalOpen(true)}
       />
 

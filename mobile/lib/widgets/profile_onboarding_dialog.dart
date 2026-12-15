@@ -57,8 +57,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 41;
-  static const String currentVersionName = '2.1.11';
+  static const int currentVersionCode = 42;
+  static const String currentVersionName = '2.1.12';
 
   // Lighter blue palette tokens
   static const Color _skyBlue = Color(0xFF60A5FA);
@@ -130,7 +130,9 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
       if (mounted) {
         setState(() {
           _profile = profileResp.user;
-          _recentPins = profileResp.recentPins;
+          _recentPins = widget.inspectUsername != null
+              ? profileResp.recentPins.take(3).toList()
+              : profileResp.recentPins;
         });
       }
     } catch (_) {

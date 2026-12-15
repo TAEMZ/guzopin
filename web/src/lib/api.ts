@@ -363,6 +363,73 @@ export function markNotificationsRead(
   );
 }
 
+export function updatePin(
+  pinId: string,
+  payload: {
+    fromPlace?: string;
+    toPlace?: string;
+    landmark?: string;
+    transportType?: PinDTO["transportType"];
+    fareMinEtb?: number | null;
+    fareMaxEtb?: number | null;
+    lastTaxiTime?: string | null;
+    wellLitNight?: boolean;
+  },
+  token: string
+): Promise<{ pin: PinDTO }> {
+  return requestJson<{ pin: PinDTO }>(
+    `/api/pins/${encodeURIComponent(pinId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    },
+    token
+  );
+}
+
+export function deletePin(
+  pinId: string,
+  token: string
+): Promise<{ deleted: boolean; id: string }> {
+  return requestJson<{ deleted: boolean; id: string }>(
+    `/api/pins/${encodeURIComponent(pinId)}`,
+    {
+      method: "DELETE",
+    },
+    token
+  );
+}
+
+export function requestPinUpdateNote(
+  pinId: string,
+  note: string,
+  token: string
+): Promise<{ ok: boolean }> {
+  return requestJson<{ ok: boolean }>(
+    `/api/pins/${encodeURIComponent(pinId)}/request-update`,
+    {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    },
+    token
+  );
+}
+
+export function resolveUpdateRequest(
+  id: string,
+  action: "approve" | "dismiss",
+  token: string
+): Promise<{ ok: boolean; notification: NotificationDTO }> {
+  return requestJson<{ ok: boolean; notification: NotificationDTO }>(
+    "/api/notifications",
+    {
+      method: "PATCH",
+      body: JSON.stringify({ id, action }),
+    },
+    token
+  );
+}
+
 export interface ChatMessagesResponse {
   messages: ChatMessageDTO[];
   count: number;

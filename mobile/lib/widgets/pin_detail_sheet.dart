@@ -22,6 +22,8 @@ class PinDetailSheet extends StatefulWidget {
   final VoidCallback? onFollowUser;
   final VoidCallback? onFollowRoute;
   final VoidCallback? onShareInChat;
+  final ValueChanged<PinModel>? onPinUpdated;
+  final ValueChanged<String>? onPinDeleted;
   final bool isFollowingUser;
   final bool isFollowingRoute;
   final AppLang lang;
@@ -37,6 +39,8 @@ class PinDetailSheet extends StatefulWidget {
     this.onFollowUser,
     this.onFollowRoute,
     this.onShareInChat,
+    this.onPinUpdated,
+    this.onPinDeleted,
     this.isFollowingUser = false,
     this.isFollowingRoute = false,
     this.lang = AppLang.en,
@@ -51,6 +55,47 @@ class PinDetailSheet extends StatefulWidget {
 class _PinDetailSheetState extends State<PinDetailSheet> {
   FareEstimateModel? _fareEstimate;
   bool _loadingFare = false;
+  bool _editingPin = false;
+  bool _busyAction = false;
+  bool _showRequestForm = false;
+  late TextEditingController _editFromCtrl;
+  late TextEditingController _editToCtrl;
+  late TextEditingController _editLandmarkCtrl;
+  late TextEditingController _editFareMinCtrl;
+  late TextEditingController _editFareMaxCtrl;
+  late TextEditingController _editLastTaxiCtrl;
+  late bool _editWellLit;
+  final TextEditingController _requestNoteCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _editFromCtrl = TextEditingController(text: widget.pin.fromPlace);
+    _editToCtrl = TextEditingController(text: widget.pin.toPlace);
+    _editLandmarkCtrl = TextEditingController(text: widget.pin.landmark);
+    _editFareMinCtrl = TextEditingController(
+      text: widget.pin.fareMinEtb?.toString() ?? '',
+    );
+    _editFareMaxCtrl = TextEditingController(
+      text: widget.pin.fareMaxEtb?.toString() ?? '',
+    );
+    _editLastTaxiCtrl = TextEditingController(
+      text: widget.pin.lastTaxiTime ?? '',
+    );
+    _editWellLit = widget.pin.wellLitNight;
+  }
+
+  @override
+  void dispose() {
+    _editFromCtrl.dispose();
+    _editToCtrl.dispose();
+    _editLandmarkCtrl.dispose();
+    _editFareMinCtrl.dispose();
+    _editFareMaxCtrl.dispose();
+    _editLastTaxiCtrl.dispose();
+    _requestNoteCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _loadFareEstimate() async {
     if (widget.apiClient == null || _loadingFare) return;
@@ -690,6 +735,291 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                 ],
               ],
             ),
+            if (widget.apiClient != null) ...[
+              const SizedBox(height: 12),
+              if (widget.apiClient!.cache.getAuthCredentials().username ==
+                  pin.authorUsername) ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _busyAction
+                          ? null
+                          : () => setState(() => _editingPin = !_editingPin),
+                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      label: Text(
+                        widget.lang == AppLang.am ? 'አርትዕ' : 'Edit pin',
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _busyAction
+                          ? null
+                          : () async {
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: Text(
+                                    widget.lang == AppLang.am
+                                        ? 'ፒኑን ይሰረዝ?'
+                                        : 'Delete pin?',
+                                  ),
+                                  content: Text(
+                                    '${pin.fromPlace} → ${pin.toPlace}',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.of(ctx).pop(false),
+                                      child: const Text('Cancel'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.of(ctx).pop(true),
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: Colors.red,
+                                      ),
+                                      child: const Text('Delete'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed != true) return;
+                              setState(() => _busyAction = true);
+                              try {
+                                await widget.apiClient!.deletePin(pin.id);
+                                if (!mounted) return;
+                                widget.onPinDeleted?.(pin.id);
+                                Navigator.of(context).pop();
+                              } catch (e) {
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('$e')),
+                                );
+                              } finally {
+                                if (mounted) {
+                                  setState(() => _busyAction = false);
+                                }
+                              }
+                            },
+                      icon: const Icon(Icons.delete_outline, size: 16),
+                      label: Text(
+                        widget.lang == AppLang.am ? 'ሰርዝ' : 'Delete',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.red,
+                      ),
+                    ),
+                  ],
+                ),
+                if (_editingPin) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: theme.dividerColor),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _editFromCtrl,
+                                decoration: const InputDecoration(
+                                  labelText: 'From',
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _editToCtrl,
+                                decoration: const InputDecoration(
+                                  labelText: 'To',
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _editLandmarkCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Landmark',
+                            isDense: true,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _editFareMinCtrl,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  labelText: 'Min ETB',
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _editFareMaxCtrl,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  labelText: 'Max ETB',
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _editLastTaxiCtrl,
+                                decoration: const InputDecoration(
+                                  labelText: 'Last taxi',
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        CheckboxListTile(
+                          value: _editWellLit,
+                          onChanged: (v) =>
+                              setState(() => _editWellLit = v ?? false),
+                          title: const Text(
+                            'Well lit at night',
+                            style: TextStyle(fontSize: 13),
+                          ),
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            TextButton(
+                              onPressed: () =>
+                                  setState(() => _editingPin = false),
+                              child: const Text('Cancel'),
+                            ),
+                            ElevatedButton(
+                              onPressed: _busyAction
+                                  ? null
+                                  : () async {
+                                      setState(() => _busyAction = true);
+                                      try {
+                                        final updated = await widget.apiClient!
+                                            .updatePin(
+                                          pin.id,
+                                          fromPlace: _editFromCtrl.text.trim(),
+                                          toPlace: _editToCtrl.text.trim(),
+                                          landmark:
+                                              _editLandmarkCtrl.text.trim(),
+                                          fareMinEtb: int.tryParse(
+                                            _editFareMinCtrl.text.trim(),
+                                          ),
+                                          fareMaxEtb: int.tryParse(
+                                            _editFareMaxCtrl.text.trim(),
+                                          ),
+                                          lastTaxiTime:
+                                              _editLastTaxiCtrl.text.trim(),
+                                          wellLitNight: _editWellLit,
+                                        );
+                                        if (!mounted) return;
+                                        setState(() => _editingPin = false);
+                                        widget.onPinUpdated?.(updated);
+                                      } catch (e) {
+                                        if (!mounted) return;
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(content: Text('$e')),
+                                        );
+                                      } finally {
+                                        if (mounted) {
+                                          setState(() => _busyAction = false);
+                                        }
+                                      }
+                                    },
+                              child: const Text('Save'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ] else ...[
+                OutlinedButton.icon(
+                  onPressed: _busyAction
+                      ? null
+                      : () =>
+                          setState(() => _showRequestForm = !_showRequestForm),
+                  icon: const Icon(Icons.rate_review_outlined, size: 16),
+                  label: Text(
+                    widget.lang == AppLang.am ? 'ማሻሻያ ጠይቅ' : 'Request update',
+                  ),
+                ),
+                if (_showRequestForm) ...[
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _requestNoteCtrl,
+                    maxLines: 2,
+                    maxLength: 280,
+                    decoration: InputDecoration(
+                      hintText: widget.lang == AppLang.am
+                          ? 'ምን ተቀየረ? (ለምሳሌ፡ ታሪፍ 25 ብር)'
+                          : 'What changed? (e.g. Fare is now 25 ETB)',
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: ElevatedButton(
+                      onPressed: _busyAction
+                          ? null
+                          : () async {
+                              final note = _requestNoteCtrl.text.trim();
+                              if (note.length < 3) return;
+                              setState(() => _busyAction = true);
+                              try {
+                                await widget.apiClient!
+                                    .requestPinUpdate(pin.id, note);
+                                if (!mounted) return;
+                                _requestNoteCtrl.clear();
+                                setState(() => _showRequestForm = false);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Update request sent to pin author',
+                                    ),
+                                  ),
+                                );
+                              } catch (e) {
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('$e')),
+                                );
+                              } finally {
+                                if (mounted) {
+                                  setState(() => _busyAction = false);
+                                }
+                              }
+                            },
+                      child: const Text('Send request'),
+                    ),
+                  ),
+                ],
+              ],
+            ],
           ],
         ),
       ),

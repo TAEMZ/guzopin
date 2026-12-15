@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../models/guzopin_models.dart';
 import '../services/api_client.dart';
 import '../theme/guzopin_theme.dart';
+import '../widgets/profile_onboarding_dialog.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final GuzoPinApiClient apiClient;
@@ -196,14 +197,142 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        Text(
-                          'from @${n.fromUsername}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.primary,
+                        InkWell(
+                          onTap: n.fromUsername.isEmpty
+                              ? null
+                              : () {
+                                  showDialog<void>(
+                                    context: context,
+                                    builder: (_) => ProfileOnboardingDialog(
+                                      apiClient: widget.apiClient,
+                                      inspectUsername: n.fromUsername,
+                                      onAuthChanged: (_) {},
+                                    ),
+                                  );
+                                },
+                          child: Text(
+                            'from @${n.fromUsername}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: colorScheme.primary,
+                              decoration: TextDecoration.underline,
+                            ),
                           ),
                         ),
+                        if (n.type == NotificationType.updateRequest) ...[
+                          const SizedBox(height: 8),
+                          if (n.requestStatus == 'pending')
+                            Row(
+                              children: [
+                                ElevatedButton.icon(
+                                  onPressed: _loading
+                                      ? null
+                                      : () async {
+                                          try {
+                                            final updated = await widget.apiClient
+                                                .resolveUpdateRequest(
+                                              n.id,
+                                              'approve',
+                                            );
+                                            if (!mounted) return;
+                                            setState(() {
+                                              _items[index] = updated;
+                                            });
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                  'Update request approved (+3 trust)',
+                                                ),
+                                              ),
+                                            );
+                                          } catch (e) {
+                                            if (!mounted) return;
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              SnackBar(content: Text('$e')),
+                                            );
+                                          }
+                                        },
+                                  icon: const Icon(Icons.check, size: 15),
+                                  label: const Text('Approve'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: GuzoPinColors.confirmPine,
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ),
+                                    textStyle: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                OutlinedButton(
+                                  onPressed: _loading
+                                      ? null
+                                      : () async {
+                                          try {
+                                            final updated = await widget.apiClient
+                                                .resolveUpdateRequest(
+                                              n.id,
+                                              'dismiss',
+                                            );
+                                            if (!mounted) return;
+                                            setState(() {
+                                              _items[index] = updated;
+                                            });
+                                          } catch (e) {
+                                            if (!mounted) return;
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              SnackBar(content: Text('$e')),
+                                            );
+                                          }
+                                        },
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ),
+                                    textStyle: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  child: const Text('Dismiss'),
+                                ),
+                              ],
+                            )
+                          else if (n.requestStatus != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: n.requestStatus == 'approved'
+                                    ? GuzoPinColors.confirmPine.withOpacity(0.15)
+                                    : mutedColor.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                n.requestStatus == 'approved'
+                                    ? 'Approved'
+                                    : 'Dismissed',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: n.requestStatus == 'approved'
+                                      ? GuzoPinColors.confirmPine
+                                      : mutedColor,
+                                ),
+                              ),
+                            ),
+                        ],
                       ],
                     ),
                   );

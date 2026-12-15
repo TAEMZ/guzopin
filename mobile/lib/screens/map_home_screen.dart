@@ -833,6 +833,19 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           onInspectUser: (username) =>
               _openOnboarding(inspectUsername: username),
           onShareInChat: () => _openChat(initialSharedPin: currentPin),
+          onPinUpdated: (updated) {
+            setState(() {
+              _pins = _pins
+                  .map((p) => p.id == updated.id ? updated : p)
+                  .toList();
+            });
+            setSheetState(() => currentPin = updated);
+          },
+          onPinDeleted: (deletedId) {
+            setState(() {
+              _pins = _pins.where((p) => p.id != deletedId).toList();
+            });
+          },
           onFollowUser: () async {
             final authed = await _ensureAuthenticated();
             if (!authed) return;
@@ -1964,7 +1977,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                                         vertical: 3,
                                       ),
                                       child: Text(
-                                        '${idx + 1}. ${leg.fromPlace} → ${leg.toPlace}  |  ${strings.transportLabel(leg.transportType)}  |  ${leg.fareLabel}',
+                                        '${idx + 1}. ${leg.fromPlace} → ${leg.toPlace}${leg.isReverse ? ' (Return unconfirmed)' : ''}  |  ${strings.transportLabel(leg.transportType)}  |  ${leg.fareLabel}',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(

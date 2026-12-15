@@ -192,7 +192,8 @@ enum WeatherTag {
 enum NotificationType {
   followedUserPin('followed_user_pin'),
   followedRoutePin('followed_route_pin'),
-  pinConfirmed('pin_confirmed');
+  pinConfirmed('pin_confirmed'),
+  updateRequest('update_request');
 
   const NotificationType(this.apiValue);
   final String apiValue;
@@ -381,6 +382,7 @@ class PinModel {
   final DateTime lastConfirmedAt;
   final DateTime? expireAt;
   final ReactionType? myReaction;
+  final bool isReverse;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -418,6 +420,7 @@ class PinModel {
     required this.lastConfirmedAt,
     this.expireAt,
     this.myReaction,
+    this.isReverse = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -485,6 +488,7 @@ class PinModel {
           _parseDate(json['lastConfirmedAt']) ?? DateTime.now().toUtc(),
       expireAt: _parseDate(json['expireAt']),
       myReaction: ReactionType.fromJson(json['myReaction'] as String?),
+      isReverse: json['isReverse'] as bool? ?? false,
       createdAt: _parseDate(json['createdAt']) ?? DateTime.now().toUtc(),
       updatedAt: _parseDate(json['updatedAt']) ?? DateTime.now().toUtc(),
     );
@@ -525,6 +529,7 @@ class PinModel {
         'lastConfirmedAt': lastConfirmedAt.toUtc().toIso8601String(),
         'expireAt': expireAt?.toUtc().toIso8601String(),
         'myReaction': myReaction?.apiValue,
+        if (isReverse) 'isReverse': true,
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
       };
@@ -538,6 +543,8 @@ class NotificationModel {
   final String body;
   final String pinId;
   final String fromUsername;
+  final String? note;
+  final String? requestStatus;
   final bool read;
   final DateTime createdAt;
 
@@ -549,6 +556,8 @@ class NotificationModel {
     required this.body,
     required this.pinId,
     required this.fromUsername,
+    this.note,
+    this.requestStatus,
     required this.read,
     required this.createdAt,
   });
@@ -562,6 +571,8 @@ class NotificationModel {
       body: json['body'] as String? ?? '',
       pinId: json['pinId'] as String? ?? '',
       fromUsername: json['fromUsername'] as String? ?? '',
+      note: json['note'] as String?,
+      requestStatus: json['requestStatus'] as String?,
       read: json['read'] as bool? ?? false,
       createdAt: _parseDate(json['createdAt']) ?? DateTime.now().toUtc(),
     );
@@ -575,6 +586,8 @@ class NotificationModel {
         'body': body,
         'pinId': pinId,
         'fromUsername': fromUsername,
+        if (note != null) 'note': note,
+        if (requestStatus != null) 'requestStatus': requestStatus,
         'read': read,
         'createdAt': createdAt.toUtc().toIso8601String(),
       };

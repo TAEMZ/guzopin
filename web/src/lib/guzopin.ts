@@ -161,11 +161,13 @@ interface FollowDoc {
 interface NotificationDoc {
   _id?: ObjectId;
   recipientUsername: string;
-  type: "followed_user_pin" | "followed_route_pin" | "pin_confirmed";
+  type: "followed_user_pin" | "followed_route_pin" | "pin_confirmed" | "update_request";
   title: string;
   body: string;
   pinId: string;
   fromUsername: string;
+  note?: string | null;
+  requestStatus?: "pending" | "approved" | "dismissed" | null;
   read: boolean;
   createdAt: Date;
   expireAt: Date;
@@ -2664,7 +2666,12 @@ export async function suggestRoutes(
         const dto = hydratedById.get(s.doc._id?.toString() ?? "");
         if (!dto) return null;
         return s.isReverse
-          ? { ...dto, fromPlace: dto.toPlace, toPlace: dto.fromPlace }
+          ? {
+              ...dto,
+              fromPlace: dto.toPlace,
+              toPlace: dto.fromPlace,
+              isReverse: true,
+            }
           : dto;
       })
       .filter((x): x is PinDTO => Boolean(x));
@@ -2832,6 +2839,8 @@ export async function getNotifications(
       body: d.body,
       pinId: d.pinId,
       fromUsername: d.fromUsername,
+      ...(d.note ? { note: d.note } : {}),
+      ...(d.requestStatus ? { requestStatus: d.requestStatus } : {}),
       read: d.read,
       createdAt: d.createdAt.toISOString(),
     })),
@@ -2862,6 +2871,236 @@ export async function markNotificationsRead(
 
   const res = await col.updateMany(filter, { $set: { read: true } });
   return { modifiedCount: res.modifiedCount };
+}
+
+export async function updatePinByAuthor(
+  pinId: string,
+  authorUsername: string,
+  input: {
+    fromPlace?: string;
+    toPlace?: string;
+    landmark?: string;
+    transportType?: PinDoc["transportType"];
+    fareMinEtb?: number | null;
+    fareMaxEtb?: number | null;
+    lastTaxiTime?: string | null;
+    wellLitNight?: boolean;
+    queueStatus?: PinDoc["queueStatus"];
+  }
+): Promise<PinDTO> {
+  if (!ObjectId.isValid(pinId)) {
+    throw new HttpError(400, "Invalid pin ID");
+  }
+  const db = await getDb();
+  const pinsCol = db.collection<PinDoc>("pins");
+  const existing = await pinsCol.findOne({ _id: new ObjectId(pinId) });
+  if (!existing) {
+    throw new HttpError(404, "Pin not found");
+  }
+  if (existing.authorUsername !== authorUsername.toLowerCase()) {
+    throw new HttpError(403, "Only the pin author can edit this pin");
+  }
+
+  const nextFrom = (input.fromPlace ?? existing.fromPlace).trim().slice(0, 80);
+  const nextTo = (input.toPlace ?? existing.toPlace).trim().slice(0, 80);
+  const nextLandmark = (input.landmark ?? existing.landmark).trim().slice(0, 120);
+  if (!nextFrom || !nextTo) {
+    throw new HttpError(400, "From and To places are required");
+  }
+
+  const fareMin =
+    input.fareMinEtb === undefined
+      ? existing.fareMinEtb
+      : input.fareMinEtb === null
+        ? null
+        : Math.max(0, Math.min(50000, Math.round(input.fareMinEtb)));
+  const fareMax =
+    input.fareMaxEtb === undefined
+      ? existing.fareMaxEtb
+      : input.fareMaxEtb === null
+        ? null
+        : Math.max(0, Math.min(50000, Math.round(input.fareMaxEtb)));
+
+  const now = new Date();
+  await pinsCol.updateOne(
+    { _id: existing._id },
+    {
+      $set: {
+        fromPlace: nextFrom,
+        toPlace: nextTo,
+        fromKey: normalizePlaceKey(nextFrom),
+        toKey: normalizePlaceKey(nextTo),
+        landmark: nextLandmark,
+        searchTokens: buildSearchTokens(nextFrom, nextTo, nextLandmark),
+        transportType: input.transportType ?? existing.transportType,
+        fareMinEtb: fareMin,
+        fareMaxEtb:
+          fareMin !== null && fareMax !== null && fareMax < fareMin
+            ? fareMin
+            : fareMax,
+        lastTaxiTime:
+          input.lastTaxiTime === undefined
+            ? existing.lastTaxiTime
+            : input.lastTaxiTime?.trim() || null,
+        wellLitNight: input.wellLitNight ?? existing.wellLitNight,
+        ...(input.queueStatus
+          ? { queueStatus: input.queueStatus, queueUpdatedAt: now }
+          : {}),
+        updatedAt: now,
+      },
+    }
+  );
+
+  const updated = await pinsCol.findOne({ _id: existing._id });
+  if (!updated) {
+    throw new HttpError(404, "Pin not found after update");
+  }
+  const [dto] = await hydratePins([updated], authorUsername);
+  return dto;
+}
+
+export async function deletePinByAuthor(
+  pinId: string,
+  authorUsername: string
+): Promise<{ deleted: true; id: string }> {
+  if (!ObjectId.isValid(pinId)) {
+    throw new HttpError(400, "Invalid pin ID");
+  }
+  const db = await getDb();
+  const pinsCol = db.collection<PinDoc>("pins");
+  const existing = await pinsCol.findOne({ _id: new ObjectId(pinId) });
+  if (!existing) {
+    throw new HttpError(404, "Pin not found");
+  }
+  if (existing.authorUsername !== authorUsername.toLowerCase()) {
+    throw new HttpError(403, "Only the pin author can delete this pin");
+  }
+
+  await pinsCol.deleteOne({ _id: existing._id });
+  await db.collection<NotificationDoc>("notifications").deleteMany({ pinId });
+  return { deleted: true, id: pinId };
+}
+
+export async function requestPinUpdate(
+  pinId: string,
+  requesterUsername: string,
+  note: string
+): Promise<{ ok: true }> {
+  if (!ObjectId.isValid(pinId)) {
+    throw new HttpError(400, "Invalid pin ID");
+  }
+  const cleanNote = note.trim().slice(0, 280);
+  if (cleanNote.length < 3) {
+    throw new HttpError(400, "Please enter a short note (at least 3 characters)");
+  }
+
+  const db = await getDb();
+  const pin = await db
+    .collection<PinDoc>("pins")
+    .findOne({ _id: new ObjectId(pinId) });
+  if (!pin) {
+    throw new HttpError(404, "Pin not found");
+  }
+
+  const requester = requesterUsername.trim().toLowerCase();
+  if (pin.authorUsername === requester) {
+    throw new HttpError(400, "You can edit your own pin directly");
+  }
+
+  const now = new Date();
+  await db.collection<NotificationDoc>("notifications").insertOne({
+    recipientUsername: pin.authorUsername,
+    type: "update_request",
+    title: `Update request from @${requester}`,
+    body: `${pin.fromPlace} → ${pin.toPlace}: "${cleanNote}"`,
+    pinId,
+    fromUsername: requester,
+    note: cleanNote,
+    requestStatus: "pending",
+    read: false,
+    createdAt: now,
+    expireAt: new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000),
+  });
+
+  return { ok: true };
+}
+
+export async function resolveUpdateRequestNotification(
+  notificationId: string,
+  authorUsername: string,
+  action: "approve" | "dismiss"
+): Promise<{ ok: true; notification: NotificationDTO }> {
+  if (!ObjectId.isValid(notificationId)) {
+    throw new HttpError(400, "Invalid notification ID");
+  }
+
+  const db = await getDb();
+  const notifCol = db.collection<NotificationDoc>("notifications");
+  const notif = await notifCol.findOne({
+    _id: new ObjectId(notificationId),
+    recipientUsername: authorUsername.toLowerCase(),
+  });
+  if (!notif) {
+    throw new HttpError(404, "Notification not found");
+  }
+
+  const nextStatus = action === "approve" ? "approved" : "dismissed";
+  await notifCol.updateOne(
+    { _id: notif._id },
+    { $set: { requestStatus: nextStatus, read: true } }
+  );
+
+  if (action === "approve" && notif.fromUsername) {
+    const usersCol = db.collection<UserDoc>("users");
+    const requesterDoc = await usersCol.findOne({
+      username: notif.fromUsername,
+    });
+    if (requesterDoc) {
+      const nextTrust = requesterDoc.trustScore + 3;
+      await usersCol.updateOne(
+        { _id: requesterDoc._id },
+        {
+          $set: {
+            trustScore: nextTrust,
+            tier: computeUserTier(nextTrust),
+          },
+          $inc: { points: 2 },
+        }
+      );
+    }
+
+    const now = new Date();
+    await notifCol.insertOne({
+      recipientUsername: notif.fromUsername,
+      type: "pin_confirmed",
+      title: `@${authorUsername} approved your update note`,
+      body: notif.note
+        ? `Approved note: "${notif.note}"`
+        : "Your route update suggestion was approved (+3 trust).",
+      pinId: notif.pinId,
+      fromUsername: authorUsername.toLowerCase(),
+      read: false,
+      createdAt: now,
+      expireAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+    });
+  }
+
+  return {
+    ok: true,
+    notification: {
+      id: String(notif._id),
+      recipientUsername: notif.recipientUsername,
+      type: notif.type,
+      title: notif.title,
+      body: notif.body,
+      pinId: notif.pinId,
+      fromUsername: notif.fromUsername,
+      note: notif.note ?? null,
+      requestStatus: nextStatus,
+      read: true,
+      createdAt: notif.createdAt.toISOString(),
+    },
+  };
 }
 
 export async function getUserProfile(

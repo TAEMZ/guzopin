@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BellRing, CheckCheck, X } from "lucide-react";
+import { Bell, BellRing, Check, CheckCheck, UserCheck, X } from "lucide-react";
 import type { AppLang, NotificationDTO } from "@/lib/types";
 import { formatPinTimestamp, getStrings } from "@/lib/i18n";
 
@@ -17,6 +17,11 @@ interface NotificationsDrawerProps {
   onClose: () => void;
   onMarkAllRead: () => Promise<void>;
   onSelectNotification: (notification: NotificationDTO) => void;
+  onInspectUser?: (username: string) => void;
+  onResolveUpdateRequest?: (
+    notificationId: string,
+    action: "approve" | "dismiss"
+  ) => Promise<void>;
   onOpenAuth: () => void;
 }
 
@@ -33,6 +38,8 @@ export function NotificationsDrawer({
   onClose,
   onMarkAllRead,
   onSelectNotification,
+  onInspectUser,
+  onResolveUpdateRequest,
   onOpenAuth,
 }: NotificationsDrawerProps) {
   if (!open) return null;
@@ -131,13 +138,16 @@ export function NotificationsDrawer({
           ) : (
             <ul className="divide-y divide-[var(--border-hairline)]">
               {notifications.map((item) => (
-                <li key={item.id}>
+                <li
+                  key={item.id}
+                  className={`px-4 py-3 transition-colors ${
+                    item.read ? "bg-[var(--bg-surface)]" : "bg-[var(--bg-card)]"
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => onSelectNotification(item)}
-                    className={`block w-full px-4 py-3 text-left transition-colors hover:bg-[var(--bg-card)] ${
-                      item.read ? "bg-[var(--bg-surface)]" : "bg-[var(--bg-card)]"
-                    }`}
+                    className="block w-full text-left hover:opacity-90"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-[var(--text-primary)]">
@@ -150,12 +160,67 @@ export function NotificationsDrawer({
                     <p className="mt-1 text-xs text-[var(--text-secondary)]">
                       {item.body}
                     </p>
-                    {!item.read && (
-                      <span className="mt-1.5 inline-block rounded bg-[var(--minibus-cobalt)]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--minibus-cobalt)]">
-                        {t.unreadBadge}
-                      </span>
-                    )}
                   </button>
+
+                  {item.type === "update_request" && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {item.fromUsername && (
+                        <button
+                          type="button"
+                          onClick={() => onInspectUser?.(item.fromUsername)}
+                          className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--minibus-cobalt)] hover:bg-[var(--bg-subtle)]"
+                        >
+                          <UserCheck className="h-3 w-3" />
+                          @{item.fromUsername}
+                        </button>
+                      )}
+                      {item.requestStatus === "pending" ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onResolveUpdateRequest?.(item.id, "approve")
+                            }
+                            className="inline-flex items-center gap-1 rounded-md bg-[var(--confirm-pine)] px-2.5 py-1 text-[11px] font-bold text-white hover:opacity-90"
+                          >
+                            <Check className="h-3 w-3" />
+                            {lang === "am" ? "አጽድቅ" : "Approve"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onResolveUpdateRequest?.(item.id, "dismiss")
+                            }
+                            className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                          >
+                            {lang === "am" ? "አልፈው" : "Dismiss"}
+                          </button>
+                        </>
+                      ) : item.requestStatus ? (
+                        <span
+                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                            item.requestStatus === "approved"
+                              ? "bg-[var(--confirm-pine)]/15 text-[var(--confirm-pine)]"
+                              : "bg-[var(--bg-subtle)] text-[var(--text-muted)]"
+                          }`}
+                        >
+                          {item.requestStatus === "approved"
+                            ? lang === "am"
+                              ? "ጸድቋል"
+                              : "Approved"
+                            : lang === "am"
+                              ? "ታልፏል"
+                              : "Dismissed"}
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
+
+                  {!item.read && item.type !== "update_request" && (
+                    <span className="mt-1.5 inline-block rounded bg-[var(--minibus-cobalt)]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--minibus-cobalt)]">
+                      {t.unreadBadge}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

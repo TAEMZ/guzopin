@@ -323,7 +323,7 @@ export function AuthAndProfileModal({
         </p>
       ) : (
         <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)]">
-          {recentPins.slice(0, 8).map((pin) => {
+          {recentPins.slice(0, isInspecting ? 3 : 8).map((pin) => {
             const fare = formatFareEtb(pin.fareMinEtb, pin.fareMaxEtb);
             const tMeta = TRANSPORT_META[pin.transportType];
             return (

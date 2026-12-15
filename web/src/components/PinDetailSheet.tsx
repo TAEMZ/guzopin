@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Moon,
   Navigation,
+  Pencil,
   Plus,
   Route,
   Share2,
@@ -83,6 +84,20 @@ interface PinDetailSheetProps {
   onInspectUser?: (username: string) => void;
   onShareInChat?: (pin: PinDTO) => void;
   onShowRouteOnMap?: (legs: PinDTO[]) => void;
+  onUpdatePin?: (
+    pinId: string,
+    payload: {
+      fromPlace: string;
+      toPlace: string;
+      landmark: string;
+      fareMinEtb: number | null;
+      fareMaxEtb: number | null;
+      lastTaxiTime: string | null;
+      wellLitNight: boolean;
+    }
+  ) => Promise<void>;
+  onDeletePin?: (pinId: string) => Promise<void>;
+  onRequestUpdate?: (pinId: string, note: string) => Promise<void>;
   onNotify?: (message: string) => void;
 }
 
@@ -405,6 +420,9 @@ export function PinDetailSheet({
   onInspectUser,
   onShareInChat,
   onShowRouteOnMap,
+  onUpdatePin,
+  onDeletePin,
+  onRequestUpdate,
   onNotify,
 }: PinDetailSheetProps) {
   const t = getStrings(lang);
@@ -422,6 +440,39 @@ export function PinDetailSheet({
   const [savingCommute, setSavingCommute] = useState(false);
   const [showCommuteForm, setShowCommuteForm] = useState(false);
   const [commuteLabel, setCommuteLabel] = useState("");
+  const [editingPin, setEditingPin] = useState(false);
+  const [editFrom, setEditFrom] = useState("");
+  const [editTo, setEditTo] = useState("");
+  const [editLandmark, setEditLandmark] = useState("");
+  const [editFareMin, setEditFareMin] = useState("");
+  const [editFareMax, setEditFareMax] = useState("");
+  const [editLastTaxi, setEditLastTaxi] = useState("");
+  const [editWellLit, setEditWellLit] = useState(false);
+  const [editBusy, setEditBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showRequestForm, setShowRequestForm] = useState(false);
+  const [requestNote, setRequestNote] = useState("");
+  const [requestBusy, setRequestBusy] = useState(false);
+
+  useEffect(() => {
+    setEditingPin(false);
+    setConfirmDelete(false);
+    setShowRequestForm(false);
+    setRequestNote("");
+    if (selectedPin) {
+      setEditFrom(selectedPin.fromPlace);
+      setEditTo(selectedPin.toPlace);
+      setEditLandmark(selectedPin.landmark);
+      setEditFareMin(
+        selectedPin.fareMinEtb !== null ? String(selectedPin.fareMinEtb) : ""
+      );
+      setEditFareMax(
+        selectedPin.fareMaxEtb !== null ? String(selectedPin.fareMaxEtb) : ""
+      );
+      setEditLastTaxi(selectedPin.lastTaxiTime ?? "");
+      setEditWellLit(selectedPin.wellLitNight);
+    }
+  }, [selectedPin?.id]);
 
   useEffect(() => {
     if (!selectedPin) {
@@ -1123,6 +1174,232 @@ export function PinDetailSheet({
                   {t.postLiveAlert}
                 </button>
               </div>
+
+              {/* Author Edit / Delete OR Other User Request Update */}
+              <div className="mt-2.5 border-t border-[var(--border-hairline)] pt-2.5">
+                {currentUsername === selectedPin.authorUsername ? (
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {onUpdatePin && (
+                        <button
+                          type="button"
+                          onClick={() => setEditingPin((v) => !v)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                        >
+                          <Pencil className="h-3.5 w-3.5 text-[var(--minibus-cobalt)]" />
+                          {lang === "am" ? "አርትዕ" : "Edit pin"}
+                        </button>
+                      )}
+                      {onDeletePin && !confirmDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(true)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-500/20"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {lang === "am" ? "ሰርዝ" : "Delete"}
+                        </button>
+                      )}
+                      {onDeletePin && confirmDelete && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={editBusy}
+                            onClick={async () => {
+                              setEditBusy(true);
+                              try {
+                                await onDeletePin(selectedPin.id);
+                              } finally {
+                                setEditBusy(false);
+                              }
+                            }}
+                            className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-60"
+                          >
+                            {lang === "am" ? "እርግጠኛ ነኝ፣ ሰርዝ" : "Confirm delete"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDelete(false)}
+                            className="rounded-lg border border-[var(--border-hairline)] px-2 py-1 text-xs text-[var(--text-muted)]"
+                          >
+                            {t.cancel}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {editingPin && onUpdatePin && (
+                      <form
+                        className="mt-2.5 space-y-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5"
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          setEditBusy(true);
+                          try {
+                            await onUpdatePin(selectedPin.id, {
+                              fromPlace: editFrom.trim(),
+                              toPlace: editTo.trim(),
+                              landmark: editLandmark.trim(),
+                              fareMinEtb: editFareMin.trim()
+                                ? Number(editFareMin)
+                                : null,
+                              fareMaxEtb: editFareMax.trim()
+                                ? Number(editFareMax)
+                                : null,
+                              lastTaxiTime: editLastTaxi.trim() || null,
+                              wellLitNight: editWellLit,
+                            });
+                            setEditingPin(false);
+                          } finally {
+                            setEditBusy(false);
+                          }
+                        }}
+                      >
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={editFrom}
+                            onChange={(e) => setEditFrom(e.target.value)}
+                            placeholder={lang === "am" ? "መነሻ" : "From"}
+                            required
+                            className="rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs text-[var(--text-primary)]"
+                          />
+                          <input
+                            type="text"
+                            value={editTo}
+                            onChange={(e) => setEditTo(e.target.value)}
+                            placeholder={lang === "am" ? "መድረሻ" : "To"}
+                            required
+                            className="rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs text-[var(--text-primary)]"
+                          />
+                        </div>
+                        <input
+                          type="text"
+                          value={editLandmark}
+                          onChange={(e) => setEditLandmark(e.target.value)}
+                          placeholder={lang === "am" ? "ምልክት / ማቆሚያ" : "Landmark"}
+                          className="w-full rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs text-[var(--text-primary)]"
+                        />
+                        <div className="grid grid-cols-3 gap-2">
+                          <input
+                            type="number"
+                            value={editFareMin}
+                            onChange={(e) => setEditFareMin(e.target.value)}
+                            placeholder="Min ETB"
+                            className="rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs text-[var(--text-primary)]"
+                          />
+                          <input
+                            type="number"
+                            value={editFareMax}
+                            onChange={(e) => setEditFareMax(e.target.value)}
+                            placeholder="Max ETB"
+                            className="rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs text-[var(--text-primary)]"
+                          />
+                          <input
+                            type="text"
+                            value={editLastTaxi}
+                            onChange={(e) => setEditLastTaxi(e.target.value)}
+                            placeholder="21:30"
+                            className="rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs text-[var(--text-primary)]"
+                          />
+                        </div>
+                        <label className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                          <input
+                            type="checkbox"
+                            checked={editWellLit}
+                            onChange={(e) => setEditWellLit(e.target.checked)}
+                          />
+                          {lang === "am" ? "ማታ ብርሃን አለው" : "Well lit at night"}
+                        </label>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingPin(false)}
+                            className="rounded border border-[var(--border-hairline)] px-2.5 py-1 text-xs text-[var(--text-muted)]"
+                          >
+                            {t.cancel}
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={editBusy}
+                            className="rounded bg-[var(--minibus-cobalt)] px-3 py-1 text-xs font-bold text-white hover:opacity-90 disabled:opacity-60"
+                          >
+                            {editBusy ? "..." : lang === "am" ? "አስቀምጥ" : "Save"}
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                ) : (
+                  onRequestUpdate && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setShowRequestForm((v) => !v)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5 text-[var(--minibus-cobalt)]" />
+                        {lang === "am" ? "ማሻሻያ ጠይቅ" : "Request update"}
+                      </button>
+
+                      {showRequestForm && (
+                        <form
+                          className="mt-2 space-y-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5"
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            if (requestNote.trim().length < 3) return;
+                            setRequestBusy(true);
+                            try {
+                              await onRequestUpdate(
+                                selectedPin.id,
+                                requestNote.trim()
+                              );
+                              setRequestNote("");
+                              setShowRequestForm(false);
+                            } finally {
+                              setRequestBusy(false);
+                            }
+                          }}
+                        >
+                          <textarea
+                            rows={2}
+                            maxLength={280}
+                            value={requestNote}
+                            onChange={(e) => setRequestNote(e.target.value)}
+                            placeholder={
+                              lang === "am"
+                                ? "ምን ተቀየረ? (ለምሳሌ፡ ታሪፍ 25 ብር ሆኗል)"
+                                : "What changed? (e.g. Fare is now 25 ETB or stop moved)"
+                            }
+                            className="w-full rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1.5 text-xs text-[var(--text-primary)]"
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowRequestForm(false)}
+                              className="rounded border border-[var(--border-hairline)] px-2.5 py-1 text-xs text-[var(--text-muted)]"
+                            >
+                              {t.cancel}
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={
+                                requestBusy || requestNote.trim().length < 3
+                              }
+                              className="rounded bg-[var(--minibus-cobalt)] px-3 py-1 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
+                            >
+                              {requestBusy
+                                ? "..."
+                                : lang === "am"
+                                  ? "ላክ"
+                                  : "Send request"}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  )
+                )}
+              </div>
             </div>
           </div>
         ) : (
@@ -1288,6 +1565,13 @@ export function PinDetailSheet({
                                       <span className="min-w-0 truncate text-[var(--text-primary)]">
                                         {lIdx + 1}. {leg.fromPlace} →{" "}
                                         {leg.toPlace}
+                                        {leg.isReverse && (
+                                          <span className="ml-1.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">
+                                            {lang === "am"
+                                              ? "መመለሻ (ያልተረጋገጠ)"
+                                              : "Return (unconfirmed)"}
+                                          </span>
+                                        )}
                                       </span>
                                       <span className="tabular-nums shrink-0 font-semibold text-[#2563EB]">
                                         {formatFareEtb(
