@@ -17,6 +17,7 @@ import {
   MessageSquare,
   Plus,
   Search,
+  Sparkles,
   User,
   X,
 } from "lucide-react";
@@ -67,7 +68,9 @@ import {
   updatePin,
   verifyProSubscription,
   type CreatePinPayload,
+  type AiUiAction,
 } from "@/lib/api";
+import { AiNavigatorDrawer } from "@/components/AiNavigatorDrawer";
 import { getStrings } from "@/lib/i18n";
 import {
   ONBOARDING_DONE_KEY,
@@ -203,6 +206,7 @@ export function GuzoPinApp() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [proBenefitsOpen, setProBenefitsOpen] = useState(false);
   const [proPhoneNumber, setProPhoneNumber] = useState("0900123456");
@@ -1548,6 +1552,17 @@ export function GuzoPinApp() {
 
           <button
             type="button"
+            onClick={() => setAiOpen(true)}
+            title="AI Navigator"
+            aria-label="AI Navigator"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] px-2.5 py-2 text-xs font-bold text-white shadow-sm hover:opacity-90"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span className="hidden sm:inline">AI</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setTourOpen(true)}
             title={lang === "am" ? "የባህሪያት መመሪያ" : "Feature guide"}
             aria-label={lang === "am" ? "የባህሪያት መመሪያ" : "Feature guide"}
@@ -1989,6 +2004,77 @@ export function GuzoPinApp() {
         lang={lang}
         onSelectCity={handleSelectCity}
         onClose={() => setCityPickerOpen(false)}
+      />
+
+      <AiNavigatorDrawer
+        open={aiOpen}
+        city={activeCity}
+        lang={lang}
+        gpsCoords={gpsCoords}
+        token={auth?.deviceToken}
+        onClose={() => setAiOpen(false)}
+        onExecuteActions={(actions: AiUiAction[]) => {
+          for (const act of actions) {
+            if (act.type === "show_route") {
+              setFromQuery(act.from);
+              setToQuery(act.to);
+              loadPins(
+                center[0],
+                center[1],
+                act.from,
+                act.to,
+                activeFilter,
+                activeCity.slug,
+                auth?.deviceToken
+              );
+              if (act.legs.length > 0) {
+                void showRouteForLegs(act.legs);
+              }
+              if (act.directPin) {
+                setSelectedPin(act.directPin);
+              }
+              setAiOpen(false);
+            } else if (act.type === "focus_location") {
+              const nextCenter: [number, number] = [act.lng, act.lat];
+              setCenter(nextCenter);
+              setMapZoom(14.8);
+              setLastQueriedCenter(nextCenter);
+              loadPins(
+                act.lng,
+                act.lat,
+                fromQuery,
+                toQuery,
+                activeFilter,
+                activeCity.slug,
+                auth?.deviceToken
+              );
+              if (act.pin) {
+                setSelectedPin(act.pin);
+              }
+              setAiOpen(false);
+            } else if (act.type === "pin_created") {
+              setPins((prev) => [act.pin, ...prev]);
+              setSelectedPin(act.pin);
+              setCenter(act.pin.location.coordinates);
+              setMapZoom(14.8);
+              showToast(lang === "am" ? "ፒኑ ተለጥፏል" : "Pin created via AI");
+              setAiOpen(false);
+            } else if (act.type === "switch_city") {
+              const found = getCityBySlug(act.citySlug);
+              if (found) {
+                handleSelectCity(found);
+              }
+            } else if (act.type === "open_screen") {
+              setAiOpen(false);
+              if (act.screen === "chat") setChatOpen(true);
+              else if (act.screen === "notifications") setNotifOpen(true);
+              else if (act.screen === "profile" || act.screen === "auth") {
+                setAuthModalOpen(true);
+              } else if (act.screen === "cities") setCityPickerOpen(true);
+              else if (act.screen === "pin_modal") handleOpenQuickPost();
+            }
+          }
+        }}
       />
 
       <ChatDrawer

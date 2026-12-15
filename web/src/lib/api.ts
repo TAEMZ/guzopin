@@ -430,6 +430,63 @@ export function resolveUpdateRequest(
   );
 }
 
+export type AiUiAction =
+  | {
+      type: "show_route";
+      from: string;
+      to: string;
+      legs: PinDTO[];
+      directPin?: PinDTO | null;
+    }
+  | {
+      type: "focus_location";
+      lat: number;
+      lng: number;
+      label: string;
+      pin?: PinDTO | null;
+    }
+  | {
+      type: "pin_created";
+      pin: PinDTO;
+    }
+  | {
+      type: "open_screen";
+      screen: "chat" | "notifications" | "profile" | "cities" | "pin_modal" | "auth";
+    }
+  | {
+      type: "switch_city";
+      citySlug: string;
+      name: string;
+    };
+
+export interface AiAssistantResponse {
+  reply: string;
+  actions: AiUiAction[];
+  remaining: number;
+  limit: number;
+}
+
+export function askAiAssistant(
+  payload: {
+    message: string;
+    history: Array<{ role: "user" | "assistant"; content: string }>;
+    citySlug: string;
+    lat?: number;
+    lng?: number;
+    lang: AppLang;
+  },
+  token?: string | null
+): Promise<AiAssistantResponse> {
+  return requestJson<AiAssistantResponse>(
+    "/api/ai/assistant",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    token
+  );
+}
+
 export interface ChatMessagesResponse {
   messages: ChatMessageDTO[];
   count: number;

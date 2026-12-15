@@ -16,6 +16,7 @@ import '../services/notification_service.dart';
 import '../storage/local_cache.dart';
 import '../theme/guzopin_theme.dart';
 import '../utils/ethiopian_calendar.dart';
+import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/feature_tour_overlay.dart';
 import '../widgets/pin_detail_sheet.dart';
 import '../widgets/place_autocomplete_field.dart';
@@ -1735,6 +1736,111 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
+                _GlassIconButton(
+                  tooltip: 'AI Navigator',
+                  glassBg: glassBg,
+                  borderColor: borderColor,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (ctx) => AiAssistantSheet(
+                        apiClient: widget.apiClient,
+                        activeCity: _activeCity,
+                        lang: widget.lang,
+                        gpsLat: _gpsPosition?.latitude,
+                        gpsLng: _gpsPosition?.longitude,
+                        onExecuteActions: (actions) {
+                          for (final act in actions) {
+                            final type = act['type'] as String?;
+                            if (type == 'show_route') {
+                              final from = act['from'] as String? ?? '';
+                              final to = act['to'] as String? ?? '';
+                              _fromCtrl.text = from;
+                              _toCtrl.text = to;
+                              _refreshNearby();
+                              final rawLegs =
+                                  (act['legs'] as List<dynamic>?) ?? const [];
+                              final legs = rawLegs
+                                  .whereType<Map<String, dynamic>>()
+                                  .map(PinModel.fromJson)
+                                  .toList();
+                              if (legs.isNotEmpty) {
+                                _showRouteForLegs(legs);
+                              }
+                              if (ctx.mounted) Navigator.of(ctx).pop();
+                            } else if (type == 'focus_location') {
+                              final lat = (act['lat'] as num?)?.toDouble();
+                              final lng = (act['lng'] as num?)?.toDouble();
+                              if (lat != null && lng != null) {
+                                final target = LatLng(lat, lng);
+                                setState(() => _center = target);
+                                _mapController.move(target, 14.5);
+                                _refreshNearby();
+                              }
+                              if (ctx.mounted) Navigator.of(ctx).pop();
+                            } else if (type == 'pin_created') {
+                              final rawPin = act['pin'];
+                              if (rawPin is Map<String, dynamic>) {
+                                final created = PinModel.fromJson(rawPin);
+                                setState(() {
+                                  _pins = [created, ..._pins];
+                                  _center = LatLng(
+                                    created.location.lat,
+                                    created.location.lng,
+                                  );
+                                });
+                                _mapController.move(_center, 14.5);
+                              }
+                              if (ctx.mounted) Navigator.of(ctx).pop();
+                            } else if (type == 'switch_city') {
+                              final slug = act['citySlug'] as String? ?? '';
+                              final found = _cities
+                                  .where((c) => c.slug == slug)
+                                  .firstOrNull;
+                              if (found != null) {
+                                _selectCity(found);
+                              }
+                            } else if (type == 'open_screen') {
+                              if (ctx.mounted) Navigator.of(ctx).pop();
+                              final screen = act['screen'] as String?;
+                              if (screen == 'chat') {
+                                _openChat();
+                              } else if (screen == 'notifications') {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => NotificationsScreen(
+                                      apiClient: widget.apiClient,
+                                      initialNotifications: _notifications,
+                                    ),
+                                  ),
+                                );
+                              } else if (screen == 'profile' ||
+                                  screen == 'auth') {
+                                _openOnboarding();
+                              } else if (screen == 'cities') {
+                                _openCityPicker();
+                              } else if (screen == 'pin_modal') {
+                                _openQuickPost(
+                                  lat: _center.latitude,
+                                  lng: _center.longitude,
+                                );
+                              }
+                            }
+                          }
+                        },
+                      ),
+                    );
+                  },
+                  icon: const Icon(
+                    Icons.auto_awesome,
+                    size: 18,
+                    color: Color(0xFF2563EB),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 _GlassIconButton(
                   tooltip: 'Center GPS',
                   glassBg: glassBg,

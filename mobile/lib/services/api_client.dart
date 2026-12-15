@@ -390,6 +390,33 @@ class GuzoPinApiClient {
     );
   }
 
+  /// POST /api/ai/assistant
+  Future<Map<String, dynamic>> askAiAssistant({
+    required String message,
+    required List<Map<String, String>> history,
+    required String citySlug,
+    double? lat,
+    double? lng,
+    required AppLang lang,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/ai/assistant');
+    final res = await _http
+        .post(
+          uri,
+          headers: _headers(authenticated: true),
+          body: jsonEncode({
+            'message': message,
+            'history': history,
+            'citySlug': citySlug,
+            if (lat != null) 'lat': lat,
+            if (lng != null) 'lng': lng,
+            'lang': lang.apiValue,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
+    return _decodeResponse(res) as Map<String, dynamic>;
+  }
+
   /// GET /api/routes/suggest?from=&to=
   Future<RouteSuggestionResult> suggestRoutes({
     required String from,
