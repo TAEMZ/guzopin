@@ -72,6 +72,34 @@ function getPrimaryStyle(
     : OSM_RASTER_FALLBACK_STYLE;
 }
 
+function groupCoLocatedPins(pins: PinDTO[], selectedPinId: string | null): PinDTO[][] {
+  const groups: PinDTO[][] = [];
+  const THRESHOLD_DEG = 0.00035; // ~38m
+  for (const pin of pins) {
+    const [lng, lat] = pin.location.coordinates;
+    const match = groups.find((g) => {
+      const [glng, glat] = g[0].location.coordinates;
+      return (
+        Math.abs(glng - lng) <= THRESHOLD_DEG &&
+        Math.abs(glat - lat) <= THRESHOLD_DEG
+      );
+    });
+    if (match) {
+      match.push(pin);
+    } else {
+      groups.push([pin]);
+    }
+  }
+  for (const g of groups) {
+    if (selectedPinId && g.length > 1) {
+      g.sort((a, b) =>
+        a.id === selectedPinId ? -1 : b.id === selectedPinId ? 1 : 0
+      );
+    }
+  }
+  return groups;
+}
+
 export function TransitMap({
   pins,
   selectedPinId,
@@ -93,6 +121,28 @@ export function TransitMap({
   const t = getStrings(lang);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const [hoveredCluster, setHoveredCluster] = useState<{
+    pins: PinDTO[];
+    x: number;
+    y: number;
+  } | null>(null);
+  const hoverCloseTimerRef = useRef<number | null>(null);
+
+  const scheduleCloseCluster = () => {
+    if (hoverCloseTimerRef.current !== null) {
+      window.clearTimeout(hoverCloseTimerRef.current);
+    }
+    hoverCloseTimerRef.current = window.setTimeout(() => {
+      setHoveredCluster(null);
+    }, 180);
+  };
+
+  const cancelCloseCluster = () => {
+    if (hoverCloseTimerRef.current !== null) {
+      window.clearTimeout(hoverCloseTimerRef.current);
+      hoverCloseTimerRef.current = null;
+    }
+  };
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const routeMarkersRef = useRef<maplibregl.Marker[]>([]);
   const pickMarkerRef = useRef<maplibregl.Marker | null>(null);
@@ -169,7 +219,12 @@ export function TransitMap({
     });
 
     map.on("click", (e) => {
+      setHoveredCluster(null);
       onMapPickRef.current(e.lngLat.lat, e.lngLat.lng);
+    });
+
+    map.on("movestart", () => {
+      setHoveredCluster(null);
     });
 
     map.on("moveend", () => {
@@ -262,11 +317,15 @@ export function TransitMap({
 
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
+    setHoveredCluster(null);
 
-    for (const pin of pins) {
+    const groups = groupCoLocatedPins(pins, selectedPinId);
+
+    for (const group of groups) {
+      const pin = group[0];
+      const isCluster = group.length > 1;
       const [lng, lat] = pin.location.coordinates;
-      const isSelected = pin.id === selectedPinId;
-      const color = getPinAccentColor(pin);
+      const isSelected = group.some((p) => p.id === selectedPinId);
       const isAlert = pin.kind === "live_alert";
       const fareText = formatFareEtb(pin.fareMinEtb, pin.fareMaxEtb);
       const shortMode =
@@ -318,7 +377,9 @@ export function TransitMap({
       badgeLabel.appendChild(modeThumb);
 
       const badgeText = document.createElement("span");
-      badgeText.textContent = fareText ?? shortMode;
+      badgeText.textContent = isCluster
+        ? `${fareText ?? shortMode} · ${group.length}`
+        : (fareText ?? shortMode);
       badgeLabel.appendChild(badgeText);
       el.appendChild(badgeLabel);
 
@@ -363,12 +424,30 @@ export function TransitMap({
         el.style.transform = "scale(1.08)";
       }
 
+      if (isCluster) {
+        el.addEventListener("mouseenter", () => {
+          cancelCloseCluster();
+          const pt = map.project([lng, lat]);
+          setHoveredCluster({ pins: group, x: pt.x, y: pt.y });
+        });
+        el.addEventListener("mouseleave", () => {
+          scheduleCloseCluster();
+        });
+      }
+
       el.addEventListener("click", (ev) => {
         ev.stopPropagation();
         if (pickModeRef.current) {
           onMapPickRef.current(lat, lng);
           return;
         }
+        if (isCluster) {
+          cancelCloseCluster();
+          const pt = map.project([lng, lat]);
+          setHoveredCluster({ pins: group, x: pt.x, y: pt.y });
+          return;
+        }
+        setHoveredCluster(null);
         onSelectPinRef.current(pin);
       });
 
@@ -587,6 +666,78 @@ export function TransitMap({
           <Minus className="h-4 w-4" />
         </button>
       </div>
+
+      {hoveredCluster && (
+        <div
+          onMouseEnter={cancelCloseCluster}
+          onMouseLeave={scheduleCloseCluster}
+          style={{
+            left: Math.max(16, Math.min(hoveredCluster.x - 140, (containerRef.current?.clientWidth ?? 600) - 296)),
+            top: Math.max(16, hoveredCluster.y - 16),
+            transform: "translateY(-100%)",
+          }}
+          className="pointer-events-auto absolute z-40 w-[280px] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 shadow-2xl backdrop-blur-md"
+        >
+          <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3.5 py-2">
+            <span className="text-[11px] font-bold text-[var(--text-primary)]">
+              {hoveredCluster.pins.length} routes at this stop
+            </span>
+            <button
+              type="button"
+              onClick={() => setHoveredCluster(null)}
+              aria-label="Close"
+              className="rounded-full p-0.5 text-[var(--text-muted)] hover:bg-black/5 hover:text-[var(--text-primary)] dark:hover:bg-white/10"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <ul className="max-h-60 divide-y divide-[var(--border-hairline)] overflow-y-auto">
+            {hoveredCluster.pins.map((p) => {
+              const meta = TRANSPORT_META[p.transportType];
+              const pFare = formatFareEtb(p.fareMinEtb, p.fareMaxEtb);
+              const isSel = p.id === selectedPinId;
+              return (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHoveredCluster(null);
+                      onSelectPinRef.current(p);
+                    }}
+                    className={`flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-[#1F6F50]/8 ${
+                      isSel ? "bg-[#1F6F50]/12" : ""
+                    }`}
+                  >
+                    <img
+                      src={`/icons/transport/${p.transportType}.png`}
+                      alt={meta?.shortLabel ?? p.transportType}
+                      className="h-6 w-8 shrink-0 object-contain"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-xs font-bold text-[var(--text-primary)]">
+                        {p.fromPlace} → {p.toPlace}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-[var(--text-muted)]">
+                        <span className="font-semibold" style={{ color: meta?.color }}>
+                          {meta?.shortLabel ?? p.transportType}
+                        </span>
+                        {pFare && (
+                          <span className="tabular-nums font-bold text-[var(--text-secondary)]">
+                            · {pFare}
+                          </span>
+                        )}
+                        {p.landmark && (
+                          <span className="truncate">· {p.landmark}</span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
       {activeRouteGeometry && activeRouteGeometry.legs.length > 0 && onClearRoute && (
         <button

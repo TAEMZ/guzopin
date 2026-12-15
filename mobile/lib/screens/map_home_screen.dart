@@ -791,6 +791,120 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   String _routeFollowKey(String fromPlace, String toPlace) =>
       '${fromPlace.trim().toLowerCase()}->${toPlace.trim().toLowerCase()}';
 
+  List<List<PinModel>> _groupCoLocatedPins(List<PinModel> pins) {
+    final groups = <List<PinModel>>[];
+    const thresholdDeg = 0.00035;
+    for (final pin in pins) {
+      List<PinModel>? match;
+      for (final g in groups) {
+        final head = g.first;
+        if ((head.location.lat - pin.location.lat).abs() <= thresholdDeg &&
+            (head.location.lng - pin.location.lng).abs() <= thresholdDeg) {
+          match = g;
+          break;
+        }
+      }
+      if (match != null) {
+        match.add(pin);
+      } else {
+        groups.add([pin]);
+      }
+    }
+    if (_selectedPinId != null) {
+      for (final g in groups) {
+        if (g.length > 1) {
+          g.sort((a, b) => a.id == _selectedPinId
+              ? -1
+              : (b.id == _selectedPinId ? 1 : 0));
+        }
+      }
+    }
+    return groups;
+  }
+
+  Future<void> _showStackedPinsSheet(List<PinModel> group) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetBg =
+        isDark ? GuzoPinColors.nightSurface : GuzoPinColors.pureWhite;
+    final textColor =
+        isDark ? GuzoPinColors.nightText : GuzoPinColors.asphaltInk;
+    final mutedColor =
+        isDark ? GuzoPinColors.nightMuted : GuzoPinColors.mutedInk;
+    final borderColor =
+        isDark ? GuzoPinColors.nightBorder : GuzoPinColors.borderSlate;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: sheetBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+              child: Text(
+                '${group.length} routes at this stop',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: textColor,
+                ),
+              ),
+            ),
+            Divider(height: 1, color: borderColor),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: group.length,
+                separatorBuilder: (_, __) =>
+                    Divider(height: 1, color: borderColor),
+                itemBuilder: (_, i) {
+                  final p = group[i];
+                  final hasFare = p.fareMinEtb != null || p.fareMaxEtb != null;
+                  return ListTile(
+                    leading: Image.asset(
+                      'assets/transport/${p.transportType.apiValue}.png',
+                      width: 34,
+                      height: 24,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => Icon(
+                        transportModeIcon(p.transportType),
+                        color: textColor,
+                      ),
+                    ),
+                    title: Text(
+                      '${p.fromPlace} → ${p.toPlace}',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${transportShortLabel(p.transportType)}${hasFare ? ' · ${p.fareLabel}' : ''}${p.landmark.isNotEmpty ? ' · ${p.landmark}' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, color: mutedColor),
+                    ),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _openPinDetail(p);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _openPinDetail(PinModel pin) async {
     if (mounted) {
       setState(() => _selectedPinId = pin.id);
@@ -1194,36 +1308,35 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                       ),
                     ),
                   ),
-                  ..._pins.map((pin) {
+                  ..._groupCoLocatedPins(_pins).map((group) {
+                    final pin = group.first;
+                    final isCluster = group.length > 1;
                     final isAlert = pin.kind == PinKind.liveAlert;
-                    final isSelected = _selectedPinId == pin.id;
-                    final color = isAlert
-                        ? (pin.alertType?.color ?? GuzoPinColors.anbessaAmber)
-                        : pin.transportType.badgeColor;
-                    final outlineColor = isSelected
-                        ? (isDark
-                            ? GuzoPinColors.pureWhite
-                            : GuzoPinColors.asphaltInk)
-                        : (isDark
-                            ? GuzoPinColors.nightAsphalt
-                            : GuzoPinColors.pureWhite);
+                    final isSelected = group.any((p) => _selectedPinId == p.id);
                     final hasFare =
                         pin.fareMinEtb != null || pin.fareMaxEtb != null;
-                    final pillText = hasFare
+                    final basePillText = hasFare
                         ? pin.fareLabel
                         : (isAlert && pin.alertType != null
                             ? strings.alertLabel(pin.alertType!)
                             : transportShortLabel(pin.transportType));
+                    final pillText = isCluster
+                        ? '$basePillText · ${group.length}'
+                        : basePillText;
 
                     return Marker(
                       point: LatLng(pin.location.lat, pin.location.lng),
-                      width: 126,
+                      width: 136,
                       height: 82,
                       alignment: Alignment.bottomCenter,
                       child: GestureDetector(
                         onTap: () {
                           HapticFeedback.selectionClick();
-                          _openPinDetail(pin);
+                          if (isCluster) {
+                            _showStackedPinsSheet(group);
+                          } else {
+                            _openPinDetail(pin);
+                          }
                         },
                         child: AnimatedScale(
                           scale: isSelected ? 1.10 : 1.0,
