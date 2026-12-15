@@ -298,7 +298,8 @@ export function normalizePlaceKey(value: string): string {
     .trim()
     .toLowerCase()
     .replace(/\s+/g, " ")
-    .replace(/[^\p{L}\p{N}\s-]/gu, "");
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .replace(/\bkillo\b/g, "kilo");
 }
 
 export function toRouteFollowKey(fromPlace: string, toPlace: string): string {

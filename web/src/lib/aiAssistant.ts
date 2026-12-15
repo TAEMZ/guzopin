@@ -140,8 +140,16 @@ const TOOLS = [
       parameters: {
         type: "object",
         properties: {
-          fromPlace: { type: "string" },
-          toPlace: { type: "string" },
+          fromPlace: {
+            type: "string",
+            description:
+              "Short canonical origin place/terminal name ONLY (e.g. 'Stadium', 'Bole', 'Koye'). Do NOT include gates or 'Addis Ababa'.",
+          },
+          toPlace: {
+            type: "string",
+            description:
+              "Short canonical destination place/terminal name ONLY (e.g. '6 Kilo', 'Megenagna'). Put gate/building details in landmark.",
+          },
           landmark: {
             type: "string",
             description: "Exact landmark or waiting spot description",
@@ -451,6 +459,32 @@ export async function runAiAssistant(params: {
             if (geo.length > 0) {
               pinLat = geo[0].lat;
               pinLng = geo[0].lng;
+            }
+            // Snap AI-placed pins onto the nearest drivable road (never inside stadium grass/buildings)
+            try {
+              const osrmRes = await fetch(
+                `https://router.project-osrm.org/nearest/v1/driving/${pinLng},${pinLat}?number=1`,
+                { signal: AbortSignal.timeout(2500) }
+              );
+              if (osrmRes.ok) {
+                const osrmData = (await osrmRes.json()) as {
+                  code?: string;
+                  waypoints?: Array<{ location?: [number, number] }>;
+                };
+                const loc = osrmData.waypoints?.[0]?.location;
+                if (
+                  osrmData.code === "Ok" &&
+                  Array.isArray(loc) &&
+                  loc.length >= 2 &&
+                  Number.isFinite(loc[0]) &&
+                  Number.isFinite(loc[1])
+                ) {
+                  pinLng = loc[0];
+                  pinLat = loc[1];
+                }
+              }
+            } catch {
+              // Keep geocoded coordinates if OSRM is unreachable
             }
 
             const created = await createPin(params.viewer, {

@@ -2508,18 +2508,26 @@ export async function suggestRoutes(
 
     if (current.steps.length >= 4) continue;
 
-    // Match outgoing edges from lastToKey (exact or substring hub match)
-    const nextCandidates: GraphEdge[] = [...(graphEdges.get(lastToKey) ?? [])];
-    if (nextCandidates.length === 0) {
-      for (const [edgeFromKey, edges] of graphEdges.entries()) {
-        if (edgeFromKey.includes(lastToKey) || lastToKey.includes(edgeFromKey)) {
-          nextCandidates.push(...edges.slice(0, 6));
-        }
+    // Match outgoing edges from lastToKey (exact + substring hub match)
+    const exactCandidates = graphEdges.get(lastToKey) ?? [];
+    const subCandidates: GraphEdge[] = [];
+    for (const [edgeFromKey, edges] of graphEdges.entries()) {
+      if (
+        edgeFromKey !== lastToKey &&
+        (edgeFromKey.includes(lastToKey) || lastToKey.includes(edgeFromKey))
+      ) {
+        subCandidates.push(...edges.slice(0, 6));
       }
     }
+    const nextCandidates: GraphEdge[] = [...exactCandidates, ...subCandidates];
 
     // Prefer directed edges before reverse edges at each hop
-    nextCandidates.sort((a, b) => Number(a.isReverse) - Number(b.isReverse));
+    nextCandidates.sort((a, b) => {
+      const exactA = a.fromKey === lastToKey ? 0 : 1;
+      const exactB = b.fromKey === lastToKey ? 0 : 1;
+      if (exactA !== exactB) return exactA - exactB;
+      return Number(a.isReverse) - Number(b.isReverse);
+    });
 
     for (const nextEdge of nextCandidates.slice(0, 12)) {
       if (current.visitedKeys.has(nextEdge.toKey)) continue;
