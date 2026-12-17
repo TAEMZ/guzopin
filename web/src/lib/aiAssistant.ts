@@ -284,6 +284,7 @@ export async function runAiAssistant(params: {
     `3. REVERSE LEGS: If a leg has isReverse: true, NEVER say the original pin's destination landmark is the boarding spot! Instead tell the user to board at "from" heading toward "to" (using boardingHint if provided, otherwise noting the exact boarding bay at "from" is not pinned yet).`,
     `4. FORMAT: NEVER use Markdown tables (| ... |). Keep answers very short and clean using bold labels and 2-5 short bullet or numbered lines.`,
     `5. CREATING A PIN: Whenever the user wants to create a pin and any details are missing, ask concisely in a clean numbered list for ALL fields: (1) From place, (2) To place, (3) Exact boarding landmark/waiting spot, (4) Transport type (minibus, anbessa_bus, sheger_bus, bajaj, lada, light_rail, ride, feres, yango, intercity_bus), and (5) Optional fare in ETB + queue status / night lighting.`,
+    `6. DATA TRUTH: In GuzoPin, "terminals" and "pins" are the EXACT SAME THING—community-created boarding spots in MongoDB (never invent "official city-registered hubs" or "Addis Ababa Transport Authority" data). On every pin, "locatedAtTerminal" (from) is where the pin sits and "destination" (to) is where that route goes—e.g. from="koye", to="saris" is a Koye boarding spot going to Saris, NOT a Saris terminal.`,
   ].join("\n");
 
   const messages: Array<Record<string, unknown>> = [
@@ -452,9 +453,10 @@ export async function runAiAssistant(params: {
           toolOutput = {
             centerLabel: label,
             nearestPins: pins.slice(0, 3).map((p) => ({
-              from: p.fromPlace,
-              to: p.toPlace,
-              landmark: p.landmark,
+              route: `${p.fromPlace} → ${p.toPlace}`,
+              locatedAtTerminal: p.fromPlace,
+              destination: p.toPlace,
+              boardingLandmark: p.landmark,
               transport: p.transportType,
               distanceMeters: p.distanceMeters ?? null,
               fareMin: p.fareMinEtb,
