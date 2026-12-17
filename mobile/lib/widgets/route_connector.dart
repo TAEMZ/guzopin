@@ -41,7 +41,7 @@ String transportShortLabel(TransportType type) {
     case TransportType.lightRail:
       return 'LRT';
     case TransportType.rideSpot:
-      return 'Ride';
+      return 'Motors';
     case TransportType.intercityBus:
       return 'Bus';
     case TransportType.ride:

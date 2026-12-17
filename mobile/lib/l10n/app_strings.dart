@@ -171,7 +171,7 @@ class AppStrings {
       case TransportType.lightRail:
         return 'ቀላል ባቡር';
       case TransportType.rideSpot:
-        return 'ራይድ መጠበቂያ';
+        return 'ሞተር';
       case TransportType.intercityBus:
         return 'የክልል አውቶቡስ';
       case TransportType.ride:

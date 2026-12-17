@@ -70,8 +70,8 @@ export const TRANSPORT_META: Record<
     bg: "var(--bg-subtle)",
   },
   ride_spot: {
-    label: "Ride Spot",
-    shortLabel: "Ride",
+    label: "Motors",
+    shortLabel: "Motors",
     color: "var(--text-primary)",
     bg: "var(--bg-subtle)",
   },

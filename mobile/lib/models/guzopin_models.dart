@@ -50,7 +50,7 @@ enum TransportType {
   bajaj('bajaj', 'Bajaj', GuzoPinColors.confirmPine),
   lada('lada', 'Lada', GuzoPinColors.asphaltInk),
   lightRail('light_rail', 'Light Rail', GuzoPinColors.minibusCobalt),
-  rideSpot('ride_spot', 'Ride Spot', GuzoPinColors.mutedInk),
+  rideSpot('ride_spot', 'Motors', GuzoPinColors.mutedInk),
   intercityBus('intercity_bus', 'Intercity Bus', GuzoPinColors.anbessaAmber),
   ride('ride', 'RIDE', Color(0xFF16A34A)),
   feres('feres', 'Feres', Color(0xFF059669)),

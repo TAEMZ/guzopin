@@ -8,6 +8,7 @@ import '../services/api_client.dart';
 import '../storage/local_cache.dart';
 import '../theme/guzopin_theme.dart';
 import '../utils/ethiopian_calendar.dart';
+import 'pill_back_button.dart';
 import 'route_connector.dart';
 import 'user_avatar.dart';
 
@@ -243,12 +244,20 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-              // Top pill actions row
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                runSpacing: 8,
+              // Top back + pill actions row
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  PillBackButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
                   OutlinedButton.icon(
                     onPressed: _copyPinLink,
                     icon: const Icon(Icons.link_rounded, size: 15),
@@ -300,6 +309,9 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                      ],
                     ),
                   ),
                 ],

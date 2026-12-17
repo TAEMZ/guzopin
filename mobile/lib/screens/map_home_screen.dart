@@ -937,14 +937,24 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
-              child: Text(
-                '${group.length} routes at this stop',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: textColor,
-                ),
+              padding: const EdgeInsets.fromLTRB(14, 12, 18, 10),
+              child: Row(
+                children: [
+                  PillBackButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '${group.length} routes at this stop',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: textColor,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             Divider(height: 1, color: borderColor),

@@ -340,7 +340,7 @@ const EN_STRINGS: UiStrings = {
     ride: "RIDE",
     feres: "Feres",
     yango: "Yango",
-    ride_spot: "Ride Spot",
+    ride_spot: "Motors",
     live_alert: "Live Alerts",
   },
   transport: {
@@ -353,7 +353,7 @@ const EN_STRINGS: UiStrings = {
     ride: { label: "RIDE", shortLabel: "RIDE" },
     feres: { label: "Feres", shortLabel: "Feres" },
     yango: { label: "Yango", shortLabel: "Yango" },
-    ride_spot: { label: "Ride Spot", shortLabel: "Ride" },
+    ride_spot: { label: "Motors", shortLabel: "Motors" },
     intercity_bus: { label: "Intercity Bus", shortLabel: "Intercity" },
   },
   alerts: {
@@ -646,7 +646,7 @@ const AM_STRINGS: UiStrings = {
     ride: "ራይድ",
     feres: "ፈረስ",
     yango: "ያንጎ",
-    ride_spot: "ራይድ መቆሚያ",
+    ride_spot: "ሞተር",
     live_alert: "ቀጥታ መረጃ",
   },
   transport: {
@@ -659,7 +659,7 @@ const AM_STRINGS: UiStrings = {
     ride: { label: "ራይድ", shortLabel: "ራይድ" },
     feres: { label: "ፈረስ", shortLabel: "ፈረስ" },
     yango: { label: "ያንጎ", shortLabel: "ያንጎ" },
-    ride_spot: { label: "ራይድ መቆሚያ", shortLabel: "ራይድ" },
+    ride_spot: { label: "ሞተር", shortLabel: "ሞተር" },
     intercity_bus: { label: "ሀገር አቋራጭ ባስ", shortLabel: "ሀገር አቋራጭ" },
   },
   alerts: {
