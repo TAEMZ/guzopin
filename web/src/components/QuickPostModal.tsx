@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowLeft,
   Crosshair,
   MapPin,
   Moon,
@@ -317,10 +318,11 @@ export function QuickPostModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label={t.cancel}
-            className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            aria-label={lang === "am" ? "ተመለስ" : "Back"}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
           >
-            <X className="h-4 w-4" />
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>{lang === "am" ? "ተመለስ" : "Back"}</span>
           </button>
         </div>
 

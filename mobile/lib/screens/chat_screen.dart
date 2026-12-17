@@ -12,6 +12,7 @@ import '../services/api_client.dart';
 import '../theme/guzopin_theme.dart';
 import '../utils/ethiopian_calendar.dart';
 import '../widgets/chapa_checkout_dialog.dart';
+import '../widgets/pill_back_button.dart';
 import '../widgets/user_avatar.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -478,12 +479,16 @@ class _ChatScreenState extends State<ChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: activeThreadRoot != null
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: () => setState(() => _activeThreadId = null),
-              )
-            : null,
+        automaticallyImplyLeading: false,
+        leadingWidth: 68,
+        leading: Center(
+          child: PillBackButton(
+            onPressed: activeThreadRoot != null
+                ? () => setState(() => _activeThreadId = null)
+                : () => Navigator.of(context).maybePop(),
+          ),
+        ),
+        titleSpacing: 4,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

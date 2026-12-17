@@ -8,6 +8,7 @@ import '../models/guzopin_models.dart';
 import '../services/api_client.dart';
 import '../storage/local_cache.dart';
 import '../theme/guzopin_theme.dart';
+import 'pill_back_button.dart';
 import 'place_autocomplete_field.dart';
 import 'route_connector.dart';
 
@@ -277,6 +278,10 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  PillBackButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  const SizedBox(width: 10),
                   Container(
                     width: 46,
                     height: 46,

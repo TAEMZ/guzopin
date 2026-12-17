@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/guzopin_theme.dart';
+import 'pill_back_button.dart';
 
 /// Displays the 1-Year Pro Benefits modal bottom sheet.
 ///
@@ -171,6 +172,10 @@ class _ProBenefitsSheetState extends State<_ProBenefitsSheet> {
               const SizedBox(height: 14),
               Row(
                 children: [
+                  PillBackButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  const SizedBox(width: 10),
                   Container(
                     width: 44,
                     height: 44,

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Toaster } from "sonner";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -46,6 +47,7 @@ export default function RootLayout({
       </head>
       <body className="overflow-hidden bg-[var(--bg-surface)] text-[var(--text-primary)] selection:bg-[var(--minibus-cobalt)] selection:text-white">
         {children}
+        <Toaster richColors position="top-center" closeButton />
       </body>
     </html>
   );

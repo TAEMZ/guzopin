@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -248,24 +249,18 @@ export function GuzoPinApp() {
     });
   };
 
-  // Lightweight status toast
-  const [toast, setToast] = useState<{
-    message: string;
-    tone: "info" | "error";
-  } | null>(null);
-
   const showToast = useCallback(
-    (message: string, tone: "info" | "error" = "info") => {
-      setToast({ message, tone });
+    (message: string, type: "info" | "success" | "error" = "info") => {
+      if (type === "error") {
+        toast.error(message);
+      } else if (type === "success") {
+        toast.success(message);
+      } else {
+        toast.info(message);
+      }
     },
     []
   );
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 3500);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   // Apply theme & lang to document
   useEffect(() => {
@@ -528,7 +523,7 @@ export function GuzoPinApp() {
                 saveStoredAuth(updated);
                 return updated;
               });
-              showToast(getStrings(initialLang).chapaSuccessToast);
+              showToast(getStrings(initialLang).chapaSuccessToast, "success");
             }
           })
           .catch(() => {
@@ -1025,7 +1020,7 @@ export function GuzoPinApp() {
         setSelectedPin(res.pin);
       }
       if (type === "still_here") {
-        showToast(t.confirmedActive);
+        showToast(t.confirmedActive, "success");
       }
     } catch (err) {
       setPins(prevPins);
@@ -1241,7 +1236,7 @@ export function GuzoPinApp() {
       if (!auth?.deviceToken) return;
       const vapid = await fetchVapidPublicKey();
       if (!vapid.publicKey) {
-        showToast(t.alertsEnabled);
+        showToast(t.alertsEnabled, "success");
         return;
       }
 
@@ -1269,7 +1264,7 @@ export function GuzoPinApp() {
           auth.deviceToken
         );
       }
-      showToast(t.alertsEnabled);
+      showToast(t.alertsEnabled, "success");
     } catch {
       showToast(t.alertsBlocked, "error");
     }
@@ -1386,7 +1381,7 @@ export function GuzoPinApp() {
         saveStoredAuth(updated);
         setAuth(updated);
         setChapaCheckout(null);
-        showToast(t.chapaSuccessToast);
+        showToast(t.chapaSuccessToast, "success");
       } else {
         showToast(t.chapaErrorToast, "error");
       }
@@ -1793,7 +1788,7 @@ export function GuzoPinApp() {
               prev.map((p) => (p.id === pinId ? res.pin : p))
             );
             setSelectedPin(res.pin);
-            showToast(lang === "am" ? "ፒኑ ተሻሽሏል" : "Pin updated");
+            showToast(lang === "am" ? "ፒኑ ተሻሽሏል" : "Pin updated", "success");
           } catch (err) {
             showToast(
               err instanceof Error ? err.message : "Failed to update pin",
@@ -1913,20 +1908,6 @@ export function GuzoPinApp() {
         </button>
       )}
 
-      {/* Non-blocking status toast */}
-      {toast && (
-        <div
-          role="status"
-          className={`fixed left-1/2 top-6 z-[70] -translate-x-1/2 rounded-lg border px-3.5 py-2 text-xs font-semibold md:top-8 ${
-            toast.tone === "error"
-              ? "border-[var(--signal-crimson)] bg-[var(--bg-card)] text-[var(--signal-crimson)]"
-              : "border-[var(--border-active)] bg-[var(--bg-active)] text-[var(--text-on-active)]"
-          }`}
-        >
-          {toast.message}
-        </div>
-      )}
-
       {/* Modals & Drawers */}
       <QuickPostModal
         open={quickPostOpen}
@@ -1990,7 +1971,7 @@ export function GuzoPinApp() {
         onAuthSuccess={(nextAuth) => {
           saveStoredAuth(nextAuth);
           setAuth(nextAuth);
-          showToast(`Signed in as @${nextAuth.username}`);
+          showToast(`Signed in as @${nextAuth.username}`, "success");
           if (pendingProCheckoutAfterAuth) {
             setPendingProCheckoutAfterAuth(false);
             setProCheckoutError(null);
@@ -2121,7 +2102,7 @@ export function GuzoPinApp() {
               setSelectedPin(act.pin);
               setCenter(act.pin.location.coordinates);
               setMapZoom(14.8);
-              showToast(lang === "am" ? "ፒኑ ተለጥፏል" : "Pin created via AI");
+              showToast(lang === "am" ? "ፒኑ ተለጥፏል" : "Pin created via AI", "success");
               setAiOpen(false);
             } else if (act.type === "switch_city") {
               const found = getCityBySlug(act.citySlug);

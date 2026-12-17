@@ -384,11 +384,52 @@ body {
   box-shadow: 0 0 0 2px #62b6cb, 0 6px 18px rgba(44, 125, 160, 0.22);
 }
 
+@keyframes gp-avatar-blink {
+  0%,
+  44%,
+  48%,
+  94%,
+  98%,
+  100% {
+    transform: scaleY(1);
+  }
+  46%,
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+.gp-avatar-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gp-avatar-blink 5.4s ease-in-out infinite;
+}
+
+@keyframes gp-notif-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.gp-notif-card {
+  animation: gp-notif-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gp-ai-trigger,
   .gp-ai-cta,
   .gp-clay-tile {
     transition: none;
     transform: none;
+  }
+
+  .gp-avatar-eyes,
+  .gp-notif-card {
+    animation: none;
   }
 }

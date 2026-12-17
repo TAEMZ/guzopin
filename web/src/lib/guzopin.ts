@@ -8,7 +8,12 @@ import {
 } from "./auth";
 import { HttpError } from "./errors";
 import { ETHIOPIAN_HUBS } from "./geocode";
-import { findNearestCity, getCityByNameOrSlug, getCityBySlug } from "./cities";
+import {
+  findNearestCity,
+  getCityByNameOrSlug,
+  getCityBySlug,
+  haversineKm,
+} from "./cities";
 import {
   ChatMessageDTO,
   ChatReplySnippet,
@@ -1757,6 +1762,44 @@ export async function createPin(
     input.routeScope === "intercity" || input.transportType === "intercity_bus"
       ? "intercity"
       : "intracity";
+
+  if (kind === "permanent") {
+    const candidates = await pinsCol
+      .find(
+        {
+          $and: [
+            activePinFilter(now),
+            {
+              kind: "permanent",
+              citySlug: resolvedCity,
+              fromKey,
+              toKey,
+            },
+          ],
+        },
+        { projection: { transportType: 1, location: 1 } }
+      )
+      .toArray();
+
+    const isDuplicate = candidates.some((existing) => {
+      if (existing.transportType === input.transportType) {
+        return true;
+      }
+      const coords = existing.location?.coordinates;
+      if (Array.isArray(coords) && coords.length === 2) {
+        const distMeters = haversineKm(lat, lng, coords[1], coords[0]) * 1000;
+        return distMeters <= 200;
+      }
+      return false;
+    });
+
+    if (isDuplicate) {
+      throw new HttpError(
+        409,
+        "This terminal route already exists (same From and To). Use Request Update on the existing spot or post a 90m Live Alert."
+      );
+    }
+  }
 
   const doc: Omit<PinDoc, "_id"> = {
     kind,

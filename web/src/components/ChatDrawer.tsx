@@ -413,10 +413,11 @@ export function ChatDrawer({
             <button
               type="button"
               onClick={onClose}
-              aria-label={t.cancel}
-              className="rounded-lg border border-white/15 bg-white/10 p-1.5 text-slate-200 hover:bg-white/20"
+              aria-label={lang === "am" ? "ተመለስ" : "Back"}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/20"
             >
-              <X className="h-4 w-4" />
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>{lang === "am" ? "ተመለስ" : "Back"}</span>
             </button>
           </div>
         </div>

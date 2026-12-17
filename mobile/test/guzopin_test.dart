@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:guzopin_mobile/l10n/app_strings.dart';
 import 'package:guzopin_mobile/models/ethiopian_cities.dart';
 import 'package:guzopin_mobile/models/guzopin_models.dart';
+import 'package:guzopin_mobile/screens/notifications_screen.dart';
 import 'package:guzopin_mobile/screens/onboarding_screen.dart';
 import 'package:guzopin_mobile/screens/splash_screen.dart';
 import 'package:guzopin_mobile/services/api_client.dart';
@@ -18,8 +19,11 @@ import 'package:guzopin_mobile/services/apk_updater.dart';
 import 'package:guzopin_mobile/storage/local_cache.dart';
 import 'package:guzopin_mobile/theme/guzopin_theme.dart';
 import 'package:guzopin_mobile/utils/ethiopian_calendar.dart';
+import 'package:guzopin_mobile/widgets/animated_top_notice.dart';
+import 'package:guzopin_mobile/widgets/pill_back_button.dart';
 import 'package:guzopin_mobile/widgets/pin_detail_sheet.dart';
 import 'package:guzopin_mobile/widgets/profile_onboarding_dialog.dart';
+import 'package:guzopin_mobile/widgets/user_avatar.dart';
 
 void main() {
   group('JSON Contract Parity', () {
@@ -685,7 +689,7 @@ void main() {
     });
 
     testWidgets(
-        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 62 and runs in-app updater',
+        'ProfileOnboardingDialog shows Download & Install Update when versionCode > 63 and runs in-app updater',
         (tester) async {
       final cache = await LocalCache.create();
 
@@ -694,7 +698,7 @@ void main() {
           return http.Response(
             jsonEncode({
               'version': '2.2.0',
-              'versionCode': 63,
+              'versionCode': 64,
               'buildDate': '2026-12-13',
               'sizeBytes': 25000000,
               'downloadUrl': '/api/app/apk',
@@ -733,7 +737,7 @@ void main() {
         ),
       );
 
-      expect(find.text('v2.1.32'), findsOneWidget);
+      expect(find.text('v2.1.33'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Check'));
       await tester.tap(find.text('Check'));
@@ -756,7 +760,7 @@ void main() {
     });
 
     testWidgets(
-        'ProfileOnboardingDialog shows Latest up to date (v2.1.32) and hides Download button when versionCode <= 62',
+        'ProfileOnboardingDialog shows Latest up to date (v2.1.33) and hides Download button when versionCode <= 63',
         (tester) async {
       final cache = await LocalCache.create();
 
@@ -764,8 +768,8 @@ void main() {
         if (request.url.path == '/api/app/latest') {
           return http.Response(
             jsonEncode({
-              'version': '2.1.32',
-              'versionCode': 62,
+              'version': '2.1.33',
+              'versionCode': 63,
               'buildDate': '2026-12-13',
               'sizeBytes': 25000000,
               'downloadUrl': '/api/app/apk',
@@ -793,14 +797,14 @@ void main() {
         ),
       );
 
-      expect(find.text('v2.1.32'), findsOneWidget);
+      expect(find.text('v2.1.33'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Check'));
       await tester.tap(find.text('Check'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.text('Latest up to date (v2.1.32)'), findsOneWidget);
+      expect(find.text('Latest up to date (v2.1.33)'), findsOneWidget);
       expect(find.text('Download & Install Update'), findsNothing);
     });
 
@@ -1466,6 +1470,121 @@ void main() {
       expect(find.text('1-Year Pro • Premium'), findsOneWidget);
       expect(find.text('+25 Trust Boost'), findsOneWidget);
       expect(find.text('Upgrade to 1-Year Pro (Chapa)'), findsNothing);
+    });
+  });
+
+  group('Mobile UI Upgrades (Avatar, Top Notice, Pill Back, Notifications)', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    testWidgets('UserAvatar renders illustrated face and settles cleanly',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GuzoPinTheme.light(),
+          home: const Scaffold(
+            body: Center(
+              child: UserAvatar(username: 'abebe_k', size: 48),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UserAvatar), findsOneWidget);
+      expect(find.byType(CustomPaint), findsWidgets);
+    });
+
+    testWidgets('AnimatedTopNotice displays notice and handles tap',
+        (tester) async {
+      var tapped = false;
+      var dismissed = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GuzoPinTheme.light(),
+          home: Scaffold(
+            body: AnimatedTopNotice(
+              notice: TopNoticeData(
+                id: 'n-1',
+                title: 'New spot on Megenagna -> Bole',
+                body: 'Minibus boarding behind Total',
+                username: 'abebe_k',
+                onTap: () => tapped = true,
+              ),
+              onDismiss: () => dismissed = true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('New spot on Megenagna -> Bole'), findsOneWidget);
+      expect(find.text('Minibus boarding behind Total'), findsOneWidget);
+      expect(find.byType(UserAvatar), findsOneWidget);
+
+      await tester.tap(find.text('New spot on Megenagna -> Bole'));
+      await tester.pumpAndSettle();
+
+      expect(tapped, isTrue);
+      expect(dismissed, isTrue);
+    });
+
+    testWidgets('PillBackButton renders arrow_back_rounded and fires onPressed',
+        (tester) async {
+      var popped = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GuzoPinTheme.light(),
+          home: Scaffold(
+            body: PillBackButton(
+              onPressed: () => popped = true,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+      await tester.tap(find.byType(PillBackButton));
+      await tester.pump();
+      expect(popped, isTrue);
+    });
+
+    testWidgets('NotificationsScreen renders PillBackButton and UserAvatar cards',
+        (tester) async {
+      final cache = await LocalCache.create();
+      final api = GuzoPinApiClient(
+        cache: cache,
+        httpClient: MockClient((_) async => http.Response('[]', 200)),
+      );
+      final notif = NotificationModel.fromJson({
+        'id': 'notif-ui-1',
+        'recipientUsername': 'dawit',
+        'type': 'followed_route_pin',
+        'title': 'Route alert: Bole -> Piassa',
+        'body': 'Fast moving minibus',
+        'pinId': 'pin-99',
+        'fromUsername': 'selam_addis',
+        'read': false,
+        'createdAt': '2026-12-11T10:15:00.000Z',
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GuzoPinTheme.light(),
+          home: NotificationsScreen(
+            apiClient: api,
+            initialNotifications: [notif],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PillBackButton), findsOneWidget);
+      expect(find.byType(UserAvatar), findsOneWidget);
+      expect(find.text('Route alert: Bole -> Piassa'), findsOneWidget);
+      expect(find.text('@selam_addis'), findsOneWidget);
     });
   });
 }

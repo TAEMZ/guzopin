@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 import '../models/ethiopian_cities.dart';
 import '../services/api_client.dart';
+import 'pill_back_button.dart';
 
 class AiAssistantSheet extends StatefulWidget {
   final GuzoPinApiClient apiClient;
@@ -378,6 +379,13 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
             ),
             child: Row(
               children: [
+                PillBackButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  backgroundColor: Colors.white.withOpacity(0.14),
+                  foregroundColor: Colors.white,
+                  borderColor: Colors.white.withOpacity(0.28),
+                ),
+                const SizedBox(width: 10),
                 Container(
                   width: 34,
                   height: 34,

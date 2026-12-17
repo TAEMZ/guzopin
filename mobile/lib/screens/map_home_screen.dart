@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
@@ -17,6 +18,7 @@ import '../storage/local_cache.dart';
 import '../theme/guzopin_theme.dart';
 import '../utils/ethiopian_calendar.dart';
 import '../widgets/ai_assistant_sheet.dart';
+import '../widgets/animated_top_notice.dart';
 import '../widgets/feature_tour_overlay.dart';
 import '../widgets/pin_detail_sheet.dart';
 import '../widgets/place_autocomplete_field.dart';
@@ -89,6 +91,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   String? _username;
   Set<String> _followedUsers = {};
   Set<String> _followedRoutes = {};
+  TopNoticeData? _topNotice;
+  Timer? _topNoticeTimer;
 
   @override
   void initState() {
@@ -106,9 +110,61 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         setState(() => _notifications = items);
       }
     };
+    widget.notificationService.onNewNotificationArrived = (item) {
+      if (!mounted) return;
+      _showTopNotice(
+        title: item.title,
+        body: item.body,
+        username: item.fromUsername,
+        icon: Icons.notifications_active_rounded,
+        accentColor: GuzoPinColors.minibusCobalt,
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => NotificationsScreen(
+                apiClient: widget.apiClient,
+                initialNotifications: _notifications,
+              ),
+            ),
+          );
+        },
+      );
+    };
 
     _sheetController.addListener(_onSheetChanged);
     _bootstrap();
+  }
+
+  void _showTopNotice({
+    required String title,
+    String? body,
+    String? username,
+    IconData icon = Icons.notifications_active_rounded,
+    Color accentColor = GuzoPinColors.minibusCobalt,
+    VoidCallback? onTap,
+    Duration duration = const Duration(seconds: 4),
+  }) {
+    if (!mounted) return;
+    _topNoticeTimer?.cancel();
+    setState(() {
+      _topNotice = TopNoticeData(
+        id: '${DateTime.now().microsecondsSinceEpoch}',
+        title: title,
+        body: body,
+        username: username,
+        icon: icon,
+        accentColor: accentColor,
+        onTap: onTap,
+      );
+    });
+    _topNoticeTimer = Timer(duration, _dismissTopNotice);
+  }
+
+  void _dismissTopNotice() {
+    _topNoticeTimer?.cancel();
+    if (mounted && _topNotice != null) {
+      setState(() => _topNotice = null);
+    }
   }
 
   void _onSheetChanged() {
@@ -121,6 +177,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   @override
   void dispose() {
+    _topNoticeTimer?.cancel();
     _sheetController.removeListener(_onSheetChanged);
     _sheetController.dispose();
     _fromCtrl.dispose();
@@ -414,12 +471,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     final strings = AppStrings.of(widget.lang);
     await widget.apiClient.cache.saveCityPack(_activeCity.slug, _pins);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${_activeCity.localizedName(widget.lang)}: ${strings.packSaved} (${_pins.length})',
-          ),
-        ),
+      _showTopNotice(
+        title: '${_activeCity.localizedName(widget.lang)}: ${strings.packSaved}',
+        body: '${_pins.length} spots cached for offline use.',
+        icon: Icons.download_done_rounded,
+        accentColor: GuzoPinColors.confirmPine,
       );
     }
   }
@@ -666,8 +722,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not save commute: $e')),
+        _showTopNotice(
+          title: 'Could not save commute',
+          body: '$e',
+          icon: Icons.error_outline_rounded,
+          accentColor: GuzoPinColors.signalCrimson,
         );
       }
     }
@@ -716,10 +775,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           }
           await widget.apiClient.cache.setPinHerePromptDismissed(true);
           if (queuedOffline && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Offline: Pin queued and will sync automatically.'),
-              ),
+            _showTopNotice(
+              title: 'Offline — Pin queued',
+              body: 'Will sync automatically when back online.',
+              icon: Icons.cloud_upload_outlined,
+              accentColor: GuzoPinColors.anbessaAmber,
             );
           }
         },
@@ -1022,14 +1082,16 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                 );
               }
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      wasFollowing
-                          ? 'Unfollowed @${pin.authorUsername}'
-                          : 'Following @${pin.authorUsername}',
-                    ),
-                  ),
+                _showTopNotice(
+                  title: wasFollowing
+                      ? 'Unfollowed @${pin.authorUsername}'
+                      : 'Following @${pin.authorUsername}',
+                  body: wasFollowing
+                      ? 'Alerts paused for this commuter.'
+                      : 'You will get alerts for new pins.',
+                  username: pin.authorUsername,
+                  icon: Icons.person_add_alt_1_rounded,
+                  accentColor: GuzoPinColors.confirmPine,
                 );
               }
             } catch (e) {
@@ -1042,8 +1104,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               });
               setSheetState(() {});
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Could not update follow: $e')),
+                _showTopNotice(
+                  title: 'Could not update follow',
+                  body: '$e',
+                  icon: Icons.error_outline_rounded,
+                  accentColor: GuzoPinColors.signalCrimson,
                 );
               }
             }
@@ -1073,14 +1138,15 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                 );
               }
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      wasFollowing
-                          ? 'Unfollowed ${pin.fromPlace} to ${pin.toPlace}'
-                          : 'Following ${pin.fromPlace} to ${pin.toPlace}',
-                    ),
-                  ),
+                _showTopNotice(
+                  title: wasFollowing
+                      ? 'Unfollowed ${pin.fromPlace} → ${pin.toPlace}'
+                      : 'Following ${pin.fromPlace} → ${pin.toPlace}',
+                  body: wasFollowing
+                      ? 'Route alerts paused.'
+                      : 'Live transit alerts enabled for this corridor.',
+                  icon: Icons.directions_bus_rounded,
+                  accentColor: GuzoPinColors.minibusCobalt,
                 );
               }
             } catch (e) {
@@ -1093,8 +1159,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               });
               setSheetState(() {});
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Could not update route follow: $e')),
+                _showTopNotice(
+                  title: 'Could not update route follow',
+                  body: '$e',
+                  icon: Icons.error_outline_rounded,
+                  accentColor: GuzoPinColors.signalCrimson,
                 );
               }
             }
@@ -1138,8 +1207,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       );
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
+        _showTopNotice(
+          title: 'Action failed',
+          body: e.message,
+          icon: Icons.error_outline_rounded,
+          accentColor: GuzoPinColors.signalCrimson,
         );
       }
     } catch (_) {
@@ -1178,10 +1250,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       setState(() {
         _pendingQueueCount = widget.apiClient.cache.getPendingQueue().length;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Offline: Reaction queued for sync.'),
-        ),
+      _showTopNotice(
+        title: 'Offline — Reaction queued',
+        body: 'Will sync automatically when back online.',
+        icon: Icons.cloud_upload_outlined,
+        accentColor: GuzoPinColors.anbessaAmber,
       );
     }
   }
@@ -2614,6 +2687,16 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                 ),
               ),
             ),
+
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: AnimatedTopNotice(
+              notice: _topNotice,
+              onDismiss: _dismissTopNotice,
+            ),
+          ),
 
           if (_showTour)
             FeatureTourOverlay(

@@ -4,16 +4,20 @@ import 'package:intl/intl.dart';
 import '../models/guzopin_models.dart';
 import '../services/api_client.dart';
 import '../theme/guzopin_theme.dart';
+import '../widgets/pill_back_button.dart';
 import '../widgets/profile_onboarding_dialog.dart';
+import '../widgets/user_avatar.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final GuzoPinApiClient apiClient;
   final List<NotificationModel> initialNotifications;
+  final void Function(String pinId)? onOpenPin;
 
   const NotificationsScreen({
     super.key,
     required this.apiClient,
     this.initialNotifications = const [],
+    this.onOpenPin,
   });
 
   @override
@@ -91,29 +95,87 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  void _openUserProfile(String username) {
+    if (username.isEmpty) return;
+    showDialog<void>(
+      context: context,
+      builder: (_) => ProfileOnboardingDialog(
+        apiClient: widget.apiClient,
+        inspectUsername: username,
+        onAuthChanged: (_) {},
+      ),
+    );
+  }
+
+  (String, IconData, Color) _typeMeta(NotificationType type) {
+    switch (type) {
+      case NotificationType.followedUserPin:
+        return (
+          'Commuter spot',
+          Icons.person_pin_circle_rounded,
+          GuzoPinColors.minibusCobalt,
+        );
+      case NotificationType.followedRoutePin:
+        return (
+          'Route alert',
+          Icons.directions_bus_rounded,
+          GuzoPinColors.anbessaAmber,
+        );
+      case NotificationType.pinConfirmed:
+        return (
+          'Confirmed',
+          Icons.verified_rounded,
+          GuzoPinColors.confirmPine,
+        );
+      case NotificationType.updateRequest:
+        return (
+          'Update request',
+          Icons.edit_location_alt_rounded,
+          GuzoPinColors.minibusCobalt,
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final fmt = DateFormat('MMM d, HH:mm');
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final colorScheme = theme.colorScheme;
-    final mutedColor = theme.brightness == Brightness.dark
-        ? GuzoPinColors.nightMuted
-        : GuzoPinColors.mutedInk;
+    final cardBg = isDark ? GuzoPinColors.nightSurface : GuzoPinColors.pureWhite;
+    final mutedColor =
+        isDark ? GuzoPinColors.nightMuted : GuzoPinColors.mutedInk;
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 68,
+        leading: const Center(
+          child: PillBackButton(),
+        ),
+        titleSpacing: 4,
         title: const Text(
           'Notifications',
-          style: TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
         ),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(),
         ),
         actions: [
-          TextButton(
-            onPressed: _loading ? null : _markAllRead,
-            child: const Text('Mark all read'),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: TextButton(
+              onPressed: _loading ? null : _markAllRead,
+              style: TextButton.styleFrom(
+                shape: const StadiumBorder(),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              ),
+              child: const Text(
+                'Mark all read',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+              ),
+            ),
           ),
         ],
       ),
@@ -122,222 +184,330 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         bottom: true,
         child: RefreshIndicator(
           onRefresh: _fetch,
-        child: _items.isEmpty
-            ? ListView(
-                padding: const EdgeInsets.all(24),
-                children: [
-                  const SizedBox(height: 60),
-                  Icon(
-                    Icons.notifications_none_outlined,
-                    size: 44,
-                    color: mutedColor,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    _error ?? 'No transit alerts yet. Follow a route or commuter.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
+          child: _items.isEmpty
+              ? ListView(
+                  padding: const EdgeInsets.all(24),
+                  children: [
+                    const SizedBox(height: 60),
+                    Icon(
+                      Icons.notifications_none_outlined,
+                      size: 44,
                       color: mutedColor,
                     ),
-                  ),
-                ],
-              )
-            : ListView.separated(
-                padding: const EdgeInsets.all(14),
-                itemCount: _items.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final n = _items[index];
-                  return Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: n.read
-                          ? colorScheme.surface
-                          : colorScheme.primary.withOpacity(0.06),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: n.read
-                            ? theme.dividerColor
-                            : colorScheme.primary.withOpacity(0.4),
+                    const SizedBox(height: 12),
+                    Text(
+                      _error ??
+                          'No transit alerts yet. Follow a route or commuter.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: mutedColor,
                       ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                n.title,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                  color: colorScheme.onSurface,
+                  ],
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.all(14),
+                  itemCount: _items.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final n = _items[index];
+                    final (typeLabel, typeIcon, typeColor) = _typeMeta(n.type);
+                    final avatarUser =
+                        n.fromUsername.isEmpty ? 'Guzo' : n.fromUsername;
+
+                    return Material(
+                      color: n.read
+                          ? cardBg
+                          : colorScheme.primary.withOpacity(isDark ? 0.14 : 0.06),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(
+                          color: n.read
+                              ? theme.dividerColor
+                              : colorScheme.primary.withOpacity(0.45),
+                          width: n.read ? 1 : 1.25,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () {
+                          if (n.pinId.isNotEmpty && widget.onOpenPin != null) {
+                            Navigator.of(context).pop();
+                            widget.onOpenPin!(n.pinId);
+                          } else {
+                            _openUserProfile(n.fromUsername);
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              GestureDetector(
+                                onTap: () => _openUserProfile(n.fromUsername),
+                                child: UserAvatar(
+                                  username: avatarUser,
+                                  size: 42,
                                 ),
                               ),
-                            ),
-                            Text(
-                              fmt.format(n.createdAt.toLocal()),
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: mutedColor,
-                                fontFeatures: GuzoPinTheme.tabularNums,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          n.body,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        InkWell(
-                          onTap: n.fromUsername.isEmpty
-                              ? null
-                              : () {
-                                  showDialog<void>(
-                                    context: context,
-                                    builder: (_) => ProfileOnboardingDialog(
-                                      apiClient: widget.apiClient,
-                                      inspectUsername: n.fromUsername,
-                                      onAuthChanged: (_) {},
-                                    ),
-                                  );
-                                },
-                          child: Text(
-                            'from @${n.fromUsername}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: colorScheme.primary,
-                              decoration: TextDecoration.underline,
-                            ),
-                          ),
-                        ),
-                        if (n.type == NotificationType.updateRequest) ...[
-                          const SizedBox(height: 8),
-                          if (n.requestStatus == 'pending')
-                            Row(
-                              children: [
-                                ElevatedButton.icon(
-                                  onPressed: _loading
-                                      ? null
-                                      : () async {
-                                          try {
-                                            final updated = await widget.apiClient
-                                                .resolveUpdateRequest(
-                                              n.id,
-                                              'approve',
-                                            );
-                                            if (!mounted) return;
-                                            setState(() {
-                                              _items[index] = updated;
-                                            });
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                  'Update request approved (+3 trust)',
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: typeColor.withOpacity(0.12),
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                typeIcon,
+                                                size: 12,
+                                                color: typeColor,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                typeLabel,
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: typeColor,
                                                 ),
                                               ),
-                                            );
-                                          } catch (e) {
-                                            if (!mounted) return;
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(content: Text('$e')),
-                                            );
-                                          }
-                                        },
-                                  icon: const Icon(Icons.check, size: 15),
-                                  label: const Text('Approve'),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: GuzoPinColors.confirmPine,
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 6,
+                                            ],
+                                          ),
+                                        ),
+                                        const Spacer(),
+                                        if (!n.read) ...[
+                                          Container(
+                                            width: 8,
+                                            height: 8,
+                                            decoration: BoxDecoration(
+                                              color: colorScheme.primary,
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                        ],
+                                        Text(
+                                          fmt.format(n.createdAt.toLocal()),
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: mutedColor,
+                                            fontFeatures:
+                                                GuzoPinTheme.tabularNums,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    textStyle: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      n.title,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 14,
+                                        color: colorScheme.onSurface,
+                                      ),
                                     ),
-                                  ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      n.body,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: colorScheme.onSurface
+                                            .withOpacity(0.86),
+                                        height: 1.3,
+                                      ),
+                                    ),
+                                    if (n.fromUsername.isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      InkWell(
+                                        onTap: () =>
+                                            _openUserProfile(n.fromUsername),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 9,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: colorScheme.primary
+                                                .withOpacity(0.08),
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                            border: Border.all(
+                                              color: colorScheme.primary
+                                                  .withOpacity(0.22),
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '@${n.fromUsername}',
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: colorScheme.primary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    if (n.type ==
+                                        NotificationType.updateRequest) ...[
+                                      const SizedBox(height: 10),
+                                      if (n.requestStatus == 'pending')
+                                        Row(
+                                          children: [
+                                            ElevatedButton.icon(
+                                              onPressed: _loading
+                                                  ? null
+                                                  : () async {
+                                                      try {
+                                                        final updated =
+                                                            await widget
+                                                                .apiClient
+                                                                .resolveUpdateRequest(
+                                                          n.id,
+                                                          'approve',
+                                                        );
+                                                        if (!mounted) return;
+                                                        setState(() {
+                                                          _items[index] =
+                                                              updated;
+                                                        });
+                                                        ScaffoldMessenger.of(
+                                                                context)
+                                                            .showSnackBar(
+                                                          const SnackBar(
+                                                            content: Text(
+                                                              'Update request approved (+3 trust)',
+                                                            ),
+                                                          ),
+                                                        );
+                                                      } catch (e) {
+                                                        if (!mounted) return;
+                                                        ScaffoldMessenger.of(
+                                                                context)
+                                                            .showSnackBar(
+                                                          SnackBar(
+                                                              content:
+                                                                  Text('$e')),
+                                                        );
+                                                      }
+                                                    },
+                                              icon: const Icon(Icons.check,
+                                                  size: 15),
+                                              label: const Text('Approve'),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor:
+                                                    GuzoPinColors.confirmPine,
+                                                foregroundColor: Colors.white,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 12,
+                                                  vertical: 6,
+                                                ),
+                                                textStyle: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            OutlinedButton(
+                                              onPressed: _loading
+                                                  ? null
+                                                  : () async {
+                                                      try {
+                                                        final updated =
+                                                            await widget
+                                                                .apiClient
+                                                                .resolveUpdateRequest(
+                                                          n.id,
+                                                          'dismiss',
+                                                        );
+                                                        if (!mounted) return;
+                                                        setState(() {
+                                                          _items[index] =
+                                                              updated;
+                                                        });
+                                                      } catch (e) {
+                                                        if (!mounted) return;
+                                                        ScaffoldMessenger.of(
+                                                                context)
+                                                            .showSnackBar(
+                                                          SnackBar(
+                                                              content:
+                                                                  Text('$e')),
+                                                        );
+                                                      }
+                                                    },
+                                              style: OutlinedButton.styleFrom(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 12,
+                                                  vertical: 6,
+                                                ),
+                                                textStyle: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              child: const Text('Dismiss'),
+                                            ),
+                                          ],
+                                        )
+                                      else if (n.requestStatus != null)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: n.requestStatus == 'approved'
+                                                ? GuzoPinColors.confirmPine
+                                                    .withOpacity(0.15)
+                                                : mutedColor.withOpacity(0.15),
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            n.requestStatus == 'approved'
+                                                ? 'Approved'
+                                                : 'Dismissed',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color:
+                                                  n.requestStatus == 'approved'
+                                                      ? GuzoPinColors
+                                                          .confirmPine
+                                                      : mutedColor,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ],
                                 ),
-                                const SizedBox(width: 8),
-                                OutlinedButton(
-                                  onPressed: _loading
-                                      ? null
-                                      : () async {
-                                          try {
-                                            final updated = await widget.apiClient
-                                                .resolveUpdateRequest(
-                                              n.id,
-                                              'dismiss',
-                                            );
-                                            if (!mounted) return;
-                                            setState(() {
-                                              _items[index] = updated;
-                                            });
-                                          } catch (e) {
-                                            if (!mounted) return;
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(content: Text('$e')),
-                                            );
-                                          }
-                                        },
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 6,
-                                    ),
-                                    textStyle: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  child: const Text('Dismiss'),
-                                ),
-                              ],
-                            )
-                          else if (n.requestStatus != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
                               ),
-                              decoration: BoxDecoration(
-                                color: n.requestStatus == 'approved'
-                                    ? GuzoPinColors.confirmPine.withOpacity(0.15)
-                                    : mutedColor.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                n.requestStatus == 'approved'
-                                    ? 'Approved'
-                                    : 'Dismissed',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: n.requestStatus == 'approved'
-                                      ? GuzoPinColors.confirmPine
-                                      : mutedColor,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ],
-                    ),
-                  );
-                },
-              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
         ),
       ),
     );

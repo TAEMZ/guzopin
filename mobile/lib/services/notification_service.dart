@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' show Color;
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -13,6 +15,7 @@ class NotificationPollingService {
   bool _initialized = false;
 
   void Function(List<NotificationModel> notifications)? onNotificationsUpdated;
+  void Function(NotificationModel item)? onNewNotificationArrived;
 
   NotificationPollingService({
     required this.apiClient,
@@ -64,11 +67,14 @@ class NotificationPollingService {
       final items = await apiClient.getNotifications();
       onNotificationsUpdated?.call(items);
 
-      if (showLocalAlerts && _initialized) {
+      if (showLocalAlerts) {
         for (final item in items) {
           if (!item.read && !_seenIds.contains(item.id)) {
             _seenIds.add(item.id);
-            await _showLocalNotification(item);
+            onNewNotificationArrived?.call(item);
+            if (_initialized) {
+              await _showLocalNotification(item);
+            }
           }
         }
       } else {
@@ -84,7 +90,7 @@ class NotificationPollingService {
 
   Future<void> _showLocalNotification(NotificationModel item) async {
     try {
-      const androidDetails = AndroidNotificationDetails(
+      final androidDetails = AndroidNotificationDetails(
         'guzopin_alerts',
         'GuzoPin Transit Alerts',
         channelDescription: 'Followed commuter and route notifications',
@@ -92,9 +98,18 @@ class NotificationPollingService {
         priority: Priority.max,
         playSound: true,
         enableVibration: true,
+        vibrationPattern: Int64List.fromList([0, 120, 80, 160]),
+        color: const Color(0xFF1B4965),
+        styleInformation: BigTextStyleInformation(
+          item.body,
+          contentTitle: item.title,
+          summaryText: item.fromUsername.isNotEmpty
+              ? 'From @${item.fromUsername}'
+              : 'GuzoPin Transit',
+        ),
         category: AndroidNotificationCategory.message,
       );
-      const details = NotificationDetails(android: androidDetails);
+      final details = NotificationDetails(android: androidDetails);
       await _plugin.show(
         item.id.hashCode & 0x7fffffff,
         item.title,

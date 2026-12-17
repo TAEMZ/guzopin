@@ -11,6 +11,7 @@ import '../services/apk_updater.dart';
 import '../storage/local_cache.dart';
 import '../theme/guzopin_theme.dart';
 import 'chapa_checkout_dialog.dart';
+import 'pill_back_button.dart';
 import 'pro_benefits_sheet.dart';
 import 'user_avatar.dart';
 
@@ -58,8 +59,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 62;
-  static const String currentVersionName = '2.1.32';
+  static const int currentVersionCode = 63;
+  static const String currentVersionName = '2.1.33';
 
   // Lighter blue palette tokens
   static const Color _skyBlue = Color(0xFF60A5FA);
@@ -668,6 +669,10 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                 children: [
                   Row(
                     children: [
+                      PillBackButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                      const SizedBox(width: 10),
                       UserAvatar(
                         username: _profile?.username ??
                             widget.apiClient.cache

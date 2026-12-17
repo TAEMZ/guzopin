@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeft,
   AtSign,
   Check,
   Crown,
@@ -10,7 +11,6 @@ import {
   Phone,
   Reply,
   ShieldCheck,
-  X,
 } from "lucide-react";
 import type { AppLang } from "@/lib/types";
 
@@ -92,33 +92,35 @@ export function ProBenefitsModal({
     >
       <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#E2E8F0] bg-white text-[#14191F] md:max-w-md md:rounded-3xl">
         {/* Top bright sky-blue header */}
-        <div className="relative border-b border-[#E2E8F0] bg-[#F0F9FF] px-5 pb-4 pt-5">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={isAm ? "ዝጋ" : "Close"}
-            className="absolute right-4 top-4 rounded-full border border-[#E2E8F0] bg-white p-1.5 text-[#475569] hover:text-[#14191F]"
-          >
-            <X className="h-4 w-4" />
-          </button>
-
-          <div className="flex items-center gap-3 pr-8">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2563EB] text-white">
-              <Crown className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-extrabold tracking-tight text-[#14191F]">
-                  {isAm ? "1-Year Pro" : "1-Year Pro Features"}
-                </h2>
-                <span className="rounded-full bg-[#2563EB] px-2.5 py-0.5 text-[11px] font-bold text-white">
-                  Premium
-                </span>
+        <div className="border-b border-[#E2E8F0] bg-[#F0F9FF] px-5 pb-4 pt-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2563EB] text-white">
+                <Crown className="h-5 w-5" />
               </div>
-              <p className="mt-0.5 tabular-nums text-xs font-semibold text-[#0284C7]">
-                199 ETB / {isAm ? "ዓመት" : "year"} · Chapa Testnet
-              </p>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-extrabold tracking-tight text-[#14191F]">
+                    {isAm ? "1-Year Pro" : "1-Year Pro Features"}
+                  </h2>
+                  <span className="rounded-full bg-[#2563EB] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                    Premium
+                  </span>
+                </div>
+                <p className="mt-0.5 tabular-nums text-xs font-semibold text-[#0284C7]">
+                  199 ETB / {isAm ? "ዓመት" : "year"} · Chapa Testnet
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={isAm ? "ተመለስ" : "Back"}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#14191F] transition-colors hover:bg-[#F1F5F9]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>{isAm ? "ተመለስ" : "Back"}</span>
+            </button>
           </div>
 
           {/* Highlighted Trust Boost pill */}
