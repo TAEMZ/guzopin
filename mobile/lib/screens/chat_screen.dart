@@ -532,8 +532,21 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
               ),
             Expanded(
-              child: RefreshIndicator(
-                onRefresh: _fetchMessages,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Opacity(
+                        opacity: isDark ? 0.17 : 0.12,
+                        child: Image.asset(
+                          'assets/backgrounds/community_chat_bg.png',
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                  ),
+                  RefreshIndicator(
+                    onRefresh: _fetchMessages,
                 child: _loading && _messages.isEmpty
                     ? const Center(child: CircularProgressIndicator())
                     : _messages.isEmpty
@@ -628,6 +641,8 @@ class _ChatScreenState extends State<ChatScreen> {
                               );
                             },
                           ),
+                  ),
+                ],
               ),
             ),
             if (isLocked)

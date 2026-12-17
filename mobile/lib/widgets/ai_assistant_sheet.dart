@@ -435,9 +435,22 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(14),
+            child: Stack(
               children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: isDark ? 0.18 : 0.13,
+                      child: Image.asset(
+                        'assets/backgrounds/ai_chat_bg.png',
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                ),
+                ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: [
                 if (_messages.isEmpty) ...[
                   Container(
                     padding: const EdgeInsets.all(14),
@@ -801,6 +814,8 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                       ],
                     ),
                   ),
+              ],
+                ),
               ],
             ),
           ),

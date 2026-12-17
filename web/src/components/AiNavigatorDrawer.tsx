@@ -340,7 +340,13 @@ export function AiNavigatorDrawer({
           </button>
         </div>
 
-        <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto p-4">
+        <div className="relative flex flex-1 flex-col overflow-hidden">
+          <div
+            aria-hidden="true"
+            style={{ backgroundImage: "url('/images/ai-chat-bg.png')" }}
+            className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-[0.13] saturate-[0.85] dark:opacity-[0.18]"
+          />
+          <div className="no-scrollbar relative z-10 flex-1 space-y-3 overflow-y-auto p-4">
           {/* Bento Grid + Claymorphic Quick Actions Empty State */}
           {messages.length === 0 && (
             <div className="gp-bento-grid">
@@ -564,6 +570,7 @@ export function AiNavigatorDrawer({
               )}
             </div>
           )}
+          </div>
         </div>
 
         {/* Liquid Glass Composer Dock */}

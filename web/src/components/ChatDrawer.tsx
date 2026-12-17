@@ -423,7 +423,13 @@ export function ChatDrawer({
         </div>
 
         {/* Messages feed (Slack-inspired flat rows) */}
-        <div ref={listRef} className="no-scrollbar flex-1 overflow-y-auto">
+        <div className="relative flex flex-1 flex-col overflow-hidden">
+          <div
+            aria-hidden="true"
+            style={{ backgroundImage: "url('/images/community-chat-bg.png')" }}
+            className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-[0.12] saturate-[0.85] dark:opacity-[0.17]"
+          />
+          <div ref={listRef} className="no-scrollbar relative z-10 flex-1 overflow-y-auto">
           {loading && messages.length === 0 ? (
             <div className="space-y-4 p-4">
               {[1, 2, 3].map((i) => (
@@ -678,6 +684,7 @@ export function ChatDrawer({
               })}
             </ul>
           )}
+          </div>
         </div>
 
         {/* Compose / Lock Footer */}
