@@ -1518,7 +1518,10 @@ export async function nearbyPins(params: {
   if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
     throw new HttpError(400, "Invalid lng parameter");
   }
-  const safeRadius = Math.min(Math.max(rawRadius || defaultRadius, 100), 50000);
+  const hasPlaceFilter = Boolean(from?.trim() || to?.trim());
+  const safeRadius = hasPlaceFilter
+    ? Math.max(rawRadius || 0, 45000)
+    : Math.min(Math.max(rawRadius || defaultRadius, 100), 50000);
 
   const db = await getDb();
   const now = new Date();
