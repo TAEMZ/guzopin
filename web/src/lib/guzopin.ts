@@ -2698,7 +2698,7 @@ export async function suggestRoutes(
     if (exactList && exactList.length > 0) {
       return exactList[0].landmark;
     }
-    const targetCoords = resolvePlaceCoords(targetKey);
+    const targetCoords = placeCoordsMap.get(targetKey);
     const fallbackList = hubBoardingHints.get(fallbackKey);
     if (targetCoords && fallbackList) {
       for (const item of fallbackList) {
