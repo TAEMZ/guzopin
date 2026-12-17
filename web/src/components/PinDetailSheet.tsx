@@ -686,13 +686,13 @@ export function PinDetailSheet({
       {/* Scrollable body */}
       <div className="no-scrollbar flex-1 overflow-y-auto">
         {selectedPin ? (
-          <div className="p-4">
-            {/* Mobile back button + Share / Copy Link / Share in Chat buttons */}
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="divide-y divide-[var(--border-hairline)]">
+            {/* Top bar: Mobile back + Pill action buttons */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
               <button
                 type="button"
                 onClick={() => onSelectPin(null)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--minibus-cobalt)] md:hidden"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] md:hidden"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 {t.backToList}
@@ -701,16 +701,16 @@ export function PinDetailSheet({
                 <button
                   type="button"
                   onClick={() => handleCopyPinLink(selectedPin)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
                 >
-                  <Link2 className="h-3.5 w-3.5 text-[#3B82F6]" />
+                  <Link2 className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
                   <span>{t.copyLinkBtn}</span>
                 </button>
                 {onShareInChat && (
                   <button
                     type="button"
                     onClick={() => onShareInChat(selectedPin)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#3B82F6]/35 bg-[#3B82F6]/10 px-2 py-1 text-xs font-semibold text-[#2563EB] hover:bg-[#3B82F6]/20"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#3B82F6]/30 bg-[#3B82F6]/10 px-3 py-1.5 text-xs font-semibold text-[#2563EB] transition-colors hover:bg-[#3B82F6]/15 dark:text-[#60A5FA]"
                   >
                     <MessageSquare className="h-3.5 w-3.5" />
                     <span>{t.shareInChatBtn}</span>
@@ -719,355 +719,364 @@ export function PinDetailSheet({
                 <button
                   type="button"
                   onClick={() => handleSharePin(selectedPin)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
                 >
-                  <Share2 className="h-3.5 w-3.5 text-[var(--minibus-cobalt)]" />
+                  <Share2 className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
                   <span>{t.shareSpot}</span>
                 </button>
               </div>
             </div>
 
-            {/* Badges row */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span
-                className="inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold"
-                style={{
-                  color: TRANSPORT_META[selectedPin.transportType].color,
-                  backgroundColor: `color-mix(in srgb, ${TRANSPORT_META[selectedPin.transportType].color} 10%, transparent)`,
-                  borderColor: `color-mix(in srgb, ${TRANSPORT_META[selectedPin.transportType].color} 25%, transparent)`,
-                }}
-              >
-                {t.transport[selectedPin.transportType].label}
-              </span>
+            {/* Hero Route Summary (Airbnb editorial card + vehicle visual) */}
+            <div className="px-4 py-4">
+              <div className="flex items-start gap-3.5">
+                <div className="relative flex h-16 w-20 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1.5">
+                  <img
+                    src={`/icons/transport/${selectedPin.transportType}.png`}
+                    alt={t.transport[selectedPin.transportType].shortLabel}
+                    className="h-12 w-16 object-contain"
+                    style={{
+                      filter: "drop-shadow(0 6px 10px rgba(0, 0, 0, 0.28))",
+                    }}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                      style={{
+                        color: TRANSPORT_META[selectedPin.transportType].color,
+                        backgroundColor: `color-mix(in srgb, ${TRANSPORT_META[selectedPin.transportType].color} 12%, transparent)`,
+                      }}
+                    >
+                      {t.transport[selectedPin.transportType].label}
+                    </span>
+                    {selectedPin.kind === "live_alert" && selectedPin.alertType && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                        style={{
+                          color: LIVE_ALERT_META[selectedPin.alertType].color,
+                          backgroundColor: `color-mix(in srgb, ${LIVE_ALERT_META[selectedPin.alertType].color} 12%, transparent)`,
+                        }}
+                      >
+                        <AlertTriangle className="h-3 w-3" />
+                        {t.alerts[selectedPin.alertType].label}
+                      </span>
+                    )}
+                    {selectedPin.wellLitNight && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--confirm-pine)]/10 px-2.5 py-0.5 text-[11px] font-medium text-[var(--confirm-pine)]">
+                        <Moon className="h-3 w-3" />
+                        {t.wellLitNight}
+                      </span>
+                    )}
+                  </div>
 
-              {selectedPin.kind === "live_alert" && selectedPin.alertType && (
-                <span
-                  className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold"
-                  style={{
-                    color: LIVE_ALERT_META[selectedPin.alertType].color,
-                    backgroundColor: `color-mix(in srgb, ${LIVE_ALERT_META[selectedPin.alertType].color} 10%, transparent)`,
-                    borderColor: `color-mix(in srgb, ${LIVE_ALERT_META[selectedPin.alertType].color} 28%, transparent)`,
-                  }}
-                >
-                  <AlertTriangle className="h-3 w-3" />
-                  {t.alerts[selectedPin.alertType].label}
+                  <h2 className="mt-1.5 text-[19px] font-semibold leading-snug tracking-tight text-[var(--text-primary)]">
+                    {selectedPin.fromPlace}{" "}
+                    <span className="text-[var(--text-muted)]">→</span>{" "}
+                    {selectedPin.toPlace}
+                  </h2>
+
+                  {(() => {
+                    const eth = toEthiopianDateTime(selectedPin.lastConfirmedAt);
+                    return (
+                      <p className="tabular-nums mt-1 flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                        <Clock className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {lang === "am"
+                            ? `${eth.formattedAm} ${eth.timeAm}`
+                            : `${eth.formattedEn} ${eth.timeEn}`}
+                        </span>
+                      </p>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              {/* Airbnb-style 3-column hairline-divided key specs */}
+              <div className="mt-4 grid grid-cols-3 divide-x divide-[var(--border-hairline)] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] py-2.5">
+                <div className="px-3">
+                  <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                    {t.fareLabel}
+                  </div>
+                  <div className="tabular-nums mt-0.5 truncate text-[14px] font-semibold text-[var(--anbessa-amber)]">
+                    {formatFareEtb(
+                      selectedPin.fareMinEtb,
+                      selectedPin.fareMaxEtb
+                    ) ?? t.fareNotSet}
+                  </div>
+                </div>
+                <div className="px-3">
+                  <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                    {lang === "am" ? "ወደ መቆሚያው" : "To stop"}
+                  </div>
+                  <div className="tabular-nums mt-0.5 truncate text-[14px] font-semibold text-[var(--text-primary)]">
+                    {formatDistance(selectedPin.distanceMeters) ?? t.onMapLabel}
+                  </div>
+                </div>
+                <div className="px-3">
+                  <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                    {t.confirmedLabel}
+                  </div>
+                  <div className="tabular-nums mt-0.5 truncate text-[12.5px] font-semibold text-[var(--confirm-pine)]">
+                    {formatPinTimestamp(
+                      selectedPin.lastConfirmedAt,
+                      lang,
+                      useEthCalendar
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Landmark & Corridor fare */}
+              <div className="mt-3.5 flex items-start gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[#3B82F6]">
+                  <MapPin className="h-4 w-4" />
                 </span>
-              )}
-
-              {selectedPin.wellLitNight && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-[var(--confirm-pine)]/30 bg-[var(--confirm-pine)]/10 px-2 py-0.5 text-xs font-medium text-[var(--confirm-pine)]">
-                  <Moon className="h-3 w-3" />
-                  {t.wellLitNight}
-                </span>
-              )}
-
-              {(() => {
-                const eth = toEthiopianDateTime(selectedPin.lastConfirmedAt);
-                return (
-                  <span className="tabular-nums inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                    <Clock className="h-3 w-3 text-[var(--text-muted)]" />
-                    {lang === "am"
-                      ? `${eth.formattedAm} ${eth.timeAm}`
-                      : `${eth.formattedEn} ${eth.timeEn}`}
-                  </span>
-                );
-              })()}
-            </div>
-
-            {/* Visual Transit Route Connector */}
-            <RouteConnector
-              variant="detail"
-              fromPlace={selectedPin.fromPlace}
-              toPlace={selectedPin.toPlace}
-              modeColor={TRANSPORT_META[selectedPin.transportType].color}
-              modeLabel={t.transport[selectedPin.transportType].label}
-              fareText={formatFareEtb(
-                selectedPin.fareMinEtb,
-                selectedPin.fareMaxEtb
-              )}
-            />
-
-            {/* Landmark */}
-            <div className="mt-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3 text-sm text-[var(--text-primary)]">
-              <div className="flex items-start gap-2">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#3B82F6]" />
-                <span>{selectedPin.landmark}</span>
-              </div>
-            </div>
-
-            {/* Key metrics: Fare, Distance, Confirmed time */}
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-2">
-                <div className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {t.fareLabel}
-                </div>
-                <div className="tabular-nums mt-0.5 text-sm font-semibold text-[var(--anbessa-amber)]">
-                  {formatFareEtb(
-                    selectedPin.fareMinEtb,
-                    selectedPin.fareMaxEtb
-                  ) ?? t.fareNotSet}
-                </div>
-              </div>
-              <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-2">
-                <div className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {lang === "am" ? "ወደ መቆሚያው" : "To stop"}
-                </div>
-                <div className="tabular-nums mt-0.5 text-sm font-semibold text-[var(--text-primary)]">
-                  {formatDistance(selectedPin.distanceMeters) ?? t.onMapLabel}
-                </div>
-              </div>
-              <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-2">
-                <div className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {t.confirmedLabel}
-                </div>
-                <div className="tabular-nums mt-0.5 text-xs font-semibold text-[var(--confirm-pine)]">
-                  {formatPinTimestamp(
-                    selectedPin.lastConfirmedAt,
-                    lang,
-                    useEthCalendar
+                <div className="min-w-0 flex-1 pt-0.5">
+                  <p className="text-[13.5px] leading-relaxed text-[var(--text-primary)]">
+                    {selectedPin.landmark}
+                  </p>
+                  {selectedPin.timeWindows.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                      <Clock className="h-3 w-3 text-[var(--text-muted)]" />
+                      <span>{t.activeLabel}</span>
+                      {selectedPin.timeWindows.map((tw) => (
+                        <span
+                          key={tw}
+                          className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 capitalize text-[var(--text-primary)]"
+                        >
+                          {tw.replace("_", " ")}
+                        </span>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
-            </div>
 
-            {/* Corridor Fare Estimate & Surge Watch */}
-            {fareEstimate && fareEstimate.sampleCount > 0 && (
-              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-xs">
-                <div>
-                  <span className="font-semibold text-[var(--text-primary)]">
-                    {t.corridorFare}:{" "}
-                  </span>
-                  <span className="tabular-nums bg-gradient-to-r from-[#2563EB] to-[#64748B] bg-clip-text font-black text-transparent">
-                    {formatFareEtb(
-                      fareEstimate.medianMinEtb ?? fareEstimate.typicalMinEtb,
-                      fareEstimate.medianMaxEtb ?? fareEstimate.typicalMaxEtb
-                    ) ?? `${fareEstimate.avgFareEtb ?? "-"} ETB`}
-                  </span>
-                  <span className="tabular-nums ml-1.5 text-[11px] text-[var(--text-muted)]">
-                    ({t.samplesLabel(fareEstimate.sampleCount)})
-                  </span>
-                </div>
-                {fareEstimate.surgeDetected && (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--signal-crimson)]/40 bg-[var(--signal-crimson)]/10 px-1.5 py-0.5 text-[10px] font-bold text-[var(--signal-crimson)]">
-                    <TrendingUp className="h-3 w-3" />
-                    {t.surgeWatch}
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Live Queue Status & Quick-Update Meter */}
-            <div className="mt-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-[var(--text-primary)]">
-                  {t.queueLabel}
-                </span>
-                <div className="flex items-center gap-1.5 tabular-nums text-[11px]">
-                  {selectedPin.queueStatus && (
-                    <span
-                      style={{
-                        color: QUEUE_STATUS_META[selectedPin.queueStatus].color,
-                      }}
-                      className="font-bold"
-                    >
-                      {t.queueStatuses[selectedPin.queueStatus]}
+              {fareEstimate && fareEstimate.sampleCount > 0 && (
+                <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-subtle)] px-3.5 py-2.5 text-xs">
+                  <div>
+                    <span className="font-medium text-[var(--text-secondary)]">
+                      {t.corridorFare}:{" "}
+                    </span>
+                    <span className="tabular-nums font-bold text-[var(--text-primary)]">
+                      {formatFareEtb(
+                        fareEstimate.medianMinEtb ?? fareEstimate.typicalMinEtb,
+                        fareEstimate.medianMaxEtb ?? fareEstimate.typicalMaxEtb
+                      ) ?? `${fareEstimate.avgFareEtb ?? "-"} ETB`}
+                    </span>
+                    <span className="tabular-nums ml-1.5 text-[11px] text-[var(--text-muted)]">
+                      ({t.samplesLabel(fareEstimate.sampleCount)})
+                    </span>
+                  </div>
+                  {fareEstimate.surgeDetected && (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--signal-crimson)]/12 px-2 py-0.5 text-[10.5px] font-semibold text-[var(--signal-crimson)]">
+                      <TrendingUp className="h-3 w-3" />
+                      {t.surgeWatch}
                     </span>
                   )}
-                  {selectedPin.queueUpdatedAt && (
-                    <>
-                      <span className="text-[var(--border-hairline)]">|</span>
+                </div>
+              )}
+            </div>
+
+            {/* Live Status & Verification Section */}
+            <div className="space-y-4 px-4 py-4">
+              {/* Queue status pills */}
+              <div>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    {t.queueLabel}
+                  </span>
+                  <div className="flex items-center gap-1.5 tabular-nums text-[11px]">
+                    {selectedPin.queueStatus && (
+                      <span
+                        style={{
+                          color: QUEUE_STATUS_META[selectedPin.queueStatus].color,
+                        }}
+                        className="font-semibold"
+                      >
+                        {t.queueStatuses[selectedPin.queueStatus]}
+                      </span>
+                    )}
+                    {selectedPin.queueUpdatedAt && (
                       <span className="text-[var(--text-muted)]">
+                        ·{" "}
                         {formatPinTimestamp(
                           selectedPin.queueUpdatedAt,
                           lang,
                           useEthCalendar
                         )}
                       </span>
-                    </>
-                  )}
+                    )}
+                  </div>
+                </div>
+                <div className="mt-2 grid grid-cols-4 gap-1.5">
+                  {QUEUE_STATUS_ORDER.map((qs) => {
+                    const active = selectedPin.queueStatus === qs;
+                    const color = QUEUE_STATUS_META[qs].color;
+                    return (
+                      <button
+                        key={qs}
+                        type="button"
+                        disabled={
+                          reactingType !== null ||
+                          currentUsername === selectedPin.authorUsername
+                        }
+                        onClick={() =>
+                          handleReact(
+                            selectedPin.id,
+                            "still_here",
+                            { queueStatus: qs },
+                            `queue:${qs}`
+                          )
+                        }
+                        style={{
+                          borderColor: active ? color : "var(--border-hairline)",
+                          backgroundColor: active ? color : "var(--bg-card)",
+                          color: active ? "#FFFFFF" : color,
+                        }}
+                        className="rounded-full border px-2 py-1.5 text-[11px] font-semibold transition-colors disabled:opacity-50"
+                      >
+                        {t.queueStatuses[qs]}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-              <div className="mt-2 grid grid-cols-4 gap-1">
-                {QUEUE_STATUS_ORDER.map((qs) => {
-                  const active = selectedPin.queueStatus === qs;
-                  const color = QUEUE_STATUS_META[qs].color;
-                  return (
-                    <button
-                      key={qs}
-                      type="button"
-                      disabled={
-                        reactingType !== null ||
-                        currentUsername === selectedPin.authorUsername
-                      }
-                      onClick={() =>
-                        handleReact(
-                          selectedPin.id,
-                          "still_here",
-                          { queueStatus: qs },
-                          `queue:${qs}`
-                        )
-                      }
-                      style={{
-                        borderColor: active ? color : "var(--border-hairline)",
-                        backgroundColor: active ? color : "var(--bg-surface)",
-                        color: active ? "#FFFFFF" : color,
-                      }}
-                      className="rounded-md border px-1.5 py-1 text-[10.5px] font-semibold transition-colors disabled:opacity-50"
-                    >
-                      {t.queueStatuses[qs]}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
 
-            {/* Real Fare Check (Fair / Overpriced) */}
-            <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2">
-              <span className="text-xs font-semibold text-[var(--text-primary)]">
-                {t.fareCheckLabel}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={
-                    reactingType !== null ||
-                    currentUsername === selectedPin.authorUsername
-                  }
-                  onClick={() =>
-                    handleReact(
-                      selectedPin.id,
-                      "like",
-                      { fareVerdict: "fair" },
-                      "fare:fair"
-                    )
-                  }
-                  className="tabular-nums rounded-md border border-[var(--confirm-pine)]/35 bg-[var(--confirm-pine)]/10 px-2 py-1 text-[11px] font-semibold text-[var(--confirm-pine)] hover:bg-[var(--confirm-pine)]/20 disabled:opacity-50"
-                >
-                  {t.fairLabel} ({selectedPin.fairCount ?? 0})
-                </button>
-                <button
-                  type="button"
-                  disabled={
-                    reactingType !== null ||
-                    currentUsername === selectedPin.authorUsername
-                  }
-                  onClick={() =>
-                    handleReact(
-                      selectedPin.id,
-                      "dislike",
-                      { fareVerdict: "overpriced" },
-                      "fare:overpriced"
-                    )
-                  }
-                  className="tabular-nums rounded-md border border-[var(--signal-crimson)]/35 bg-[var(--signal-crimson)]/10 px-2 py-1 text-[11px] font-semibold text-[var(--signal-crimson)] hover:bg-[var(--signal-crimson)]/20 disabled:opacity-50"
-                >
-                  {t.overpricedLabel} ({selectedPin.overpricedCount ?? 0})
-                </button>
-              </div>
-            </div>
-
-            {/* Time windows */}
-            {selectedPin.timeWindows.length > 0 && (
-              <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-                <Clock className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                <span>{t.activeLabel}</span>
-                {selectedPin.timeWindows.map((tw) => (
-                  <span
-                    key={tw}
-                    className="rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-1.5 py-0.5 capitalize text-[var(--text-primary)]"
-                  >
-                    {tw.replace("_", " ")}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {/* Reactions: Like / Dislike / Still Here */}
-            <div className="mt-4">
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  disabled={
-                    reactingType !== null ||
-                    currentUsername === selectedPin.authorUsername
-                  }
-                  onClick={() => handleReact(selectedPin.id, "like")}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
-                    selectedPin.myReaction === "like"
-                      ? "border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)] text-white"
-                      : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-                  }`}
-                >
-                  <ThumbsUp className="h-3.5 w-3.5" />
-                  <span className="tabular-nums">
-                    {t.like} ({selectedPin.likesCount})
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={
-                    reactingType !== null ||
-                    currentUsername === selectedPin.authorUsername
-                  }
-                  onClick={() => handleReact(selectedPin.id, "dislike")}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
-                    selectedPin.myReaction === "dislike"
-                      ? "border-[var(--signal-crimson)] bg-[var(--signal-crimson)] text-white"
-                      : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-                  }`}
-                >
-                  <ThumbsDown className="h-3.5 w-3.5" />
-                  <span className="tabular-nums">
-                    {t.wrong} ({selectedPin.dislikesCount})
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={
-                    reactingType !== null ||
-                    currentUsername === selectedPin.authorUsername
-                  }
-                  onClick={() => handleReact(selectedPin.id, "still_here")}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
-                    selectedPin.myReaction === "still_here"
-                      ? "border-[var(--confirm-pine)] bg-[var(--confirm-pine)] text-white"
-                      : "border-[var(--confirm-pine)]/40 bg-[var(--confirm-pine)]/10 text-[var(--confirm-pine)] hover:bg-[var(--confirm-pine)]/20"
-                  }`}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>{t.stillHere}</span>
-                </button>
-              </div>
-              {currentUsername === selectedPin.authorUsername && (
-                <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
-                  {t.ownSpotNote}
-                </p>
-              )}
-            </div>
-
-            {/* Author & Follow actions */}
-            <div className="mt-4 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3">
+              {/* Real Fare Check */}
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
+                  {t.fareCheckLabel}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={
+                      reactingType !== null ||
+                      currentUsername === selectedPin.authorUsername
+                    }
+                    onClick={() =>
+                      handleReact(
+                        selectedPin.id,
+                        "like",
+                        { fareVerdict: "fair" },
+                        "fare:fair"
+                      )
+                    }
+                    className="tabular-nums rounded-full border border-[var(--confirm-pine)]/35 bg-[var(--confirm-pine)]/10 px-3 py-1 text-[11.5px] font-semibold text-[var(--confirm-pine)] transition-colors hover:bg-[var(--confirm-pine)]/20 disabled:opacity-50"
+                  >
+                    {t.fairLabel} ({selectedPin.fairCount ?? 0})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      reactingType !== null ||
+                      currentUsername === selectedPin.authorUsername
+                    }
+                    onClick={() =>
+                      handleReact(
+                        selectedPin.id,
+                        "dislike",
+                        { fareVerdict: "overpriced" },
+                        "fare:overpriced"
+                      )
+                    }
+                    className="tabular-nums rounded-full border border-[var(--signal-crimson)]/35 bg-[var(--signal-crimson)]/10 px-3 py-1 text-[11.5px] font-semibold text-[var(--signal-crimson)] transition-colors hover:bg-[var(--signal-crimson)]/20 disabled:opacity-50"
+                  >
+                    {t.overpricedLabel} ({selectedPin.overpricedCount ?? 0})
+                  </button>
+                </div>
+              </div>
+
+              {/* Reactions: Like / Wrong / Still Here */}
+              <div>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    disabled={
+                      reactingType !== null ||
+                      currentUsername === selectedPin.authorUsername
+                    }
+                    onClick={() => handleReact(selectedPin.id, "like")}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                      selectedPin.myReaction === "like"
+                        ? "border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)] text-white"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                    }`}
+                  >
+                    <ThumbsUp className="h-3.5 w-3.5" />
+                    <span className="tabular-nums">
+                      {t.like} ({selectedPin.likesCount})
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={
+                      reactingType !== null ||
+                      currentUsername === selectedPin.authorUsername
+                    }
+                    onClick={() => handleReact(selectedPin.id, "dislike")}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                      selectedPin.myReaction === "dislike"
+                        ? "border-[var(--signal-crimson)] bg-[var(--signal-crimson)] text-white"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                    }`}
+                  >
+                    <ThumbsDown className="h-3.5 w-3.5" />
+                    <span className="tabular-nums">
+                      {t.wrong} ({selectedPin.dislikesCount})
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={
+                      reactingType !== null ||
+                      currentUsername === selectedPin.authorUsername
+                    }
+                    onClick={() => handleReact(selectedPin.id, "still_here")}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                      selectedPin.myReaction === "still_here"
+                        ? "border-[var(--confirm-pine)] bg-[var(--confirm-pine)] text-white"
+                        : "border-[var(--confirm-pine)]/40 bg-[var(--confirm-pine)]/10 text-[var(--confirm-pine)] hover:bg-[var(--confirm-pine)]/20"
+                    }`}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>{t.stillHere}</span>
+                  </button>
+                </div>
+                {currentUsername === selectedPin.authorUsername && (
+                  <p className="mt-2 text-[11px] text-[var(--text-muted)]">
+                    {t.ownSpotNote}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Host / Pinner Section (Airbnb Host Profile style) */}
+            <div className="px-4 py-4">
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => onInspectUser?.(selectedPin.authorUsername)}
                     className="shrink-0 rounded-full"
                     aria-label={`@${selectedPin.authorUsername}`}
                   >
-                    <UserAvatar username={selectedPin.authorUsername} size={34} />
+                    <UserAvatar username={selectedPin.authorUsername} size={42} />
                   </button>
                   <div>
                     <button
                       type="button"
                       onClick={() => onInspectUser?.(selectedPin.authorUsername)}
-                      className="text-left text-sm font-semibold text-[var(--text-primary)] underline decoration-[var(--border-hairline)] underline-offset-2 hover:text-[var(--minibus-cobalt)]"
+                      className="text-left text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--minibus-cobalt)] hover:underline"
                     >
                       @{selectedPin.authorUsername}
                     </button>
-                    <div className="flex items-center gap-2 text-xs">
+                    <div className="mt-0.5 flex items-center gap-2 text-xs">
                       <span
                         className="font-semibold"
                         style={{ color: getTierColor(selectedPin.authorTier) }}
@@ -1075,7 +1084,7 @@ export function PinDetailSheet({
                         {t.tiers[selectedPin.authorTier] ?? selectedPin.authorTier}
                       </span>
                       <span className="tabular-nums text-[var(--text-muted)]">
-                        {t.trustLabel(selectedPin.authorTrustScore)}
+                        · {t.trustLabel(selectedPin.authorTrustScore)}
                       </span>
                     </div>
                   </div>
@@ -1091,12 +1100,12 @@ export function PinDetailSheet({
                     onClick={() =>
                       handleFollowUser(selectedPin.authorUsername)
                     }
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                       followedUsers.has(
                         selectedPin.authorUsername.trim().toLowerCase()
                       )
                         ? "border-[var(--border-active)] bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                        : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                     }`}
                   >
                     {followedUsers.has(
@@ -1116,7 +1125,7 @@ export function PinDetailSheet({
                 )}
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--border-hairline)] pt-3">
+              <div className="mt-3.5 flex flex-wrap gap-2">
                 <button
                   type="button"
                   disabled={
@@ -1129,7 +1138,7 @@ export function PinDetailSheet({
                   onClick={() =>
                     handleFollowRoute(selectedPin.fromPlace, selectedPin.toPlace)
                   }
-                  className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                     followedRoutes.has(
                       toRouteFollowKey(
                         selectedPin.fromPlace,
@@ -1137,7 +1146,7 @@ export function PinDetailSheet({
                       )
                     )
                       ? "border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)] text-white"
-                      : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                   }`}
                 >
                   <Route className="h-3.5 w-3.5" />
@@ -1151,7 +1160,7 @@ export function PinDetailSheet({
                 <button
                   type="button"
                   onClick={() => onOpenQuickPost(selectedPin)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--anbessa-amber)]/40 bg-[var(--anbessa-amber)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--anbessa-amber)] hover:bg-[var(--anbessa-amber)]/20"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--anbessa-amber)]/35 bg-[var(--anbessa-amber)]/10 px-3.5 py-2 text-xs font-semibold text-[var(--anbessa-amber)] transition-colors hover:bg-[var(--anbessa-amber)]/20"
                 >
                   <BellPlus className="h-3.5 w-3.5" />
                   {t.postLiveAlert}
@@ -1159,7 +1168,7 @@ export function PinDetailSheet({
               </div>
 
               {/* Author Edit / Delete OR Other User Request Update */}
-              <div className="mt-2.5 border-t border-[var(--border-hairline)] pt-2.5">
+              <div className="mt-3">
                 {currentUsername === selectedPin.authorUsername ? (
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1167,7 +1176,7 @@ export function PinDetailSheet({
                         <button
                           type="button"
                           onClick={() => setEditingPin((v) => !v)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                         >
                           <Pencil className="h-3.5 w-3.5 text-[var(--minibus-cobalt)]" />
                           {lang === "am" ? "አርትዕ" : "Edit pin"}
@@ -1177,7 +1186,7 @@ export function PinDetailSheet({
                         <button
                           type="button"
                           onClick={() => setConfirmDelete(true)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-500/20"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-500/20"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           {lang === "am" ? "ሰርዝ" : "Delete"}
@@ -1196,14 +1205,14 @@ export function PinDetailSheet({
                                 setEditBusy(false);
                               }
                             }}
-                            className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-60"
+                            className="rounded-full bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-60"
                           >
                             {lang === "am" ? "እርግጠኛ ነኝ፣ ሰርዝ" : "Confirm delete"}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDelete(false)}
-                            className="rounded-lg border border-[var(--border-hairline)] px-2 py-1 text-xs text-[var(--text-muted)]"
+                            className="rounded-full border border-[var(--border-hairline)] px-3 py-1.5 text-xs text-[var(--text-muted)]"
                           >
                             {t.cancel}
                           </button>
@@ -1213,7 +1222,7 @@ export function PinDetailSheet({
 
                     {editingPin && onUpdatePin && (
                       <form
-                        className="mt-2.5 space-y-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5"
+                        className="mt-3 space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3"
                         onSubmit={async (e) => {
                           e.preventDefault();
                           setEditBusy(true);
@@ -1244,7 +1253,7 @@ export function PinDetailSheet({
                             onChange={(e) => setEditFrom(e.target.value)}
                             placeholder={lang === "am" ? "መነሻ" : "From"}
                             required
-                            className="rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs text-[var(--text-primary)]"
+                            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
                           />
                           <input
                             type="text"
@@ -1252,7 +1261,7 @@ export function PinDetailSheet({
                             onChange={(e) => setEditTo(e.target.value)}
                             placeholder={lang === "am" ? "መድረሻ" : "To"}
                             required
-                            className="rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs text-[var(--text-primary)]"
+                            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
                           />
                         </div>
                         <input
@@ -1260,7 +1269,7 @@ export function PinDetailSheet({
                           value={editLandmark}
                           onChange={(e) => setEditLandmark(e.target.value)}
                           placeholder={lang === "am" ? "ምልክት / ማቆሚያ" : "Landmark"}
-                          className="w-full rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs text-[var(--text-primary)]"
+                          className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
                         />
                         <div className="grid grid-cols-3 gap-2">
                           <input
@@ -1268,21 +1277,21 @@ export function PinDetailSheet({
                             value={editFareMin}
                             onChange={(e) => setEditFareMin(e.target.value)}
                             placeholder="Min ETB"
-                            className="rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs text-[var(--text-primary)]"
+                            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
                           />
                           <input
                             type="number"
                             value={editFareMax}
                             onChange={(e) => setEditFareMax(e.target.value)}
                             placeholder="Max ETB"
-                            className="rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs text-[var(--text-primary)]"
+                            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
                           />
                           <input
                             type="text"
                             value={editLastTaxi}
                             onChange={(e) => setEditLastTaxi(e.target.value)}
                             placeholder="21:30"
-                            className="rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-xs text-[var(--text-primary)]"
+                            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
                           />
                         </div>
                         <label className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
@@ -1297,14 +1306,14 @@ export function PinDetailSheet({
                           <button
                             type="button"
                             onClick={() => setEditingPin(false)}
-                            className="rounded border border-[var(--border-hairline)] px-2.5 py-1 text-xs text-[var(--text-muted)]"
+                            className="rounded-full border border-[var(--border-hairline)] px-3 py-1 text-xs text-[var(--text-muted)]"
                           >
                             {t.cancel}
                           </button>
                           <button
                             type="submit"
                             disabled={editBusy}
-                            className="rounded bg-[var(--minibus-cobalt)] px-3 py-1 text-xs font-bold text-white hover:opacity-90 disabled:opacity-60"
+                            className="rounded-full bg-[var(--minibus-cobalt)] px-3.5 py-1 text-xs font-bold text-white hover:opacity-90 disabled:opacity-60"
                           >
                             {editBusy ? "..." : lang === "am" ? "አስቀምጥ" : "Save"}
                           </button>
@@ -1318,7 +1327,7 @@ export function PinDetailSheet({
                       <button
                         type="button"
                         onClick={() => setShowRequestForm((v) => !v)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                       >
                         <MessageSquare className="h-3.5 w-3.5 text-[var(--minibus-cobalt)]" />
                         {lang === "am" ? "ማሻሻያ ጠይቅ" : "Request update"}
@@ -1326,7 +1335,7 @@ export function PinDetailSheet({
 
                       {showRequestForm && (
                         <form
-                          className="mt-2 space-y-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5"
+                          className="mt-2.5 space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3"
                           onSubmit={async (e) => {
                             e.preventDefault();
                             if (requestNote.trim().length < 3) return;
@@ -1353,13 +1362,13 @@ export function PinDetailSheet({
                                 ? "ምን ተቀየረ? (ለምሳሌ፡ ታሪፍ 25 ብር ሆኗል)"
                                 : "What changed? (e.g. Fare is now 25 ETB or stop moved)"
                             }
-                            className="w-full rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1.5 text-xs text-[var(--text-primary)]"
+                            className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-2 text-xs text-[var(--text-primary)]"
                           />
                           <div className="flex justify-end gap-2">
                             <button
                               type="button"
                               onClick={() => setShowRequestForm(false)}
-                              className="rounded border border-[var(--border-hairline)] px-2.5 py-1 text-xs text-[var(--text-muted)]"
+                              className="rounded-full border border-[var(--border-hairline)] px-3 py-1 text-xs text-[var(--text-muted)]"
                             >
                               {t.cancel}
                             </button>
@@ -1368,7 +1377,7 @@ export function PinDetailSheet({
                               disabled={
                                 requestBusy || requestNote.trim().length < 3
                               }
-                              className="rounded bg-[var(--minibus-cobalt)] px-3 py-1 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
+                              className="rounded-full bg-[var(--minibus-cobalt)] px-3.5 py-1 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
                             >
                               {requestBusy
                                 ? "..."
