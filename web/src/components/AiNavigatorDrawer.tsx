@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Compass,
   Crown,
@@ -35,6 +35,7 @@ interface AiNavigatorDrawerProps {
   lang: AppLang;
   gpsCoords: [number, number] | null;
   token?: string | null;
+  isPro?: boolean;
   onClose: () => void;
   onExecuteActions: (actions: AiUiAction[]) => void;
   onOpenAuth?: () => void;
@@ -143,18 +144,28 @@ export function AiNavigatorDrawer({
   lang,
   gpsCoords,
   token,
+  isPro = false,
   onClose,
   onExecuteActions,
   onOpenAuth,
   onStartProCheckout,
 }: AiNavigatorDrawerProps) {
+  const defaultLimit = isPro ? 50 : 10;
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [remaining, setRemaining] = useState<number>(10);
+  const [remaining, setRemaining] = useState<number>(defaultLimit);
+  const [dailyLimit, setDailyLimit] = useState<number>(defaultLimit);
   const [error, setError] = useState<string | null>(null);
   const [gateType, setGateType] = useState<"auth" | "pro" | null>(null);
   const [expandedTraceIdx, setExpandedTraceIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (messages.length === 0) {
+      setDailyLimit(defaultLimit);
+      setRemaining(defaultLimit);
+    }
+  }, [defaultLimit, messages.length]);
 
   if (!open) return null;
 
@@ -247,6 +258,9 @@ export function AiNavigatorDrawer({
         token
       );
       setRemaining(res.remaining);
+      if (typeof res.limit === "number" && res.limit > 0) {
+        setDailyLimit(res.limit);
+      }
       const returnedActions = res.actions ?? [];
       setMessages([
         ...nextHistory,
@@ -269,6 +283,8 @@ export function AiNavigatorDrawer({
         setGateType("auth");
       } else if (err instanceof ApiError && err.status === 403) {
         setGateType("pro");
+      } else if (err instanceof ApiError && err.status === 429) {
+        setRemaining(0);
       }
       setError(
         err instanceof Error ? err.message : "AI Navigator failed to respond"
@@ -308,7 +324,7 @@ export function AiNavigatorDrawer({
                   style={{ color: "var(--enamel-sky)" }}
                   className="rounded-full bg-white/10 px-1.5 py-0.5 font-semibold"
                 >
-                  {remaining}/10 {lang === "am" ? "ዛሬ" : "left"}
+                  {remaining}/{dailyLimit} {lang === "am" ? "ዛሬ" : "left"}
                 </span>
               </div>
             </div>
@@ -335,7 +351,7 @@ export function AiNavigatorDrawer({
                     style={{ color: "var(--enamel-pine)" }}
                     className="tabular-nums text-[11px] font-bold"
                   >
-                    {remaining}/10
+                    {remaining}/{dailyLimit}
                   </span>
                 </div>
                 <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--text-secondary)]">
@@ -346,7 +362,7 @@ export function AiNavigatorDrawer({
                 <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-black/10">
                   <div
                     style={{
-                      width: `${Math.max(5, remaining * 10)}%`,
+                      width: `${Math.max(5, Math.min(100, Math.round((remaining / Math.max(1, dailyLimit)) * 100)))}%`,
                       background:
                         "linear-gradient(90deg, var(--enamel-pine), var(--enamel-glaze))",
                     }}

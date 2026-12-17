@@ -33,6 +33,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
   final List<Map<String, dynamic>> _messages = [];
   bool _loading = false;
   int _remaining = 10;
+  int _dailyLimit = 10;
   String? _error;
   String? _gateType; // 'auth' | 'pro'
   int? _expandedTraceIdx;
@@ -85,6 +86,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
       if (!mounted) return;
       final reply = res['reply'] as String? ?? 'Done!';
       final rem = (res['remaining'] as num?)?.toInt() ?? _remaining;
+      final lim = (res['limit'] as num?)?.toInt();
       final actions = ((res['actions'] as List<dynamic>?) ?? const [])
           .whereType<Map<String, dynamic>>()
           .toList();
@@ -95,6 +97,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
           .toList();
 
       setState(() {
+        if (lim != null && lim > 0) _dailyLimit = lim;
         _remaining = rem;
         _messages.add({
           'role': 'assistant',
@@ -117,6 +120,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
       setState(() {
         if (e.statusCode == 401) _gateType = 'auth';
         if (e.statusCode == 403) _gateType = 'pro';
+        if (e.statusCode == 429) _remaining = 0;
         _error = e.message;
       });
     } catch (e) {
@@ -405,7 +409,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                         ),
                       ),
                       Text(
-                        '${widget.activeCity.name} • $_remaining/10 left today',
+                        '${widget.activeCity.name} • $_remaining/$_dailyLimit left today',
                         style: const TextStyle(
                           fontSize: 11,
                           color: Color(0xFF62B6CB),
@@ -456,7 +460,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                               ),
                             ),
                             Text(
-                              '$_remaining/10',
+                              '$_remaining/$_dailyLimit',
                               style: const TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w800,
@@ -476,7 +480,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(6),
                           child: LinearProgressIndicator(
-                            value: (_remaining / 10).clamp(0.05, 1.0),
+                            value: (_remaining / (_dailyLimit > 0 ? _dailyLimit : 10)).clamp(0.05, 1.0),
                             minHeight: 5,
                             backgroundColor: Colors.black.withOpacity(0.1),
                             valueColor: const AlwaysStoppedAnimation<Color>(pine),

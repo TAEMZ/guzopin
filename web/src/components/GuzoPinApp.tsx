@@ -2033,6 +2033,7 @@ export function GuzoPinApp() {
         lang={lang}
         gpsCoords={gpsCoords}
         token={auth?.deviceToken}
+        isPro={auth?.plan === "pro"}
         onClose={() => setAiOpen(false)}
         onOpenAuth={() => setAuthModalOpen(true)}
         onStartProCheckout={() => setProBenefitsOpen(true)}

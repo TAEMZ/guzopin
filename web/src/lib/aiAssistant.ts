@@ -8,7 +8,8 @@ import type { AppLang, PinDTO, TransportType } from "./types";
 
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
-export const AI_DAILY_LIMIT = 10;
+export const AI_DAILY_LIMIT_FREE = 10;
+export const AI_DAILY_LIMIT_PRO = 50;
 
 export interface AiChatTurn {
   role: "user" | "assistant";
@@ -46,7 +47,8 @@ export type AiUiAction =
 
 interface AiRateLimitDoc {
   key: string;
-  ip: string;
+  username?: string;
+  ip?: string;
   day: string;
   count: number;
   updatedAt: Date;
@@ -54,12 +56,14 @@ interface AiRateLimitDoc {
 }
 
 export async function consumeDailyAiQuota(
-  ip: string
+  username: string,
+  plan: "free" | "pro"
 ): Promise<{ remaining: number; limit: number }> {
-  const cleanIp = ip.trim() || "unknown";
+  const cleanUser = username.trim().toLowerCase() || "unknown";
+  const limit = plan === "pro" ? AI_DAILY_LIMIT_PRO : AI_DAILY_LIMIT_FREE;
   const now = new Date();
   const day = now.toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
-  const key = `${cleanIp}:${day}`;
+  const key = `acct:${cleanUser}:${day}`;
 
   const db = await getDb();
   const col = db.collection<AiRateLimitDoc>("ai_rate_limits");
@@ -69,10 +73,10 @@ export async function consumeDailyAiQuota(
     .catch(() => undefined);
 
   const existing = await col.findOne({ key });
-  if (existing && existing.count >= AI_DAILY_LIMIT) {
+  if (existing && existing.count >= limit) {
     throw new HttpError(
       429,
-      `Daily AI limit reached (${AI_DAILY_LIMIT}/${AI_DAILY_LIMIT} requests today). Try again tomorrow!`
+      `Daily AI limit reached (${limit}/${limit} requests today). Try again tomorrow!`
     );
   }
 
@@ -81,7 +85,7 @@ export async function consumeDailyAiQuota(
     {
       $inc: { count: 1 },
       $set: {
-        ip: cleanIp,
+        username: cleanUser,
         day,
         updatedAt: now,
         expireAt: new Date(now.getTime() + 48 * 60 * 60 * 1000),
@@ -92,8 +96,8 @@ export async function consumeDailyAiQuota(
 
   const count = res?.count ?? 1;
   return {
-    remaining: Math.max(0, AI_DAILY_LIMIT - count),
-    limit: AI_DAILY_LIMIT,
+    remaining: Math.max(0, limit - count),
+    limit,
   };
 }
 
@@ -264,7 +268,7 @@ export async function runAiAssistant(params: {
     );
   }
 
-  const quota = await consumeDailyAiQuota(params.ip);
+  const quota = await consumeDailyAiQuota(params.viewer.username, access.plan);
   const city = getCityByNameOrSlug(params.citySlug || "addis-ababa")!;
   const actions: AiUiAction[] = [];
   const toolTrace: AiToolTrace[] = [];
