@@ -9,6 +9,7 @@ import '../services/api_client.dart';
 import '../storage/local_cache.dart';
 import '../theme/guzopin_theme.dart';
 import 'place_autocomplete_field.dart';
+import 'route_connector.dart';
 
 class QuickPostSheet extends StatefulWidget {
   final GuzoPinApiClient apiClient;
