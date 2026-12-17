@@ -191,6 +191,11 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
             ? '${(pin.distanceMeters! / 1000).toStringAsFixed(1)} km'
             : '${pin.distanceMeters!.round()} m')
         : null;
+    final routeDistanceLabel = pin.routeDistanceMeters != null
+        ? (pin.routeDistanceMeters! >= 1000
+            ? '${(pin.routeDistanceMeters! / 1000).toStringAsFixed(1)} km'
+            : '${pin.routeDistanceMeters!.round()} m')
+        : null;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sheetBg = isDark ? GuzoPinColors.nightAsphalt : GuzoPinColors.sunlitChalk;
     final cardBg = isDark ? GuzoPinColors.nightSurface : GuzoPinColors.pureWhite;
@@ -480,13 +485,24 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Text(
-                                distanceLabel ??
+                                widget.lang == AppLang.am
+                                    ? 'የመንገድ ርቀት'
+                                    : 'Route distance',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: mutedColor,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                routeDistanceLabel ??
                                     (widget.lang == AppLang.am
                                         ? 'በካርታ ላይ'
                                         : 'On map'),
                                 style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
                                   color: textColor,
                                   fontFeatures: GuzoPinTheme.tabularNums,
                                 ),
@@ -507,6 +523,44 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                         ],
                       ),
                     ),
+                    if (distanceLabel != null) ...[
+                      Divider(color: borderColor, height: 1),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: softBg,
+                          borderRadius: const BorderRadius.vertical(
+                            bottom: Radius.circular(21),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.directions_walk_rounded,
+                              size: 15,
+                              color: Color(0xFF3B82F6),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                widget.lang == AppLang.am
+                                    ? 'ተርሚናሉ ከእርስዎ $distanceLabel ይርቃል'
+                                    : 'Terminal is $distanceLabel away from your location',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: textColor,
+                                  fontFeatures: GuzoPinTheme.tabularNums,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

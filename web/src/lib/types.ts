@@ -120,6 +120,7 @@ export interface PinDTO {
     coordinates: [number, number]; // [lng, lat]
   };
   distanceMeters?: number;
+  routeDistanceMeters?: number;
   fromPlace: string;
   toPlace: string;
   landmark: string;

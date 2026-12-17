@@ -3022,13 +3022,18 @@ class _PinListCardState extends State<_PinListCard> {
     final modeColor = pin.alertType?.color ??
         pin.transportType.adaptiveBadgeColor(Theme.of(context).brightness);
 
-    final double? distM = pin.distanceMeters;
-    final String? distLabel = distM == null
+    final double? terminalDistM = pin.distanceMeters;
+    final String? terminalDistLabel = terminalDistM == null
         ? null
-        : (distM >= 1000
-            ? '${(distM / 1000).toStringAsFixed(1)} km'
-            : '${distM.round()} m');
-    final int? walkMins = distM == null ? null : (distM / 80).round().clamp(1, 999);
+        : (terminalDistM >= 1000
+            ? '${(terminalDistM / 1000).toStringAsFixed(1)} km'
+            : '${terminalDistM.round()} m');
+    final double? routeDistM = pin.routeDistanceMeters;
+    final String? routeDistLabel = routeDistM == null
+        ? null
+        : (routeDistM >= 1000
+            ? '${(routeDistM / 1000).toStringAsFixed(1)} km'
+            : '${routeDistM.round()} m');
     final bool hasFare = pin.fareMinEtb != null || pin.fareMaxEtb != null;
 
     return Padding(
@@ -3246,23 +3251,29 @@ class _PinListCardState extends State<_PinListCard> {
                                                 ),
                                               ),
                                             ),
-                                          if (walkMins != null) ...[
+                                          if (terminalDistLabel != null) ...[
                                             if (hasFare || pin.alertType != null)
-                                              const SizedBox(width: 10),
+                                              const SizedBox(width: 8),
                                             Icon(
                                               Icons.directions_walk_rounded,
                                               size: 13,
                                               color: mutedColor,
                                             ),
                                             const SizedBox(width: 3),
-                                            Text(
-                                              '$walkMins min',
-                                              style: TextStyle(
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w500,
-                                                color: mutedColor,
-                                                fontFeatures:
-                                                    GuzoPinTheme.tabularNums,
+                                            Flexible(
+                                              child: Text(
+                                                widget.lang == AppLang.am
+                                                    ? 'ተርሚናል $terminalDistLabel'
+                                                    : 'Terminal $terminalDistLabel away',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: mutedColor,
+                                                  fontFeatures:
+                                                      GuzoPinTheme.tabularNums,
+                                                ),
                                               ),
                                             ),
                                           ],
@@ -3278,7 +3289,7 @@ class _PinListCardState extends State<_PinListCard> {
                                       MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                      distLabel ?? '',
+                                      routeDistLabel ?? '',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,

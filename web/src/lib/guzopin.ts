@@ -115,6 +115,7 @@ interface PinDoc {
   lastTaxiTime?: string | null;
   wellLitNight: boolean;
   alertType?: LiveAlertType | null;
+  routeDistanceMeters?: number;
   queueStatus?: QueueStatus | null;
   queueUpdatedAt?: Date | null;
   weatherTag?: WeatherTag | null;
@@ -284,6 +285,52 @@ function activePinFilter(now = new Date()): Filter<PinDoc> {
   };
 }
 
+function computePinRouteDistanceMeters(doc: PinDoc): number | undefined {
+  if (
+    typeof doc.routeDistanceMeters === "number" &&
+    Number.isFinite(doc.routeDistanceMeters) &&
+    doc.routeDistanceMeters > 0
+  ) {
+    return Math.round(doc.routeDistanceMeters);
+  }
+  const coords = doc.location?.coordinates;
+  if (!coords || coords.length < 2) return undefined;
+  const [fromLng, fromLat] = coords;
+  const toLow = (doc.toPlace ?? "").trim().toLowerCase();
+  if (!toLow) return undefined;
+
+  const city =
+    getCityBySlug(doc.citySlug ?? "addis-ababa") ?? getCityBySlug("addis-ababa");
+  const hubs = city?.hubs ?? [];
+  let match = hubs.find(
+    (h) =>
+      h.name.toLowerCase() === toLow ||
+      h.nameAm.toLowerCase() === toLow ||
+      h.name.toLowerCase().includes(toLow) ||
+      toLow.includes(h.name.toLowerCase())
+  );
+  if (!match) {
+    const fallbackHub = ETHIOPIAN_HUBS.find(
+      (h) =>
+        h.name.toLowerCase() === toLow ||
+        h.name.toLowerCase().includes(toLow) ||
+        toLow.includes(h.name.toLowerCase())
+    );
+    if (fallbackHub) {
+      match = {
+        name: fallbackHub.name,
+        nameAm: fallbackHub.name,
+        lat: fallbackHub.lat,
+        lng: fallbackHub.lng,
+      };
+    }
+  }
+  if (!match) return undefined;
+  const km = haversineKm(fromLat, fromLng, match.lat, match.lng);
+  if (!Number.isFinite(km) || km < 0.05) return undefined;
+  return Math.round(km * 1000 * 1.25);
+}
+
 function toPinDTO(
   doc: PinDoc,
   authorMap: Map<string, { trustScore: number; tier: UserTier }>,
@@ -293,6 +340,7 @@ function toPinDTO(
     trustScore: 50,
     tier: "New Commuter" as UserTier,
   };
+  const routeDistanceMeters = computePinRouteDistanceMeters(doc);
 
   return {
     id: String(doc._id),
@@ -308,6 +356,9 @@ function toPinDTO(
     location: doc.location,
     ...(typeof doc.distanceMeters === "number"
       ? { distanceMeters: Math.round(doc.distanceMeters) }
+      : {}),
+    ...(typeof routeDistanceMeters === "number"
+      ? { routeDistanceMeters }
       : {}),
     fromPlace: doc.fromPlace,
     toPlace: doc.toPlace,
@@ -420,6 +471,7 @@ interface SeedPinInput {
   lastTaxiTime: string | null;
   wellLitNight: boolean;
   alertType?: LiveAlertType | null;
+  routeDistanceMeters?: number;
   queueStatus?: QueueStatus | null;
   queueUpdatedAt?: Date | null;
   weatherTag?: WeatherTag | null;

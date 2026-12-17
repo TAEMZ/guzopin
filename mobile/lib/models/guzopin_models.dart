@@ -359,6 +359,7 @@ class PinModel {
   final UserTier authorTier;
   final GeoPoint location;
   final double? distanceMeters;
+  final double? routeDistanceMeters;
   final String fromPlace;
   final String toPlace;
   final String landmark;
@@ -397,6 +398,7 @@ class PinModel {
     required this.authorTier,
     required this.location,
     this.distanceMeters,
+    this.routeDistanceMeters,
     required this.fromPlace,
     required this.toPlace,
     required this.landmark,
@@ -459,6 +461,7 @@ class PinModel {
         (json['location'] as Map<String, dynamic>?) ?? const {},
       ),
       distanceMeters: (json['distanceMeters'] as num?)?.toDouble(),
+      routeDistanceMeters: (json['routeDistanceMeters'] as num?)?.toDouble(),
       fromPlace: json['fromPlace'] as String? ?? '',
       toPlace: json['toPlace'] as String? ?? '',
       landmark: json['landmark'] as String? ?? '',
@@ -505,6 +508,8 @@ class PinModel {
         'authorTier': authorTier.label,
         'location': location.toJson(),
         if (distanceMeters != null) 'distanceMeters': distanceMeters,
+        if (routeDistanceMeters != null)
+          'routeDistanceMeters': routeDistanceMeters,
         'fromPlace': fromPlace,
         'toPlace': toPlace,
         'landmark': landmark,

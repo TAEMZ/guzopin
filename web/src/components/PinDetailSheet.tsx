@@ -129,11 +129,8 @@ function PatronusSpotCard({
   const t = getStrings(lang);
   const tMeta = TRANSPORT_META[pin.transportType];
   const fare = formatFareEtb(pin.fareMinEtb, pin.fareMaxEtb);
-  const dist = formatDistance(pin.distanceMeters);
-  const walkMins =
-    pin.distanceMeters != null && Number.isFinite(pin.distanceMeters)
-      ? Math.max(1, Math.round(pin.distanceMeters / 80))
-      : null;
+  const routeDist = formatDistance(pin.routeDistanceMeters);
+  const terminalDist = formatDistance(pin.distanceMeters);
   const alertMeta =
     pin.kind === "live_alert" && pin.alertType
       ? LIVE_ALERT_META[pin.alertType]
@@ -247,19 +244,23 @@ function PatronusSpotCard({
               </span>
             ) : null}
 
-            {walkMins !== null && (
-              <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-[var(--text-muted)] tabular-nums">
+            {terminalDist !== null && (
+              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
                 <Footprints className="h-3 w-3" />
-                <span>{walkMins} min</span>
+                <span>
+                  {lang === "am"
+                    ? `ተርሚናል ${terminalDist}`
+                    : `Terminal ${terminalDist} away`}
+                </span>
               </span>
             )}
           </div>
         </div>
 
-        {/* Right: distance top + circular chevron bottom */}
+        {/* Right: route distance top + circular chevron bottom */}
         <div className="relative flex shrink-0 flex-col items-end justify-between self-stretch py-0.5">
           <span className="tabular-nums text-[12px] font-semibold text-[var(--text-secondary)]">
-            {dist ?? ""}
+            {routeDist ?? ""}
           </span>
           <span className="mt-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/5 text-[var(--text-secondary)] dark:bg-white/10">
             <ChevronRight className="h-4 w-4" />
@@ -733,8 +734,9 @@ export function PinDetailSheet({
               const fareStr =
                 formatFareEtb(selectedPin.fareMinEtb, selectedPin.fareMaxEtb) ??
                 t.fareNotSet;
-              const distStr =
-                formatDistance(selectedPin.distanceMeters) ?? t.onMapLabel;
+              const routeDistStr =
+                formatDistance(selectedPin.routeDistanceMeters) ?? t.onMapLabel;
+              const terminalDistStr = formatDistance(selectedPin.distanceMeters);
               const walkMins =
                 selectedPin.distanceMeters != null &&
                 Number.isFinite(selectedPin.distanceMeters)
@@ -861,7 +863,7 @@ export function PinDetailSheet({
                     <span className="h-4 w-2.5 -mr-px rounded-l-full border border-r-0 border-[var(--border-hairline)] bg-[var(--bg-surface)]" />
                   </div>
 
-                  {/* Ticket stub footer: Hero Fare + Walk/Distance + Ethiopian Date */}
+                  {/* Ticket stub footer: Hero Fare + Route Distance + Ethiopian Date */}
                   <div className="relative flex items-end justify-between gap-3 px-4 py-3">
                     <div>
                       <div className="text-[10.5px] font-medium text-[var(--text-muted)]">
@@ -873,14 +875,11 @@ export function PinDetailSheet({
                     </div>
 
                     <div className="flex flex-col items-end text-right">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)] tabular-nums">
-                        {walkMins !== null && (
-                          <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
-                            <Footprints className="h-3.5 w-3.5" />
-                            {walkMins} min
-                          </span>
-                        )}
-                        <span>{distStr}</span>
+                      <div className="text-[10.5px] font-medium text-[var(--text-muted)]">
+                        {lang === "am" ? "የመንገድ ርቀት" : "Route distance"}
+                      </div>
+                      <div className="tabular-nums mt-0.5 text-[15px] font-bold text-[var(--text-primary)]">
+                        {routeDistStr}
                       </div>
                       <span className="tabular-nums mt-0.5 text-[10.5px] text-[var(--text-muted)]">
                         {lang === "am"
@@ -889,6 +888,22 @@ export function PinDetailSheet({
                       </span>
                     </div>
                   </div>
+
+                  {terminalDistStr && (
+                    <div className="relative flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-4 py-2 text-[11.5px]">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
+                        <Footprints className="h-3.5 w-3.5 text-[#3B82F6]" />
+                        {lang === "am"
+                          ? `ተርሚናሉ ከእርስዎ ${terminalDistStr} ይርቃል`
+                          : `Terminal is ${terminalDistStr} away from your location`}
+                      </span>
+                      {walkMins !== null && (
+                        <span className="tabular-nums font-semibold text-[var(--text-muted)]">
+                          ~{walkMins} min
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })()}
