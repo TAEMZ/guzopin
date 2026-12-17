@@ -1504,11 +1504,24 @@ export function GuzoPinApp() {
             <button
               type="button"
               onClick={handleNearMe}
-              title={t.nearMe}
-              aria-label={t.nearMe}
-              className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--minibus-cobalt)] hover:bg-[var(--bg-subtle)]"
+              title={
+                lang === "am"
+                  ? "በአቅራቢያዎ ያለውን ተርሚናል ያግኙ"
+                  : "Find nearest terminal to you"
+              }
+              aria-label={
+                lang === "am"
+                  ? "በአቅራቢያዎ ያለውን ተርሚናል ያግኙ"
+                  : "Find nearest terminal to you"
+              }
+              className="group relative shrink-0 rounded-xl border border-[var(--minibus-cobalt)]/35 bg-[var(--bg-surface)] p-2 text-[var(--minibus-cobalt)] shadow-sm transition-colors hover:bg-[var(--minibus-cobalt)] hover:text-white"
             >
-              <LocateFixed className="h-3.5 w-3.5" />
+              <LocateFixed className="h-5 w-5" />
+              <span className="pointer-events-none absolute left-1/2 top-full z-50 mt-2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] shadow-lg group-hover:block">
+                {lang === "am"
+                  ? "በአቅራቢያዎ ያለውን ተርሚናል ያግኙ"
+                  : "Find nearest terminal to you"}
+              </span>
             </button>
           </form>
         </div>

@@ -2008,22 +2008,30 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                _GlassIconButton(
-                  tooltip: 'Center GPS',
-                  glassBg: glassBg,
-                  borderColor: borderColor,
-                  onTap: () async {
-                    HapticFeedback.selectionClick();
-                    await _centerOnGps(
-                      moveMap: true,
-                      snapToClosestTerminal: true,
-                    );
-                    await _refreshNearby();
-                  },
-                  icon: const Icon(
-                    Icons.my_location,
-                    size: 18,
-                    color: GuzoPinColors.minibusCobalt,
+                Tooltip(
+                  message: widget.lang == AppLang.am
+                      ? 'በአቅራቢያዎ ያለውን ተርሚናል ያግኙ'
+                      : 'Find nearest terminal to you',
+                  child: _GlassIconButton(
+                    tooltip: widget.lang == AppLang.am
+                        ? 'በአቅራቢያዎ ያለውን ተርሚናል ያግኙ'
+                        : 'Find nearest terminal to you',
+                    glassBg: glassBg,
+                    borderColor:
+                        GuzoPinColors.minibusCobalt.withOpacity(0.45),
+                    onTap: () async {
+                      HapticFeedback.selectionClick();
+                      await _centerOnGps(
+                        moveMap: true,
+                        snapToClosestTerminal: true,
+                      );
+                      await _refreshNearby();
+                    },
+                    icon: const Icon(
+                      Icons.my_location,
+                      size: 24,
+                      color: GuzoPinColors.minibusCobalt,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),

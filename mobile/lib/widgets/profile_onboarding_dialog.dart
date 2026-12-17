@@ -58,8 +58,8 @@ class ProfileOnboardingDialog extends StatefulWidget {
 }
 
 class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
-  static const int currentVersionCode = 54;
-  static const String currentVersionName = '2.1.24';
+  static const int currentVersionCode = 55;
+  static const String currentVersionName = '2.1.25';
 
   // Lighter blue palette tokens
   static const Color _skyBlue = Color(0xFF60A5FA);
