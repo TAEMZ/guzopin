@@ -6,6 +6,40 @@ const X_RE = /^\d+$/;
 const PBF_Y_RE = /^\d+\.pbf$/;
 const PNG_Y_RE = /^\d+\.png$/;
 
+type CachedTile = {
+  body: ArrayBuffer;
+  contentType: string;
+  contentEncoding: string | null;
+  expiresAt: number;
+};
+
+const TILE_CACHE_MAX = 500;
+const TILE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const tileCache = new Map<string, CachedTile>();
+
+function getCachedTile(key: string): CachedTile | null {
+  const hit = tileCache.get(key);
+  if (!hit) return null;
+  if (Date.now() > hit.expiresAt) {
+    tileCache.delete(key);
+    return null;
+  }
+  // Refresh LRU order
+  tileCache.delete(key);
+  tileCache.set(key, hit);
+  return hit;
+}
+
+function setCachedTile(key: string, entry: CachedTile): void {
+  if (tileCache.size >= TILE_CACHE_MAX) {
+    const oldestKey = tileCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      tileCache.delete(oldestKey);
+    }
+  }
+  tileCache.set(key, entry);
+}
+
 function validateTileSegments(segments: string[]): string | null {
   if (segments.length !== 4) return null;
   const [layer, z, x, yFile] = segments;
@@ -40,6 +74,17 @@ export async function GET(
     );
   }
 
+  const cached = getCachedTile(tilePath);
+  if (cached) {
+    const headers = new Headers();
+    headers.set("Content-Type", cached.contentType);
+    if (cached.contentEncoding) {
+      headers.set("Content-Encoding", cached.contentEncoding);
+    }
+    headers.set("Cache-Control", "public, max-age=86400");
+    return new NextResponse(cached.body, { status: 200, headers });
+  }
+
   try {
     const upstream = await fetch(`https://tiles.gebeta.app/tiles/${tilePath}`, {
       headers: { Authorization: `Bearer ${apiKey}` },
@@ -57,20 +102,28 @@ export async function GET(
       return new NextResponse(null, { status: upstream.status });
     }
 
-    const headers = new Headers();
     const isRaster = segments[0] === "raster";
-    headers.set(
-      "Content-Type",
+    const contentType =
       upstream.headers.get("content-type") ||
-        (isRaster ? "image/png" : "application/x-protobuf")
-    );
+      (isRaster ? "image/png" : "application/x-protobuf");
     const contentEncoding = upstream.headers.get("content-encoding");
+    const body = await upstream.arrayBuffer();
+
+    setCachedTile(tilePath, {
+      body,
+      contentType,
+      contentEncoding,
+      expiresAt: Date.now() + TILE_CACHE_TTL_MS,
+    });
+
+    const headers = new Headers();
+    headers.set("Content-Type", contentType);
     if (contentEncoding) {
       headers.set("Content-Encoding", contentEncoding);
     }
     headers.set("Cache-Control", "public, max-age=86400");
 
-    return new NextResponse(upstream.body, {
+    return new NextResponse(body, {
       status: 200,
       headers,
     });

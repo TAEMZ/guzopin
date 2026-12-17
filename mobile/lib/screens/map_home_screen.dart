@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' hide Path;
-import 'package:vector_map_tiles/vector_map_tiles.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/ethiopian_cities.dart';
@@ -83,8 +82,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   bool _loading = false;
   bool _useSatelliteLayer = false;
   bool _showTour = false;
-  Style? _gebetaVectorStyle;
-  Style? _gebetaSatelliteStyle;
+  LatLng? _lastQueriedCenter;
+  LatLng? _movedCenter;
   double _sheetFraction = 0.28;
   String? _selectedPinId;
   DateTime? _cachedAt;
@@ -198,7 +197,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     await _loadCities();
     await _loadFollows();
     await _loadSavedCommutes();
-    _loadGebetaVectorStyles();
     await _refreshNearby();
     await widget.notificationService.pollNow(showLocalAlerts: false);
   }
@@ -379,17 +377,24 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   }
 
   Future<void> _refreshNearby() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _lastQueriedCenter = _center;
+      _movedCenter = null;
+    });
 
     try {
       await widget.apiClient.replayPendingQueue();
       final from = _fromCtrl.text.trim();
       final to = _toCtrl.text.trim();
+      final queryRadius = _activeCity.defaultRadiusMeters < 10000
+          ? 10000
+          : _activeCity.defaultRadiusMeters;
 
       final pins = await widget.apiClient.getNearbyPins(
         lat: _center.latitude,
         lng: _center.longitude,
-        radius: _activeCity.defaultRadiusMeters,
+        radius: queryRadius,
         city: _activeCity.slug,
         from: from.isEmpty ? null : from,
         to: to.isEmpty ? null : to,
@@ -850,30 +855,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   }
 
-  Future<void> _loadGebetaVectorStyles() async {
-    final base = widget.apiClient.baseUrl.replaceAll(RegExp(r'/+$'), '');
-    try {
-      final vectorStyle = await StyleReader(
-        uri: '$base/api/map/style?kind=standard&absolute=1',
-      ).read();
-      if (mounted) {
-        setState(() => _gebetaVectorStyle = vectorStyle);
-      }
-    } catch (_) {
-      // Fall back to OSM raster tiles if vector style cannot be loaded
-    }
-    try {
-      final satStyle = await StyleReader(
-        uri: '$base/api/map/style?kind=raster&absolute=1',
-      ).read();
-      if (mounted) {
-        setState(() => _gebetaSatelliteStyle = satStyle);
-      }
-    } catch (_) {
-      // Satellite raster imagery still renders without vector labels if offline
-    }
-  }
-
   Future<void> _loadFollows() async {
     final creds = widget.apiClient.cache.getAuthCredentials();
     if (creds.deviceToken == null || creds.deviceToken!.isEmpty) {
@@ -1311,6 +1292,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             options: MapOptions(
               initialCenter: _center,
               initialZoom: _activeCity.defaultZoom,
+              minZoom: 3.0,
+              maxZoom: 19.0,
               onTap: (_, latLng) {
                 HapticFeedback.selectionClick();
                 _openQuickPost(
@@ -1321,31 +1304,37 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               onPositionChanged: (camera, hasGesture) {
                 if (hasGesture) {
                   _center = camera.center;
+                  final prevShow = _movedCenter != null &&
+                      _lastQueriedCenter != null &&
+                      Geolocator.distanceBetween(
+                            _movedCenter!.latitude,
+                            _movedCenter!.longitude,
+                            _lastQueriedCenter!.latitude,
+                            _lastQueriedCenter!.longitude,
+                          ) >
+                          300;
+                  _movedCenter = camera.center;
+                  final nextShow = _lastQueriedCenter != null &&
+                      Geolocator.distanceBetween(
+                            camera.center.latitude,
+                            camera.center.longitude,
+                            _lastQueriedCenter!.latitude,
+                            _lastQueriedCenter!.longitude,
+                          ) >
+                          300;
+                  if (prevShow != nextShow && mounted) {
+                    setState(() {});
+                  }
                 }
               },
             ),
             children: [
-              if (_useSatelliteLayer) ...[
+              if (_useSatelliteLayer)
                 TileLayer(
                   key: ValueKey('sat-$tileUrl'),
                   urlTemplate: tileUrl,
                   userAgentPackageName: 'com.guzopin.app',
-                ),
-                if (_gebetaSatelliteStyle != null)
-                  VectorTileLayer(
-                    key: const ValueKey('gebeta-sat-labels'),
-                    theme: _gebetaSatelliteStyle!.theme,
-                    sprites: _gebetaSatelliteStyle!.sprites,
-                    tileProviders: _gebetaSatelliteStyle!.providers,
-                    maximumZoom: 16,
-                  ),
-              ] else if (_gebetaVectorStyle != null)
-                VectorTileLayer(
-                  key: const ValueKey('gebeta-vector'),
-                  theme: _gebetaVectorStyle!.theme,
-                  sprites: _gebetaVectorStyle!.sprites,
-                  tileProviders: _gebetaVectorStyle!.providers,
-                  maximumZoom: 16,
+                  maxNativeZoom: 18,
                 )
               else if (isDark)
                 ColorFiltered(
@@ -1359,6 +1348,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                     key: ValueKey(tileUrl),
                     urlTemplate: tileUrl,
                     userAgentPackageName: 'com.guzopin.app',
+                    maxNativeZoom: 19,
                   ),
                 )
               else
@@ -1366,6 +1356,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   key: ValueKey(tileUrl),
                   urlTemplate: tileUrl,
                   userAgentPackageName: 'com.guzopin.app',
+                  maxNativeZoom: 19,
                 ),
               if (_activeRouteLegs.isNotEmpty)
                 PolylineLayer(
@@ -2000,7 +1991,82 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             ),
           ),
 
-          // Frosted-glass GPS + Gebeta Vector / Satellite switcher (moves up with Nearby Spots)
+          if (!_loading &&
+              _movedCenter != null &&
+              _lastQueriedCenter != null &&
+              Geolocator.distanceBetween(
+                    _movedCenter!.latitude,
+                    _movedCenter!.longitude,
+                    _lastQueriedCenter!.latitude,
+                    _lastQueriedCenter!.longitude,
+                  ) >
+                  300)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: MediaQuery.of(context).size.height * _sheetFraction + 14,
+              child: Center(
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      _refreshNearby();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? GuzoPinColors.nightCard.withOpacity(0.94)
+                            : GuzoPinColors.pureWhite.withOpacity(0.96),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: isDark
+                              ? GuzoPinColors.nightHairline
+                              : GuzoPinColors.borderHairline,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x220B1D3A),
+                            blurRadius: 12,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.refresh_rounded,
+                            size: 16,
+                            color: GuzoPinColors.minibusCobalt,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            widget.lang == AppLang.am
+                                ? 'እዚህ አካባቢ ፈልግ'
+                                : 'Search this area',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? GuzoPinColors.nightText
+                                  : GuzoPinColors.inkObsidian,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          // Frosted-glass GPS + OSM / Satellite switcher (moves up with Nearby Spots)
           Positioned(
             right: 12,
             bottom: MediaQuery.of(context).size.height * _sheetFraction + 12,

@@ -103,8 +103,8 @@ const List<EthiopianCity> ethiopianCities = [
     region: 'Addis Ababa',
     lat: 9.0250,
     lng: 38.7469,
-    defaultZoom: 12.4,
-    defaultRadiusMeters: 5000,
+    defaultZoom: 11.2,
+    defaultRadiusMeters: 8000,
     hubs: [
       CityHubModel(name: 'Megenagna', nameAm: 'መገናኛ', lat: 9.0204, lng: 38.8015),
       CityHubModel(name: 'Piassa', nameAm: 'ፒያሳ', lat: 9.0349, lng: 38.7523),

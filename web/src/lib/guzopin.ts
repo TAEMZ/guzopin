@@ -1635,7 +1635,7 @@ export async function nearbyPins(params: {
         },
       },
       { $sort: { distanceMeters: 1, score: -1 } },
-      { $limit: 100 },
+      { $limit: 500 },
     ])
     .toArray();
 
