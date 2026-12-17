@@ -2678,6 +2678,14 @@ export async function suggestRoutes(
       : 4;
   const maxAllowedHops = minValidHops <= 2 ? 3 : minValidHops;
 
+  const hubBoardingHint = new Map<string, string>();
+  for (const d of cityPinsForGraph) {
+    const fKey = normalizePlaceKey(d.fromPlace);
+    if (fKey && d.landmark && !hubBoardingHint.has(fKey)) {
+      hubBoardingHint.set(fKey, d.landmark);
+    }
+  }
+
   const multiLegRoutes: MultiLegRouteDTO[] = [];
   const seenSignatures = new Set<string>();
   for (const p of validPaths) {
@@ -2687,14 +2695,18 @@ export async function suggestRoutes(
       .map((s) => {
         const dto = hydratedById.get(s.doc._id?.toString() ?? "");
         if (!dto) return null;
-        return s.isReverse
-          ? {
-              ...dto,
-              fromPlace: dto.toPlace,
-              toPlace: dto.fromPlace,
-              isReverse: true,
-            }
-          : dto;
+        if (!s.isReverse) return dto;
+        const boardKey = normalizePlaceKey(dto.toPlace);
+        const hint = hubBoardingHint.get(boardKey);
+        return {
+          ...dto,
+          fromPlace: dto.toPlace,
+          toPlace: dto.fromPlace,
+          landmark: hint
+            ? `Near ${hint} (toward ${dto.fromPlace})`
+            : `Board at ${dto.toPlace} toward ${dto.fromPlace} (${dto.landmark} is at ${dto.fromPlace})`,
+          isReverse: true,
+        };
       })
       .filter((x): x is PinDTO => Boolean(x));
     if (legs.length < 2) continue;

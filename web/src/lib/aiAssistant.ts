@@ -136,7 +136,7 @@ const TOOLS = [
     function: {
       name: "create_pin",
       description:
-        "Create a new standing boarding spot pin on the map. ONLY call this once the user has provided fromPlace, toPlace, landmark, and transportType (ask them for any missing required fields first!).",
+        "Create a new standing boarding spot pin on the map. ONLY call this once the user has provided fromPlace, toPlace, landmark, and transportType (and ask them for fareMinEtb/fareMaxEtb, queueStatus, and wellLitNight too if not yet given!).",
       parameters: {
         type: "object",
         properties: {
@@ -152,7 +152,7 @@ const TOOLS = [
           },
           landmark: {
             type: "string",
-            description: "Exact landmark or waiting spot description",
+            description: "Exact landmark or waiting spot description at fromPlace",
           },
           transportType: {
             type: "string",
@@ -170,9 +170,14 @@ const TOOLS = [
               "yango",
             ],
           },
-          fareMinEtb: { type: "number" },
-          fareMaxEtb: { type: "number" },
-          wellLitNight: { type: "boolean" },
+          fareMinEtb: { type: "number", description: "Minimum fare in ETB (optional)" },
+          fareMaxEtb: { type: "number", description: "Maximum fare in ETB (optional)" },
+          queueStatus: {
+            type: "string",
+            enum: ["no_line", "moving", "long_queue", "no_taxis"],
+            description: "Optional live queue status",
+          },
+          wellLitNight: { type: "boolean", description: "Optional: well-lit at night?" },
         },
         required: ["fromPlace", "toPlace", "landmark", "transportType"],
       },
@@ -276,8 +281,9 @@ export async function runAiAssistant(params: {
     `Strict Rules:`,
     `1. Use tools to search real routes (search_route), find nearest terminals (find_nearest_terminal), navigate screens (navigate_app), switch cities (switch_city), or create pins (create_pin).`,
     `2. ZERO HALLUCINATION: Only mention routes, stops, landmarks, and fares that appear verbatim in tool results. NEVER invent connections (e.g. never say a Saris bus stops at 4 Kilo unless a tool returned that exact leg). If search_route finds 0 direct and 0 multi-leg routes, clearly say no registered route exists yet in GuzoPin and offer to pin it.`,
-    `3. FORMAT: NEVER use Markdown tables (| ... |). Keep answers very short and clean using bold labels and 2-5 short bullet or numbered lines.`,
-    `4. Before calling create_pin, make sure you have: fromPlace, toPlace, landmark, and transportType (and optionally fare in ETB). If any are missing, ask the user concisely.`,
+    `3. REVERSE LEGS: If a leg has isReverse: true, NEVER say the original pin's destination landmark is the boarding spot! Instead tell the user to board at "from" heading toward "to" (using boardingHint if provided, otherwise noting the exact boarding bay at "from" is not pinned yet).`,
+    `4. FORMAT: NEVER use Markdown tables (| ... |). Keep answers very short and clean using bold labels and 2-5 short bullet or numbered lines.`,
+    `5. CREATING A PIN: Whenever the user wants to create a pin and any details are missing, ask concisely in a clean numbered list for ALL fields: (1) From place, (2) To place, (3) Exact boarding landmark/waiting spot, (4) Transport type (minibus, anbessa_bus, sheger_bus, bajaj, lada, light_rail, ride, feres, yango, intercity_bus), and (5) Optional fare in ETB + queue status / night lighting.`,
   ].join("\n");
 
   const messages: Array<Record<string, unknown>> = [
@@ -361,8 +367,8 @@ export async function runAiAssistant(params: {
           const sug = await suggestRoutes(
             from,
             to,
-            city.slug,
-            params.viewer?.username
+            params.viewer?.username,
+            city.slug
           );
           const bestMulti = sug.multiLegRoutes?.[0];
           const legs =
@@ -399,7 +405,8 @@ export async function runAiAssistant(params: {
                 to: l.toPlace,
                 isReverse: Boolean(l.isReverse),
                 transport: l.transportType,
-                landmark: l.landmark,
+                boardingLandmark: l.isReverse ? null : l.landmark,
+                reverseNote: l.isReverse ? l.landmark : null,
               })),
             })),
           };
@@ -516,6 +523,10 @@ export async function runAiAssistant(params: {
                 typeof args.fareMinEtb === "number" ? args.fareMinEtb : null,
               fareMaxEtb:
                 typeof args.fareMaxEtb === "number" ? args.fareMaxEtb : null,
+              queueStatus:
+                typeof args.queueStatus === "string"
+                  ? (args.queueStatus as "no_line" | "moving" | "long_queue" | "no_taxis")
+                  : undefined,
               timeWindows: ["morning", "daytime", "evening"],
               wellLitNight: Boolean(args.wellLitNight),
             });
