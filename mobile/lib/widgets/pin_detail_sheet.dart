@@ -300,122 +300,159 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                 ],
               ),
               const SizedBox(height: 14),
-              // Hero Route Summary (Airbnb editorial card)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: softBg,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: borderColor),
+              // 1. Sculptural Transit Boarding Pass Hero
+              Container(
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: borderColor),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(isDark ? 0.35 : 0.06),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
                     ),
-                    child: Icon(
-                      transportModeIcon(pin.transportType),
-                      size: 30,
-                      color: modeColor,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            _Badge(
-                              label: strings.transportLabel(pin.transportType),
-                              color: pin.transportType.adaptiveBadgeColor(
-                                Theme.of(context).brightness,
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    _Badge(
+                                      label: strings.transportLabel(pin.transportType),
+                                      color: pin.transportType.adaptiveBadgeColor(
+                                        Theme.of(context).brightness,
+                                      ),
+                                    ),
+                                    if (alert != null)
+                                      _Badge(
+                                        label: strings.alertLabel(alert),
+                                        color: alert.color,
+                                      ),
+                                    if (pin.wellLitNight)
+                                      _Badge(
+                                        label: strings.wellLitAtNight,
+                                        color: GuzoPinColors.confirmPine,
+                                      ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            if (alert != null)
-                              _Badge(
-                                label: strings.alertLabel(alert),
-                                color: alert.color,
-                              ),
-                            if (pin.wellLitNight)
-                              _Badge(
-                                label: strings.wellLitAtNight,
-                                color: GuzoPinColors.confirmPine,
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              pin.fromPlace,
-                              style: TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w600,
-                                height: 1.25,
-                                color: textColor,
-                              ),
-                            ),
-                            Text(
-                              ' → ',
-                              style: TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w500,
-                                height: 1.25,
-                                color: mutedColor,
-                              ),
-                            ),
-                            Text(
-                              pin.toPlace,
-                              style: TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w600,
-                                height: 1.25,
-                                color: textColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Icon(Icons.schedule_outlined, size: 13, color: mutedColor),
-                            const SizedBox(width: 5),
-                            Expanded(
-                              child: Text(
+                              Text(
                                 confirmedLabel,
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
                                   color: mutedColor,
                                   fontFeatures: GuzoPinTheme.tabularNums,
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ],
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              // Vertical Transit Route Spine + Separate Text widgets
+                              Column(
+                                children: [
+                                  Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: cardBg,
+                                      border: Border.all(color: modeColor, width: 2),
+                                    ),
+                                  ),
+                                  Container(
+                                    width: 2,
+                                    height: 20,
+                                    margin: const EdgeInsets.symmetric(vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: modeColor.withOpacity(0.55),
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  ),
+                                  Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: modeColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      pin.fromPlace,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.2,
+                                        color: textColor,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      pin.toPlace,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.2,
+                                        color: textColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Container(
+                                width: 56,
+                                height: 56,
+                                decoration: BoxDecoration(
+                                  color: modeColor.withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Icon(
+                                  transportModeIcon(pin.transportType),
+                                  size: 28,
+                                  color: modeColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              // 3-Column Hairline-Divided Key Specs Strip
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: borderColor),
-                ),
-                child: IntrinsicHeight(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Column(
+                    // Ticket Divider
+                    Divider(color: borderColor, height: 1),
+                    // Ticket Stub Footer: Hero Fare + Distance
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
@@ -426,13 +463,11 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                                   color: mutedColor,
                                 ),
                               ),
-                              const SizedBox(height: 3),
+                              const SizedBox(height: 2),
                               Text(
                                 pin.fareLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 14,
+                                  fontSize: 20,
                                   fontWeight: FontWeight.w700,
                                   color: GuzoPinColors.anbessaAmber,
                                   fontFeatures: GuzoPinTheme.tabularNums,
@@ -440,311 +475,336 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                               ),
                             ],
                           ),
-                        ),
-                      ),
-                      VerticalDivider(width: 1, thickness: 1, color: borderColor),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          const Spacer(),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Text(
-                                widget.lang == AppLang.am ? 'ወደ መቆሚያው' : 'To stop',
+                                distanceLabel ??
+                                    (widget.lang == AppLang.am
+                                        ? 'በካርታ ላይ'
+                                        : 'On map'),
                                 style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
-                                  color: mutedColor,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                distanceLabel ?? (widget.lang == AppLang.am ? 'በካርታ ላይ' : 'On map'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
                                   color: textColor,
                                   fontFeatures: GuzoPinTheme.tabularNums,
                                 ),
                               ),
+                              if (pin.queueStatus != null) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  strings.queueStatusLabel(pin.queueStatus!),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: pin.queueStatus!.color,
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
-                        ),
+                        ],
                       ),
-                      VerticalDivider(width: 1, thickness: 1, color: borderColor),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                widget.lang == AppLang.am ? 'ሁኔታ' : 'Status',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
-                                  color: mutedColor,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              // 2. Landmark & Corridor Fare Bento
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: softBg,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.place_outlined,
+                            size: 18,
+                            color: Color(0xFF3B82F6),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              pin.landmark.isEmpty
+                                  ? 'No landmark note provided'
+                                  : pin.landmark,
+                              style: TextStyle(
+                                fontSize: 14,
+                                height: 1.4,
+                                color: textColor,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_fareEstimate != null || widget.apiClient != null) ...[
+                      const SizedBox(height: 12),
+                      Divider(color: borderColor, height: 1),
+                      const SizedBox(height: 10),
+                      _fareEstimate != null
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${strings.estimatedFare} (${_fareEstimate!.sampleCount}): ${_fareEstimate!.rangeLabel}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: textColor,
+                                          fontFeatures:
+                                              GuzoPinTheme.tabularNums,
+                                        ),
+                                      ),
+                                    ),
+                                    if (_fareEstimate!.surgeDetected)
+                                      Text(
+                                        strings.fareSurgeDetected,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: GuzoPinColors.signalCrimson,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                if (_fareEstimate!.medianRangeLabel != null) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    '${strings.medianFareLabel}: ${_fareEstimate!.medianRangeLabel}',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF2563EB),
+                                      fontFeatures: GuzoPinTheme.tabularNums,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            )
+                          : InkWell(
+                              onTap: _loadingFare ? null : _loadFareEstimate,
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    strings.checkCorridorFare,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: GuzoPinColors.minibusCobalt,
+                                    ),
+                                  ),
+                                  Text(
+                                    _loadingFare ? '...' : '→',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: GuzoPinColors.minibusCobalt,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              // 3. Live Pulse Instrument: Queue Segmented Track + Fare Consensus Bar
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          strings.queueMeterTitle,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: textColor,
+                          ),
+                        ),
+                        const Spacer(),
+                        if (pin.queueStatus != null)
+                          Text(
+                            strings.queueStatusLabel(pin.queueStatus!),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: pin.queueStatus!.color,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: softBg,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        children: QueueStatus.values.map((status) {
+                          final active = pin.queueStatus == status;
+                          return Expanded(
+                            child: GestureDetector(
+                              onTap: () => _triggerReact(
+                                ReactionType.stillHere,
+                                queueStatus: status,
+                              ),
+                              child: Container(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: active
+                                      ? status.color
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    strings.queueStatusLabel(status),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: active ? Colors.white : mutedColor,
+                                    ),
+                                  ),
                                 ),
                               ),
-                              const SizedBox(height: 3),
-                              Text(
-                                pin.queueStatus != null
-                                    ? strings.queueStatusLabel(pin.queueStatus!)
-                                    : (widget.lang == AppLang.am ? 'ንቁ' : 'Active'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: pin.queueStatus?.color ?? GuzoPinColors.confirmPine,
-                                ),
-                              ),
-                            ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Divider(color: borderColor, height: 1),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Text(
+                          strings.realFareCheck,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: textColor,
+                          ),
+                        ),
+                        const Spacer(),
+                        OutlinedButton.icon(
+                          onPressed: () => _triggerReact(
+                            ReactionType.stillHere,
+                            fareVerdict: FareVerdict.fair,
+                          ),
+                          icon: const Icon(Icons.check_outlined, size: 14),
+                          label: Text(
+                            '${strings.fareVerdictLabel(FareVerdict.fair)} (${pin.fairCount})',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: GuzoPinColors.confirmPine,
+                            backgroundColor:
+                                GuzoPinColors.confirmPine.withOpacity(0.08),
+                            side: BorderSide(
+                              color: GuzoPinColors.confirmPine.withOpacity(0.3),
+                            ),
+                            shape: const StadiumBorder(),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        OutlinedButton.icon(
+                          onPressed: () => _triggerReact(
+                            ReactionType.stillHere,
+                            fareVerdict: FareVerdict.overpriced,
+                          ),
+                          icon:
+                              const Icon(Icons.trending_up_outlined, size: 14),
+                          label: Text(
+                            '${strings.fareVerdictLabel(FareVerdict.overpriced)} (${pin.overpricedCount})',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: GuzoPinColors.signalCrimson,
+                            backgroundColor:
+                                GuzoPinColors.signalCrimson.withOpacity(0.08),
+                            side: BorderSide(
+                              color:
+                                  GuzoPinColors.signalCrimson.withOpacity(0.3),
+                            ),
+                            shape: const StadiumBorder(),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (pin.fairCount + pin.overpricedCount > 0) ...[
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: pin.fairCount /
+                              (pin.fairCount + pin.overpricedCount),
+                          minHeight: 5,
+                          backgroundColor:
+                              GuzoPinColors.signalCrimson.withOpacity(0.25),
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            GuzoPinColors.confirmPine,
                           ),
                         ),
                       ),
                     ],
-                  ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 14),
-              // Landmark row with circular icon badge
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: softBg,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.place_outlined,
-                      size: 18,
-                      color: Color(0xFF3B82F6),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        pin.landmark.isEmpty
-                            ? 'No landmark note provided'
-                            : pin.landmark,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.4,
-                          color: textColor,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (_fareEstimate != null || widget.apiClient != null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: softBg,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: _fareEstimate != null
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '${strings.estimatedFare} (${_fareEstimate!.sampleCount}): ${_fareEstimate!.rangeLabel}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: textColor,
-                                      fontFeatures: GuzoPinTheme.tabularNums,
-                                    ),
-                                  ),
-                                ),
-                                if (_fareEstimate!.surgeDetected)
-                                  Text(
-                                    strings.fareSurgeDetected,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: GuzoPinColors.signalCrimson,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            if (_fareEstimate!.medianRangeLabel != null) ...[
-                              const SizedBox(height: 3),
-                              Text(
-                                '${strings.medianFareLabel}: ${_fareEstimate!.medianRangeLabel}',
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF2563EB),
-                                  fontFeatures: GuzoPinTheme.tabularNums,
-                                ),
-                              ),
-                            ],
-                          ],
-                        )
-                      : InkWell(
-                          onTap: _loadingFare ? null : _loadFareEstimate,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                strings.checkCorridorFare,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: GuzoPinColors.minibusCobalt,
-                                ),
-                              ),
-                              Text(
-                                _loadingFare ? '...' : '→',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: GuzoPinColors.minibusCobalt,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              Divider(color: borderColor, height: 1),
-              const SizedBox(height: 14),
-              // Live Queue & Wait-Time Meter + Real Fare Check
-              Row(
-                children: [
-                  Text(
-                    strings.queueMeterTitle,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (pin.queueStatus != null)
-                    Text(
-                      '·  ${strings.queueStatusLabel(pin.queueStatus!)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: pin.queueStatus!.color,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: QueueStatus.values.map((status) {
-                  final active = pin.queueStatus == status;
-                  return OutlinedButton(
-                    onPressed: () => _triggerReact(
-                      ReactionType.stillHere,
-                      queueStatus: status,
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: active
-                          ? status.color
-                          : cardBg,
-                      foregroundColor: active ? Colors.white : status.color,
-                      side: BorderSide(
-                        color: active ? status.color : borderColor,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(
-                      strings.queueStatusLabel(status),
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Text(
-                    strings.realFareCheck,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                    ),
-                  ),
-                  const Spacer(),
-                  OutlinedButton.icon(
-                    onPressed: () => _triggerReact(
-                      ReactionType.stillHere,
-                      fareVerdict: FareVerdict.fair,
-                    ),
-                    icon: const Icon(Icons.check_outlined, size: 14),
-                    label: Text(
-                      '${strings.fareVerdictLabel(FareVerdict.fair)} (${pin.fairCount})',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: GuzoPinColors.confirmPine,
-                      backgroundColor: GuzoPinColors.confirmPine.withOpacity(0.08),
-                      side: BorderSide(color: GuzoPinColors.confirmPine.withOpacity(0.35)),
-                      shape: const StadiumBorder(),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  OutlinedButton.icon(
-                    onPressed: () => _triggerReact(
-                      ReactionType.stillHere,
-                      fareVerdict: FareVerdict.overpriced,
-                    ),
-                    icon: const Icon(Icons.trending_up_outlined, size: 14),
-                    label: Text(
-                      '${strings.fareVerdictLabel(FareVerdict.overpriced)} (${pin.overpricedCount})',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: GuzoPinColors.signalCrimson,
-                      backgroundColor: GuzoPinColors.signalCrimson.withOpacity(0.08),
-                      side: BorderSide(color: GuzoPinColors.signalCrimson.withOpacity(0.35)),
-                      shape: const StadiumBorder(),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                  ),
-                ],
               ),
               const SizedBox(height: 14),
               Row(
