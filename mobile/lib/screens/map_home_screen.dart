@@ -363,7 +363,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               }
             }
             focusPin ??= pins.first;
-            panTarget = LatLng(focusPin.lat, focusPin.lng);
+            panTarget = LatLng(focusPin.location.lat, focusPin.location.lng);
           } else if (from.isNotEmpty) {
             final fromLow = from.toLowerCase();
             for (final hub in _activeCity.hubs) {
