@@ -297,7 +297,8 @@ export function GuzoPinApp() {
       toVal: string,
       filterVal: FilterChip,
       citySlug: string,
-      token?: string | null
+      token?: string | null,
+      panToMatch = false
     ) => {
       setLoadingPins(true);
       try {
@@ -313,7 +314,44 @@ export function GuzoPinApp() {
           },
           token
         );
-        setPins(res.pins ?? []);
+        const nextPins = res.pins ?? [];
+        setPins(nextPins);
+
+        if (panToMatch && (fromVal.trim() || toVal.trim())) {
+          const fromLow = fromVal.trim().toLowerCase();
+          const toLow = toVal.trim().toLowerCase();
+          const focusPin =
+            (fromLow
+              ? nextPins.find((p) =>
+                  p.fromPlace.toLowerCase().includes(fromLow)
+                )
+              : undefined) ??
+            (toLow
+              ? nextPins.find((p) => p.toPlace.toLowerCase().includes(toLow))
+              : undefined) ??
+            nextPins[0];
+
+          if (focusPin) {
+            const coords = focusPin.location.coordinates;
+            setCenter(coords);
+            setMapZoom(14.5);
+            setLastQueriedCenter(coords);
+            setMovedCenter(null);
+          } else if (fromLow) {
+            const hub = activeCity.hubs.find(
+              (h) =>
+                h.name.toLowerCase().includes(fromLow) ||
+                h.nameAm.includes(fromVal.trim())
+            );
+            if (hub) {
+              const hubCoords: [number, number] = [hub.lng, hub.lat];
+              setCenter(hubCoords);
+              setMapZoom(14.2);
+              setLastQueriedCenter(hubCoords);
+              setMovedCenter(null);
+            }
+          }
+        }
 
         if (fromVal.trim() && toVal.trim()) {
           fetchRouteSuggestions(fromVal, toVal, token, citySlug)
@@ -331,7 +369,7 @@ export function GuzoPinApp() {
         setLoadingPins(false);
       }
     },
-    [showToast, lang]
+    [showToast, lang, activeCity.hubs]
   );
 
   const snapToClosestTerminal = useCallback(
@@ -607,7 +645,8 @@ export function GuzoPinApp() {
       toQuery,
       activeFilter,
       activeCity.slug,
-      auth?.deviceToken
+      auth?.deviceToken,
+      true
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeFilter, activeCity.slug, auth?.deviceToken]);
@@ -718,7 +757,8 @@ export function GuzoPinApp() {
       toQuery,
       activeFilter,
       activeCity.slug,
-      auth?.deviceToken
+      auth?.deviceToken,
+      true
     );
   };
 

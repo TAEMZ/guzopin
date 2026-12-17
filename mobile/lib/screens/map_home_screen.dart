@@ -140,17 +140,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     await _loadSavedCommutes();
     _loadGebetaVectorStyles();
     await _refreshNearby();
-    if (mounted && _gpsPosition != null) {
-      final closest = _findClosestTerminal(
-        _gpsPosition!.latitude,
-        _gpsPosition!.longitude,
-        _activeCity,
-      );
-      if (closest != null) {
-        setState(() => _center = closest);
-        _mapController.move(closest, 14.2);
-      }
-    }
     await widget.notificationService.pollNow(showLocalAlerts: false);
   }
 
@@ -288,15 +277,19 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         : null;
     final target = closestTerminal ?? LatLng(pos.latitude, pos.longitude);
 
+    final searching =
+        _fromCtrl.text.trim().isNotEmpty || _toCtrl.text.trim().isNotEmpty;
     setState(() {
       _gpsPosition = pos;
-      _center = target;
+      if (!searching) {
+        _center = target;
+      }
       _activeCity = resolvedCity;
     });
     if (autoSelectCity && isInsideEthiopia(pos.latitude, pos.longitude)) {
       widget.apiClient.cache.setSelectedCitySlug(_activeCity.slug);
     }
-    if (moveMap) {
+    if (moveMap && !searching) {
       _mapController.move(target, snapToClosestTerminal ? 16.0 : 14.5);
     }
   }
@@ -347,7 +340,45 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       }
 
       if (mounted) {
+        LatLng? panTarget;
+        if (from.isNotEmpty || to.isNotEmpty) {
+          if (pins.isNotEmpty) {
+            final fromLow = from.toLowerCase();
+            final toLow = to.toLowerCase();
+            PinModel? focusPin;
+            if (fromLow.isNotEmpty) {
+              for (final p in pins) {
+                if (p.fromPlace.toLowerCase().contains(fromLow)) {
+                  focusPin = p;
+                  break;
+                }
+              }
+            }
+            if (focusPin == null && toLow.isNotEmpty) {
+              for (final p in pins) {
+                if (p.toPlace.toLowerCase().contains(toLow)) {
+                  focusPin = p;
+                  break;
+                }
+              }
+            }
+            focusPin ??= pins.first;
+            panTarget = LatLng(focusPin.lat, focusPin.lng);
+          } else if (from.isNotEmpty) {
+            final fromLow = from.toLowerCase();
+            for (final hub in _activeCity.hubs) {
+              if (hub.name.toLowerCase().contains(fromLow) ||
+                  hub.nameAm.contains(from)) {
+                panTarget = LatLng(hub.lat, hub.lng);
+                break;
+              }
+            }
+          }
+        }
         setState(() {
+          if (panTarget != null) {
+            _center = panTarget;
+          }
           _pins = pins;
           _transferHubs = hubs;
           _transferRoutes = transferRoutes;
@@ -356,6 +387,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           _cachedAt = DateTime.now().toUtc();
           _pendingQueueCount = widget.apiClient.cache.getPendingQueue().length;
         });
+        if (panTarget != null) {
+          _mapController.move(panTarget, 14.5);
+        }
       }
     } catch (_) {
       final cityPack =
@@ -1153,7 +1187,12 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   }
 
   bool get _shouldShowPinHereCard {
-    if (_pinHereDismissed || _gpsPosition == null) return false;
+    if (_pinHereDismissed ||
+        _gpsPosition == null ||
+        _fromCtrl.text.trim().isNotEmpty ||
+        _toCtrl.text.trim().isNotEmpty) {
+      return false;
+    }
     return isInsideEthiopia(_gpsPosition!.latitude, _gpsPosition!.longitude) &&
         _gpsPosition!.accuracy <= 250;
   }
