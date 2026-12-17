@@ -2021,13 +2021,13 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: isDark
-                            ? GuzoPinColors.nightCard.withOpacity(0.94)
+                            ? GuzoPinColors.nightSurface.withOpacity(0.94)
                             : GuzoPinColors.pureWhite.withOpacity(0.96),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
                           color: isDark
-                              ? GuzoPinColors.nightHairline
-                              : GuzoPinColors.borderHairline,
+                              ? GuzoPinColors.nightBorder
+                              : GuzoPinColors.borderSlate,
                         ),
                         boxShadow: const [
                           BoxShadow(
@@ -2055,7 +2055,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                               fontWeight: FontWeight.w700,
                               color: isDark
                                   ? GuzoPinColors.nightText
-                                  : GuzoPinColors.inkObsidian,
+                                  : GuzoPinColors.asphaltInk,
                             ),
                           ),
                         ],
