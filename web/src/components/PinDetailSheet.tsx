@@ -810,7 +810,7 @@ export function PinDetailSheet({
               </div>
               <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-2">
                 <div className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {t.distanceLabel}
+                  {lang === "am" ? "ወደ መቆሚያው" : "To stop"}
                 </div>
                 <div className="tabular-nums mt-0.5 text-sm font-semibold text-[var(--text-primary)]">
                   {formatDistance(selectedPin.distanceMeters) ?? t.onMapLabel}

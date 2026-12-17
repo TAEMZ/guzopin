@@ -186,7 +186,9 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
     final strings = AppStrings.of(widget.lang);
     final alert = pin.alertType;
     final distanceLabel = pin.distanceMeters != null
-        ? '${pin.distanceMeters!.round()} m'
+        ? (pin.distanceMeters! >= 1000
+            ? '${(pin.distanceMeters! / 1000).toStringAsFixed(1)} km'
+            : '${pin.distanceMeters!.round()} m')
         : null;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sheetBg = isDark ? GuzoPinColors.nightAsphalt : GuzoPinColors.sunlitChalk;

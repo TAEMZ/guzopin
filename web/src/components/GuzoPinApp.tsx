@@ -399,11 +399,11 @@ export function GuzoPinApp() {
 
       setCenter([terminalLng, terminalLat]);
       setMapZoom(16.0);
-      setLastQueriedCenter([terminalLng, terminalLat]);
+      setLastQueriedCenter([gpsLng, gpsLat]);
       setMovedCenter(null);
       loadPins(
-        terminalLng,
-        terminalLat,
+        gpsLng,
+        gpsLat,
         fromVal,
         toVal,
         filterVal,
