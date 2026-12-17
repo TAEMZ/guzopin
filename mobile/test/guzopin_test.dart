@@ -424,10 +424,12 @@ void main() {
       expect(find.textContaining('@abebe_k'), findsOneWidget);
       expect(find.textContaining('Trusted Guide'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Still Here'));
       await tester.tap(find.text('Still Here'));
       await tester.pump();
       expect(triggeredReaction, ReactionType.stillHere);
 
+      await tester.ensureVisible(find.text('Like (5)'));
       await tester.tap(find.text('Like (5)'));
       await tester.pump();
       expect(triggeredReaction, ReactionType.like);
