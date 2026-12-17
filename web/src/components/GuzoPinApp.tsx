@@ -398,7 +398,7 @@ export function GuzoPinApp() {
       }
 
       setCenter([terminalLng, terminalLat]);
-      setMapZoom(14.8);
+      setMapZoom(16.0);
       setLastQueriedCenter([terminalLng, terminalLat]);
       setMovedCenter(null);
       loadPins(

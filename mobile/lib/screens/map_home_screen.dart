@@ -297,7 +297,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       widget.apiClient.cache.setSelectedCitySlug(_activeCity.slug);
     }
     if (moveMap) {
-      _mapController.move(target, snapToClosestTerminal ? 14.2 : 14.5);
+      _mapController.move(target, snapToClosestTerminal ? 16.0 : 14.5);
     }
   }
 
