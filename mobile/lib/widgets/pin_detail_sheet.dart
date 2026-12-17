@@ -346,14 +346,37 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        Text(
-                          '${pin.fromPlace} → ${pin.toPlace}',
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w600,
-                            height: 1.25,
-                            color: textColor,
-                          ),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              pin.fromPlace,
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w600,
+                                height: 1.25,
+                                color: textColor,
+                              ),
+                            ),
+                            Text(
+                              ' → ',
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w500,
+                                height: 1.25,
+                                color: mutedColor,
+                              ),
+                            ),
+                            Text(
+                              pin.toPlace,
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w600,
+                                height: 1.25,
+                                color: textColor,
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 4),
                         Row(
