@@ -297,7 +297,7 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                           const SizedBox(width: 5),
                           Flexible(
                             child: Text(
-                              '${_detectedCity.localizedName(widget.lang)} · ${widget.lat.toStringAsFixed(3)}, ${widget.lng.toStringAsFixed(3)}',
+                              '${_detectedCity.localizedName(widget.lang)} · ${widget.lat.toStringAsFixed(4)}, ${widget.lng.toStringAsFixed(4)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -315,7 +315,7 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                 ],
               ),
               const SizedBox(height: 14),
-              // Row 2: Pin icon badge + full-width Title/Subtitle
+              // Row 2: Raised 3D-lit square pin icon tile + Title/Subtitle
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -323,14 +323,57 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                     width: 46,
                     height: 46,
                     decoration: BoxDecoration(
-                      color: primary.withOpacity(0.14),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: isDark
+                            ? [
+                                const Color(0xFF1E293B),
+                                const Color(0xFF0F172A),
+                              ]
+                            : [
+                                Colors.white,
+                                const Color(0xFFEFF6FF),
+                              ],
+                      ),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: primary.withOpacity(0.3)),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withOpacity(0.14)
+                            : primary.withOpacity(0.22),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: isDark
+                              ? Colors.black.withOpacity(0.45)
+                              : primary.withOpacity(0.12),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
-                    child: Icon(
-                      Icons.location_on_rounded,
-                      color: primary,
-                      size: 24,
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          top: 1,
+                          left: 6,
+                          right: 6,
+                          child: Container(
+                            height: 1.5,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(isDark ? 0.22 : 0.9),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        ),
+                        Center(
+                          child: Icon(
+                            Icons.location_on_rounded,
+                            color: primary,
+                            size: 24,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -364,7 +407,7 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                 ],
               ),
               const SizedBox(height: 14),
-              // Segmented Pill Mode Toggle: Standing Spot vs 90m Live Alert
+              // Luminous Segmented Pill Mode Toggle: Standing Spot vs 90m Live Alert
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
@@ -381,10 +424,26 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                           duration: const Duration(milliseconds: 180),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           decoration: BoxDecoration(
-                            color: _kind == PinKind.permanent
-                                ? primary
-                                : Colors.transparent,
+                            gradient: _kind == PinKind.permanent
+                                ? const LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Color(0xFF60A5FA),
+                                      Color(0xFF2563EB),
+                                    ],
+                                  )
+                                : null,
                             borderRadius: BorderRadius.circular(999),
+                            boxShadow: _kind == PinKind.permanent
+                                ? [
+                                    BoxShadow(
+                                      color: primary.withOpacity(isDark ? 0.42 : 0.28),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ]
+                                : null,
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -419,10 +478,27 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                           duration: const Duration(milliseconds: 180),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           decoration: BoxDecoration(
-                            color: _kind == PinKind.liveAlert
-                                ? GuzoPinColors.anbessaAmber
-                                : Colors.transparent,
+                            gradient: _kind == PinKind.liveAlert
+                                ? const LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Color(0xFFFBBF24),
+                                      GuzoPinColors.anbessaAmber,
+                                    ],
+                                  )
+                                : null,
                             borderRadius: BorderRadius.circular(999),
+                            boxShadow: _kind == PinKind.liveAlert
+                                ? [
+                                    BoxShadow(
+                                      color: GuzoPinColors.anbessaAmber
+                                          .withOpacity(isDark ? 0.38 : 0.26),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ]
+                                : null,
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -478,47 +554,76 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                 ),
               ],
               const SizedBox(height: 12),
-              // 2-Column From & To Rounded Cards (single clean border)
+              // Compact 2-Column From & To Porcelain Cards (zero double borders)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 4),
+                          horizontal: 12, vertical: 9),
                       decoration: BoxDecoration(
                         color: cardBg,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: borderColor),
                       ),
-                      child: PlaceAutocompleteField(
-                        controller: _fromCtrl,
-                        apiClient: widget.apiClient,
-                        activeCity: _detectedCity,
-                        lang: widget.lang,
-                        labelText: strings.fromLabel,
-                        hintText: 'e.g. Piassa',
-                        isDense: true,
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          filled: false,
-                          isDense: true,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 4),
-                          labelText: strings.fromLabel,
-                          hintText: 'e.g. Piassa',
-                          prefixIcon: Icon(
-                            Icons.radio_button_checked,
-                            size: 16,
-                            color: primary,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 16,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: primary, width: 2.5),
+                            ),
                           ),
-                          prefixIconConstraints: const BoxConstraints(
-                            minWidth: 26,
-                            minHeight: 26,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  strings.fromLabel,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: textColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                PlaceAutocompleteField(
+                                  controller: _fromCtrl,
+                                  apiClient: widget.apiClient,
+                                  activeCity: _detectedCity,
+                                  lang: widget.lang,
+                                  labelText: strings.fromLabel,
+                                  hintText: 'e.g. Piassa',
+                                  isDense: true,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: textColor,
+                                  ),
+                                  decoration: InputDecoration(
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    filled: false,
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    hintText: 'e.g. Piassa',
+                                    hintStyle: TextStyle(
+                                      fontSize: 12.5,
+                                      color: mutedColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -526,40 +631,66 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                   Expanded(
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 4),
+                          horizontal: 12, vertical: 9),
                       decoration: BoxDecoration(
                         color: cardBg,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: borderColor),
                       ),
-                      child: PlaceAutocompleteField(
-                        controller: _toCtrl,
-                        apiClient: widget.apiClient,
-                        activeCity: _detectedCity,
-                        lang: widget.lang,
-                        labelText: strings.toLabel,
-                        hintText: 'e.g. Mexico',
-                        isDense: true,
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          filled: false,
-                          isDense: true,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 4),
-                          labelText: strings.toLabel,
-                          hintText: 'e.g. Mexico',
-                          prefixIcon: Icon(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Icon(
                             Icons.location_on_rounded,
-                            size: 16,
+                            size: 18,
                             color: primary,
                           ),
-                          prefixIconConstraints: const BoxConstraints(
-                            minWidth: 26,
-                            minHeight: 26,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  strings.toLabel,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: textColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                PlaceAutocompleteField(
+                                  controller: _toCtrl,
+                                  apiClient: widget.apiClient,
+                                  activeCity: _detectedCity,
+                                  lang: widget.lang,
+                                  labelText: strings.toLabel,
+                                  hintText: 'e.g. Mexico',
+                                  isDense: true,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: textColor,
+                                  ),
+                                  decoration: InputDecoration(
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    filled: false,
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    hintText: 'e.g. Mexico',
+                                    hintStyle: TextStyle(
+                                      fontSize: 12.5,
+                                      color: mutedColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -631,7 +762,7 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                     ),
                   ),
                 ),
-              // Landmark hint full-width rounded card (single clean border)
+              // Landmark hint full-width rounded card (single clean border + trailing chevron)
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -640,27 +771,49 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: borderColor),
                 ),
-                child: TextField(
-                  controller: _landmarkCtrl,
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    filled: false,
-                    icon: Icon(
+                child: Row(
+                  children: [
+                    Icon(
                       Icons.account_balance_outlined,
                       size: 18,
                       color: mutedColor,
                     ),
-                    labelText: strings.landmarkHint,
-                    hintText: 'Behind Total gas station, next to CBE',
-                  ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _landmarkCtrl,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          color: textColor,
+                        ),
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
+                          isDense: true,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 9),
+                          hintText: strings.landmarkHint,
+                          hintStyle: TextStyle(
+                            fontSize: 13.5,
+                            color: mutedColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: mutedColor,
+                    ),
+                  ],
                 ),
               ),
               if (_kind == PinKind.permanent ||
                   _alertType != LiveAlertType.roadblockDetour) ...[
                 const SizedBox(height: 12),
-                // Horizontal Vehicle Type Selector Pills
+                // Horizontal Vehicle Type Selector Cards with large 3D cutouts + Cobalt glow
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -673,28 +826,38 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 160),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 9),
+                                horizontal: 12, vertical: 8),
                             decoration: BoxDecoration(
                               color: selected
-                                  ? primary.withOpacity(0.14)
+                                  ? primary.withOpacity(isDark ? 0.18 : 0.10)
                                   : cardBg,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: selected ? primary : borderColor,
                                 width: selected ? 1.5 : 1,
                               ),
+                              boxShadow: selected
+                                  ? [
+                                      BoxShadow(
+                                        color: primary.withOpacity(
+                                            isDark ? 0.36 : 0.20),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ]
+                                  : null,
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Image.asset(
                                   'assets/transport/${type.apiValue}.png',
-                                  width: 24,
-                                  height: 24,
+                                  width: 38,
+                                  height: 28,
                                   fit: BoxFit.contain,
                                   errorBuilder: (_, __, ___) => Icon(
                                     transportModeIcon(type),
-                                    size: 18,
+                                    size: 22,
                                     color: selected ? primary : mutedColor,
                                   ),
                                 ),
@@ -703,7 +866,9 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                                   strings.transportLabel(type),
                                   style: TextStyle(
                                     fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
                                     color: selected ? primary : textColor,
                                   ),
                                 ),
@@ -719,34 +884,66 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
               if (_kind == PinKind.permanent ||
                   _alertType == LiveAlertType.fareSurge) ...[
                 const SizedBox(height: 12),
-                // 2-Column Min Fare & Max Fare Rounded Cards
+                // 2-Column Min Fare & Max Fare Cards with stacked gold coins CustomPainter
                 Row(
                   children: [
                     Expanded(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 4),
+                            horizontal: 12, vertical: 9),
                         decoration: BoxDecoration(
                           color: cardBg,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: borderColor),
                         ),
-                        child: TextField(
-                          controller: _fareMinCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            filled: false,
-                            icon: const Icon(
-                              Icons.monetization_on_outlined,
-                              size: 18,
-                              color: GuzoPinColors.anbessaAmber,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const _StackedGoldCoinsIcon(size: 22),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    strings.minFareEtb,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: textColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  TextField(
+                                    controller: _fareMinCtrl,
+                                    keyboardType: TextInputType.number,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: textColor,
+                                      fontFeatures: GuzoPinTheme.tabularNums,
+                                    ),
+                                    decoration: InputDecoration(
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      filled: false,
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                      hintText: 'e.g. 10',
+                                      hintStyle: TextStyle(
+                                        fontSize: 12.5,
+                                        color: mutedColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            labelText: strings.minFareEtb,
-                            hintText: '10',
-                          ),
+                          ],
                         ),
                       ),
                     ),
@@ -754,28 +951,60 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                     Expanded(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 4),
+                            horizontal: 12, vertical: 9),
                         decoration: BoxDecoration(
                           color: cardBg,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: borderColor),
                         ),
-                        child: TextField(
-                          controller: _fareMaxCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            filled: false,
-                            icon: const Icon(
-                              Icons.monetization_on_outlined,
-                              size: 18,
-                              color: GuzoPinColors.anbessaAmber,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const _StackedGoldCoinsIcon(size: 22),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    strings.maxFareEtb,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: textColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  TextField(
+                                    controller: _fareMaxCtrl,
+                                    keyboardType: TextInputType.number,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: textColor,
+                                      fontFeatures: GuzoPinTheme.tabularNums,
+                                    ),
+                                    decoration: InputDecoration(
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      filled: false,
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                      hintText: 'e.g. 50',
+                                      hintStyle: TextStyle(
+                                        fontSize: 12.5,
+                                        color: mutedColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            labelText: strings.maxFareEtb,
-                            hintText: '50',
-                          ),
+                          ],
                         ),
                       ),
                     ),
@@ -826,7 +1055,7 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                           color: selected
                               ? status.color.withOpacity(0.15)
                               : cardBg,
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: selected ? status.color : borderColor,
                           ),
@@ -916,36 +1145,74 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                 ),
               ],
               const SizedBox(height: 14),
-              // Full-width Pill CTA
-              ElevatedButton.icon(
-                onPressed: _submitting ? null : _submit,
-                icon: _submitting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: GuzoPinColors.pureWhite,
-                        ),
-                      )
-                    : const Icon(Icons.location_on_rounded, size: 18),
-                label: Text(
-                  _kind == PinKind.liveAlert
-                      ? strings.postLiveAlert
-                      : strings.publishStandingSpot,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+              // Full-width Luminous Pill CTA
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: _kind == PinKind.liveAlert
+                        ? const [
+                            Color(0xFFFBBF24),
+                            GuzoPinColors.anbessaAmber,
+                          ]
+                        : const [
+                            Color(0xFF60A5FA),
+                            Color(0xFF2563EB),
+                          ],
                   ),
+                  borderRadius: BorderRadius.circular(999),
+                  boxShadow: [
+                    BoxShadow(
+                      color: (_kind == PinKind.liveAlert
+                              ? GuzoPinColors.anbessaAmber
+                              : primary)
+                          .withOpacity(isDark ? 0.36 : 0.25),
+                      blurRadius: 16,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
                 ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _kind == PinKind.liveAlert
-                      ? GuzoPinColors.anbessaAmber
-                      : primary,
-                  foregroundColor: GuzoPinColors.pureWhite,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: const StadiumBorder(),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: _submitting ? null : _submit,
+                    customBorder: const StadiumBorder(),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (_submitting)
+                            const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: GuzoPinColors.pureWhite,
+                              ),
+                            )
+                          else
+                            const Icon(
+                              Icons.location_on_rounded,
+                              size: 18,
+                              color: GuzoPinColors.pureWhite,
+                            ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _kind == PinKind.liveAlert
+                                ? strings.postLiveAlert
+                                : strings.publishStandingSpot,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: GuzoPinColors.pureWhite,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -954,4 +1221,83 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
       ),
     );
   }
+}
+
+class _StackedGoldCoinsIcon extends StatelessWidget {
+  final double size;
+
+  const _StackedGoldCoinsIcon({this.size = 22});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _StackedGoldCoinsPainter(),
+      ),
+    );
+  }
+}
+
+class _StackedGoldCoinsPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final cx = w * 0.5;
+    final rx = w * 0.40;
+    final ry = h * 0.14;
+
+    void drawCoin(double topY) {
+      final rimRect = Rect.fromCenter(
+        center: Offset(cx, topY + ry),
+        width: rx * 2,
+        height: ry * 2,
+      );
+      final bodyRect = Rect.fromLTWH(
+        cx - rx,
+        topY,
+        rx * 2,
+        ry * 1.4,
+      );
+
+      final sidePaint = Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFFB45309), Color(0xFFF59E0B), Color(0xFF92400E)],
+        ).createShader(bodyRect);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(bodyRect, Radius.circular(ry)),
+        sidePaint,
+      );
+
+      final topFace = Rect.fromCenter(
+        center: Offset(cx, topY),
+        width: rx * 2,
+        height: ry * 1.85,
+      );
+      final topPaint = Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFEF08A), Color(0xFFF59E0B)],
+        ).createShader(topFace);
+      canvas.drawOval(topFace, topPaint);
+
+      final strokePaint = Paint()
+        ..color = const Color(0xFF92400E).withOpacity(0.55)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8;
+      canvas.drawOval(topFace, strokePaint);
+      // Keep rimRect referenced cleanly for bottom arc highlight
+      canvas.drawArc(rimRect, 0.2, 2.74, false, strokePaint);
+    }
+
+    drawCoin(h * 0.72);
+    drawCoin(h * 0.49);
+    drawCoin(h * 0.26);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

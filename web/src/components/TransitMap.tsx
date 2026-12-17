@@ -21,6 +21,12 @@ import {
 
 type MapLayerMode = "vector" | "satellite";
 
+export interface NearestTerminalLabel {
+  name: string;
+  distanceText: string;
+  coords: [number, number]; // [lng, lat]
+}
+
 interface TransitMapProps {
   pins: PinDTO[];
   selectedPinId: string | null;
@@ -38,6 +44,8 @@ interface TransitMapProps {
   activeRouteGeometry?: RouteGeometryResponse | null;
   routeStops?: { label: string; lat: number; lng: number }[];
   onClearRoute?: () => void;
+  nearestTerminalLabel?: NearestTerminalLabel | null;
+  onDismissNearestTerminal?: () => void;
 }
 
 const GEBETA_SATELLITE_STYLE_URL = "/api/map/style?kind=raster";
@@ -117,6 +125,8 @@ export function TransitMap({
   activeRouteGeometry,
   routeStops = [],
   onClearRoute,
+  nearestTerminalLabel = null,
+  onDismissNearestTerminal,
 }: TransitMapProps) {
   const t = getStrings(lang);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -130,6 +140,7 @@ export function TransitMap({
   const routeMarkersRef = useRef<maplibregl.Marker[]>([]);
   const pickMarkerRef = useRef<maplibregl.Marker | null>(null);
   const centerMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const nearestTerminalMarkerRef = useRef<maplibregl.Marker | null>(null);
   const fallbackStageRef = useRef<number>(0);
 
   const [mapLayer, setMapLayer] = useState<MapLayerMode>("vector");
@@ -147,6 +158,8 @@ export function TransitMap({
   onSelectPinRef.current = onSelectPin;
   const onCenterChangeRef = useRef(onCenterChange);
   onCenterChangeRef.current = onCenterChange;
+  const onDismissNearestTerminalRef = useRef(onDismissNearestTerminal);
+  onDismissNearestTerminalRef.current = onDismissNearestTerminal;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -567,6 +580,107 @@ export function TransitMap({
       map.off("style.load", applyRoute);
     };
   }, [activeRouteGeometry, routeStops, mapLayer]);
+
+  // Pointy clay/porcelain tooltip anchored on the nearest terminal
+  useEffect(() => {
+    const map = mapRef.current;
+    nearestTerminalMarkerRef.current?.remove();
+    nearestTerminalMarkerRef.current = null;
+
+    if (!map || !nearestTerminalLabel) return;
+
+    const wrapper = document.createElement("div");
+    wrapper.style.position = "relative";
+    wrapper.style.display = "flex";
+    wrapper.style.flexDirection = "column";
+    wrapper.style.alignItems = "center";
+    wrapper.style.pointerEvents = "auto";
+    wrapper.style.zIndex = "35";
+
+    const pill = document.createElement("div");
+    pill.style.display = "inline-flex";
+    pill.style.alignItems = "center";
+    pill.style.gap = "8px";
+    pill.style.maxWidth = "290px";
+    pill.style.padding = "8px 10px 8px 12px";
+    pill.style.borderRadius = "16px";
+    pill.style.border = "1px solid var(--border-hairline)";
+    pill.style.backgroundColor = "var(--bg-card)";
+    pill.style.color = "var(--text-primary)";
+    pill.style.boxShadow =
+      theme === "dark"
+        ? "inset 0 1px 0 rgba(255,255,255,0.12), 0 10px 24px rgba(0,0,0,0.48)"
+        : "inset 0 1px 0 rgba(255,255,255,0.9), 0 10px 24px rgba(15,23,42,0.16)";
+
+    const dot = document.createElement("span");
+    dot.style.width = "8px";
+    dot.style.height = "8px";
+    dot.style.borderRadius = "9999px";
+    dot.style.flexShrink = "0";
+    dot.style.backgroundColor = "var(--minibus-cobalt)";
+    pill.appendChild(dot);
+
+    const textEl = document.createElement("span");
+    textEl.style.fontSize = "12px";
+    textEl.style.fontWeight = "700";
+    textEl.style.lineHeight = "1.25";
+    textEl.style.fontVariantNumeric = "tabular-nums";
+    textEl.style.overflow = "hidden";
+    textEl.style.textOverflow = "ellipsis";
+    textEl.style.whiteSpace = "nowrap";
+    const prefix = lang === "am" ? "ቅርብ ተርሚናል" : "Nearest terminal";
+    textEl.textContent = `${prefix} · ${nearestTerminalLabel.name} (${nearestTerminalLabel.distanceText})`;
+    pill.appendChild(textEl);
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", lang === "am" ? "ዝጋ" : "Dismiss");
+    closeBtn.textContent = "×";
+    closeBtn.style.display = "inline-flex";
+    closeBtn.style.alignItems = "center";
+    closeBtn.style.justifyContent = "center";
+    closeBtn.style.width = "20px";
+    closeBtn.style.height = "20px";
+    closeBtn.style.borderRadius = "9999px";
+    closeBtn.style.border = "none";
+    closeBtn.style.backgroundColor = "var(--bg-subtle)";
+    closeBtn.style.color = "var(--text-muted)";
+    closeBtn.style.fontSize = "14px";
+    closeBtn.style.fontWeight = "700";
+    closeBtn.style.lineHeight = "1";
+    closeBtn.style.cursor = "pointer";
+    closeBtn.style.flexShrink = "0";
+    closeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      onDismissNearestTerminalRef.current?.();
+    });
+    pill.appendChild(closeBtn);
+
+    const arrow = document.createElement("div");
+    arrow.style.width = "10px";
+    arrow.style.height = "10px";
+    arrow.style.marginTop = "-5px";
+    arrow.style.transform = "rotate(45deg)";
+    arrow.style.backgroundColor = "var(--bg-card)";
+    arrow.style.borderRight = "1px solid var(--border-hairline)";
+    arrow.style.borderBottom = "1px solid var(--border-hairline)";
+
+    wrapper.appendChild(pill);
+    wrapper.appendChild(arrow);
+
+    nearestTerminalMarkerRef.current = new maplibregl.Marker({
+      element: wrapper,
+      anchor: "bottom",
+      offset: [0, -14],
+    })
+      .setLngLat(nearestTerminalLabel.coords)
+      .addTo(map);
+
+    return () => {
+      nearestTerminalMarkerRef.current?.remove();
+      nearestTerminalMarkerRef.current = null;
+    };
+  }, [nearestTerminalLabel, lang, theme]);
 
   const vectorLabel = lang === "am" ? "ቬክተር" : "Vector";
   const satelliteLabel = lang === "am" ? "ሳተላይት" : "Satellite";

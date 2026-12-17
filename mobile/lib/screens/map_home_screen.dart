@@ -92,6 +92,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   String? _username;
   Set<String> _followedUsers = {};
   Set<String> _followedRoutes = {};
+  ({String name, double distanceMeters, LatLng point})?
+      _nearestTerminalTooltip;
   TopNoticeData? _topNotice;
   Timer? _topNoticeTimer;
 
@@ -240,15 +242,20 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     }
   }
 
-  LatLng? _findClosestTerminal(double lat, double lng, EthiopianCity city) {
-    LatLng? best;
+  ({String name, double distanceMeters, LatLng point})?
+      _findClosestTerminalInfo(double lat, double lng, EthiopianCity city) {
+    ({String name, double distanceMeters, LatLng point})? best;
     double bestDist = double.infinity;
 
     for (final hub in city.hubs) {
       final d = Geolocator.distanceBetween(lat, lng, hub.lat, hub.lng);
       if (d < bestDist) {
         bestDist = d;
-        best = LatLng(hub.lat, hub.lng);
+        best = (
+          name: widget.lang == AppLang.am ? hub.nameAm : hub.name,
+          distanceMeters: d,
+          point: LatLng(hub.lat, hub.lng),
+        );
       }
     }
 
@@ -261,7 +268,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       );
       if (d < bestDist) {
         bestDist = d;
-        best = LatLng(pin.location.lat, pin.location.lng);
+        best = (
+          name: pin.fromPlace,
+          distanceMeters: d,
+          point: LatLng(pin.location.lat, pin.location.lng),
+        );
       }
     }
 
@@ -331,9 +342,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     }
 
     final closestTerminal = snapToClosestTerminal
-        ? _findClosestTerminal(pos.latitude, pos.longitude, resolvedCity)
+        ? _findClosestTerminalInfo(pos.latitude, pos.longitude, resolvedCity)
         : null;
-    final target = closestTerminal ?? LatLng(pos.latitude, pos.longitude);
+    final target = closestTerminal?.point ?? LatLng(pos.latitude, pos.longitude);
 
     final searching =
         _fromCtrl.text.trim().isNotEmpty || _toCtrl.text.trim().isNotEmpty;
@@ -341,6 +352,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       _gpsPosition = pos;
       if (!searching) {
         _center = target;
+      }
+      if (snapToClosestTerminal) {
+        _nearestTerminalTooltip = closestTerminal;
       }
       _activeCity = resolvedCity;
     });
@@ -1541,6 +1555,25 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                       ),
                     );
                   }),
+                  if (_nearestTerminalTooltip != null)
+                    Marker(
+                      point: _nearestTerminalTooltip!.point,
+                      width: 260,
+                      height: 80,
+                      alignment: Alignment.bottomCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 34),
+                        child: _NearestTerminalTooltipBadge(
+                          name: _nearestTerminalTooltip!.name,
+                          distanceMeters:
+                              _nearestTerminalTooltip!.distanceMeters,
+                          isDark: isDark,
+                          onDismiss: () => setState(
+                            () => _nearestTerminalTooltip = null,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ],
@@ -3583,5 +3616,135 @@ class _SegmentChip extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _NearestTerminalTooltipBadge extends StatelessWidget {
+  final String name;
+  final double distanceMeters;
+  final bool isDark;
+  final VoidCallback onDismiss;
+
+  const _NearestTerminalTooltipBadge({
+    required this.name,
+    required this.distanceMeters,
+    required this.isDark,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final distLabel = distanceMeters < 1000
+        ? '${distanceMeters.round()} m'
+        : '${(distanceMeters / 1000).toStringAsFixed(1)} km';
+    final bg = isDark ? GuzoPinColors.nightSurface : GuzoPinColors.pureWhite;
+    final border =
+        isDark ? GuzoPinColors.nightBorder : GuzoPinColors.borderSlate;
+    final fg = isDark ? GuzoPinColors.nightText : GuzoPinColors.asphaltInk;
+    final muted = isDark ? GuzoPinColors.nightMuted : GuzoPinColors.mutedInk;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: border),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(isDark ? 0.42 : 0.16),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.near_me_rounded,
+                size: 13,
+                color: GuzoPinColors.minibusCobalt,
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  'Nearest terminal · $name ($distLabel)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: fg,
+                    fontFeatures: GuzoPinTheme.tabularNums,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              GestureDetector(
+                onTap: onDismiss,
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 14,
+                    color: muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        CustomPaint(
+          size: const Size(14, 7),
+          painter: _TooltipPointerPainter(
+            fillColor: bg,
+            borderColor: border,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TooltipPointerPainter extends CustomPainter {
+  final Color fillColor;
+  final Color borderColor;
+
+  const _TooltipPointerPainter({
+    required this.fillColor,
+    required this.borderColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..lineTo(size.width, 0)
+      ..close();
+
+    canvas.drawPath(path, Paint()..color = fillColor);
+
+    final borderPath = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..lineTo(size.width, 0);
+    canvas.drawPath(
+      borderPath,
+      Paint()
+        ..color = borderColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _TooltipPointerPainter oldDelegate) {
+    return oldDelegate.fillColor != fillColor ||
+        oldDelegate.borderColor != borderColor;
   }
 }

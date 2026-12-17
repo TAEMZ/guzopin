@@ -90,7 +90,7 @@ import {
   urlBase64ToUint8Array,
   type StoredAuth,
 } from "@/lib/ui-helpers";
-import { TransitMap } from "./TransitMap";
+import { TransitMap, type NearestTerminalLabel } from "./TransitMap";
 import { PinDetailSheet, type MobileSheetState } from "./PinDetailSheet";
 import { QuickPostModal } from "./QuickPostModal";
 import { AuthAndProfileModal } from "./AuthAndProfileModal";
@@ -240,6 +240,8 @@ export function GuzoPinApp() {
   const [routeStops, setRouteStops] = useState<
     { label: string; lat: number; lng: number }[]
   >([]);
+  const [nearestTerminalLabel, setNearestTerminalLabel] =
+    useState<NearestTerminalLabel | null>(null);
   const modeDockRef = useRef<HTMLDivElement | null>(null);
 
   const scrollModeDock = (direction: -1 | 1) => {
@@ -434,6 +436,17 @@ export function GuzoPinApp() {
       setMapZoom(16.0);
       setLastQueriedCenter([gpsLng, gpsLat]);
       setMovedCenter(null);
+      if (Number.isFinite(bestDist)) {
+        const distanceText =
+          bestDist < 1000
+            ? `${Math.round(bestDist)} m`
+            : `${(bestDist / 1000).toFixed(1)} km`;
+        setNearestTerminalLabel({
+          name: bestLabel,
+          distanceText,
+          coords: [terminalLng, terminalLat],
+        });
+      }
       loadPins(
         gpsLng,
         gpsLat,
@@ -1460,6 +1473,8 @@ export function GuzoPinApp() {
           setActiveRouteGeometry(null);
           setRouteStops([]);
         }}
+        nearestTerminalLabel={nearestTerminalLabel}
+        onDismissNearestTerminal={() => setNearestTerminalLabel(null)}
       />
 
       {/* Top Navbar: Brand + From/To Search Bar + Download APK, Notification Bell, Profile */}
