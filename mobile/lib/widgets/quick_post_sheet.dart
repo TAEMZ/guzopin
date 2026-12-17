@@ -274,14 +274,51 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                 ),
               ),
               const SizedBox(height: 14),
-              // Header: Pin icon badge + Title/Subtitle + City/Coords Pill
+              // Row 1: Back button + City/Coords Pill (never squishes the title!)
               Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   PillBackButton(
                     onPressed: () => Navigator.of(context).pop(),
                   ),
-                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.map_outlined, size: 13, color: primary),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              '${_detectedCity.localizedName(widget.lang)} · ${widget.lat.toStringAsFixed(3)}, ${widget.lng.toStringAsFixed(3)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: mutedColor,
+                                fontFeatures: GuzoPinTheme.tabularNums,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              // Row 2: Pin icon badge + full-width Title/Subtitle
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
                   Container(
                     width: 46,
                     height: 46,
@@ -304,7 +341,7 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                         Text(
                           strings.pinTransportSpot,
                           style: TextStyle(
-                            fontSize: 17,
+                            fontSize: 18,
                             fontWeight: FontWeight.w700,
                             color: textColor,
                           ),
@@ -314,37 +351,11 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                           widget.lang == AppLang.am
                               ? 'ሌሎች ትራንስፖርት የት እንደሚያገኙ ያሳውቁ'
                               : 'Let others know where you find transportation',
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12,
                             color: mutedColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: cardBg,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: borderColor),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.map_outlined, size: 13, color: primary),
-                        const SizedBox(width: 5),
-                        Text(
-                          '${_detectedCity.localizedName(widget.lang)} · ${widget.lat.toStringAsFixed(3)}, ${widget.lng.toStringAsFixed(3)}',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: mutedColor,
-                            fontFeatures: GuzoPinTheme.tabularNums,
                           ),
                         ),
                       ],
@@ -467,14 +478,14 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                 ),
               ],
               const SizedBox(height: 12),
-              // 2-Column From & To Rounded Cards
+              // 2-Column From & To Rounded Cards (single clean border)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
+                          horizontal: 12, vertical: 4),
                       decoration: BoxDecoration(
                         color: cardBg,
                         borderRadius: BorderRadius.circular(16),
@@ -488,6 +499,26 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                         labelText: strings.fromLabel,
                         hintText: 'e.g. Piassa',
                         isDense: true,
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
+                          isDense: true,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 4),
+                          labelText: strings.fromLabel,
+                          hintText: 'e.g. Piassa',
+                          prefixIcon: Icon(
+                            Icons.radio_button_checked,
+                            size: 16,
+                            color: primary,
+                          ),
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 26,
+                            minHeight: 26,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -495,7 +526,7 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                   Expanded(
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
+                          horizontal: 12, vertical: 4),
                       decoration: BoxDecoration(
                         color: cardBg,
                         borderRadius: BorderRadius.circular(16),
@@ -509,6 +540,26 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                         labelText: strings.toLabel,
                         hintText: 'e.g. Mexico',
                         isDense: true,
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
+                          isDense: true,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 4),
+                          labelText: strings.toLabel,
+                          hintText: 'e.g. Mexico',
+                          prefixIcon: Icon(
+                            Icons.location_on_rounded,
+                            size: 16,
+                            color: primary,
+                          ),
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 26,
+                            minHeight: 26,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -580,7 +631,7 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                     ),
                   ),
                 ),
-              // Landmark hint full-width rounded card
+              // Landmark hint full-width rounded card (single clean border)
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -593,6 +644,9 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                   controller: _landmarkCtrl,
                   decoration: InputDecoration(
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
                     icon: Icon(
                       Icons.account_balance_outlined,
                       size: 18,
@@ -682,6 +736,9 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                           keyboardType: TextInputType.number,
                           decoration: InputDecoration(
                             border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            filled: false,
                             icon: const Icon(
                               Icons.monetization_on_outlined,
                               size: 18,
@@ -708,6 +765,9 @@ class _QuickPostSheetState extends State<QuickPostSheet> {
                           keyboardType: TextInputType.number,
                           decoration: InputDecoration(
                             border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            filled: false,
                             icon: const Icon(
                               Icons.monetization_on_outlined,
                               size: 18,

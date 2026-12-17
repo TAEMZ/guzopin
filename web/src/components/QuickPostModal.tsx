@@ -3,11 +3,20 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
+  Ban,
+  Building2,
+  Car,
+  Check,
+  Clock,
+  Coins,
   Crosshair,
+  Footprints,
   MapPin,
   Moon,
   Plus,
+  Users,
   X,
+  Zap,
 } from "lucide-react";
 import type {
   AppLang,
@@ -309,12 +318,9 @@ export function QuickPostModal({
       aria-label={t.quickPostTitle}
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center md:p-4"
     >
-      <div className="no-scrollbar max-h-[92dvh] w-full overflow-y-auto rounded-t-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] md:max-w-lg md:rounded-xl">
-        {/* Header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
-          <h2 className="text-base font-bold text-[var(--text-primary)]">
-            {t.quickPostTitle}
-          </h2>
+      <div className="no-scrollbar max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] md:max-w-lg md:rounded-3xl">
+        {/* Top bar: Back pill + City/Coords pill */}
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 px-4 py-3 backdrop-blur">
           <button
             type="button"
             onClick={onClose}
@@ -324,82 +330,99 @@ export function QuickPostModal({
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>{lang === "am" ? "ተመለስ" : "Back"}</span>
           </button>
+
+          <div className="flex items-center gap-1.5">
+            <span className="tabular-nums inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)]">
+              <MapPin className="h-3 w-3 text-[var(--minibus-cobalt)]" />
+              {lang === "am" ? detectedCity.nameAm : detectedCity.name} ·{" "}
+              {lat.toFixed(3)}, {lng.toFixed(3)}
+            </span>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-4">
-          {/* Kind switch */}
-          <div className="grid grid-cols-2 gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-1">
+          {/* Header Row: Pin Icon Tile + Title & Subtitle */}
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--minibus-cobalt)]/30 bg-[var(--minibus-cobalt)]/12 text-[var(--minibus-cobalt)]">
+              <MapPin className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-base font-bold leading-tight text-[var(--text-primary)]">
+                {t.quickPostTitle}
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                {lang === "am"
+                  ? "ሌሎች ትራንስፖርት የት እንደሚያገኙ ያሳውቁ"
+                  : "Let others know where you find transportation"}
+              </p>
+            </div>
+          </div>
+
+          {/* Segmented Pill Mode Toggle */}
+          <div className="grid grid-cols-2 gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1">
             <button
               type="button"
               onClick={() => setKind("permanent")}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold transition-all ${
                 kind === "permanent"
-                  ? "bg-[var(--bg-active)] text-[var(--text-on-active)]"
+                  ? "bg-[var(--minibus-cobalt)] text-white shadow-sm"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
-              {t.standingSpot}
+              <Check className="h-3.5 w-3.5" />
+              <span>{t.standingSpot}</span>
             </button>
             <button
               type="button"
               onClick={() => setKind("live_alert")}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold transition-all ${
                 kind === "live_alert"
-                  ? "bg-[var(--anbessa-amber)] text-white"
+                  ? "bg-[var(--anbessa-amber)] text-white shadow-sm"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
-              {t.liveAlert90m}
+              <Zap className="h-3.5 w-3.5" />
+              <span>{t.liveAlert90m}</span>
             </button>
           </div>
 
           {/* Live alert preset chips */}
           {kind === "live_alert" && (
-            <div>
-              <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                {t.alertStatus}
-              </label>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {ALERT_OPTIONS.map((opt) => {
-                  const meta = LIVE_ALERT_META[opt];
-                  const active = alertType === opt;
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => setAlertType(opt)}
-                      className="rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors"
-                      style={{
-                        backgroundColor: active ? meta.color : "var(--bg-card)",
-                        color: active ? "#FFFFFF" : meta.color,
-                        borderColor: active ? meta.color : "var(--border-hairline)",
-                      }}
-                    >
-                      {t.alerts[opt].label}
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="flex flex-wrap gap-1.5">
+              {ALERT_OPTIONS.map((opt) => {
+                const meta = LIVE_ALERT_META[opt];
+                const active = alertType === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setAlertType(opt)}
+                    className="rounded-full border px-3 py-1 text-xs font-semibold transition-colors"
+                    style={{
+                      backgroundColor: active ? meta.color : "var(--bg-card)",
+                      color: active ? "#FFFFFF" : meta.color,
+                      borderColor: active ? meta.color : "var(--border-hairline)",
+                    }}
+                  >
+                    {t.alerts[opt].label}
+                  </button>
+                );
+              })}
             </div>
           )}
 
-          {/* Location confirmation & picker */}
-          <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3">
+          {/* Location tools + quick hubs */}
+          <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="text-[11px] font-semibold text-[var(--confirm-pine)]">
-                  {t.detectedLocation}:{" "}
-                  {lang === "am" ? detectedCity.nameAm : detectedCity.name}
-                </div>
-                <div className="tabular-nums text-xs font-medium text-[var(--text-muted)]">
-                  {lat.toFixed(4)}, {lng.toFixed(4)}
-                </div>
-              </div>
+              <span className="text-[11px] font-semibold text-[var(--confirm-pine)]">
+                {t.detectedLocation}:{" "}
+                {lang === "am" ? detectedCity.nameAm : detectedCity.name}
+              </span>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleUseGps}
-                  className="inline-flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                 >
                   <Crosshair className="h-3 w-3" />
                   {t.useGps}
@@ -407,7 +430,7 @@ export function QuickPostModal({
                 <button
                   type="button"
                   onClick={onRequestMapPick}
-                  className="inline-flex items-center gap-1 rounded border border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)]/10 px-2 py-1 text-xs font-semibold text-[var(--minibus-cobalt)] hover:bg-[var(--minibus-cobalt)]/20"
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--minibus-cobalt)]/40 bg-[var(--minibus-cobalt)]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--minibus-cobalt)] hover:bg-[var(--minibus-cobalt)]/20"
                 >
                   <MapPin className="h-3 w-3" />
                   {t.pickOnMap}
@@ -431,7 +454,7 @@ export function QuickPostModal({
                       setLng(hub.lng);
                       if (!fromPlace) setFromPlace(label);
                     }}
-                    className="shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--text-primary)]"
+                    className="shrink-0 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--minibus-cobalt)]"
                   >
                     {label}
                   </button>
@@ -440,10 +463,10 @@ export function QuickPostModal({
             </div>
           </div>
 
-          {/* From / To with city-scoped place autocomplete */}
+          {/* 2-Column From / To Rounded Cards */}
           <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="block text-xs font-semibold text-[var(--text-primary)]">
+            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 focus-within:border-[var(--minibus-cobalt)]">
+              <label className="block text-[11px] font-semibold text-[var(--text-muted)]">
                 {t.fromLabel}
               </label>
               <PlaceAutocompleteInput
@@ -455,19 +478,19 @@ export function QuickPostModal({
                 }}
                 activeCity={detectedCity}
                 lang={lang}
-                wrapperClassName="relative mt-1"
+                wrapperClassName="relative mt-0.5"
                 placeholder={
                   activeCity.hubs[0]
                     ? lang === "am"
                       ? activeCity.hubs[0].nameAm
                       : activeCity.hubs[0].name
-                    : "Megenagna"
+                    : "Piassa"
                 }
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
+                className="w-full bg-transparent text-sm font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-[var(--text-primary)]">
+            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 focus-within:border-[var(--minibus-cobalt)]">
+              <label className="block text-[11px] font-semibold text-[var(--text-muted)]">
                 {t.toLabel}
               </label>
               <PlaceAutocompleteInput
@@ -475,15 +498,15 @@ export function QuickPostModal({
                 onChange={setToPlace}
                 activeCity={detectedCity}
                 lang={lang}
-                wrapperClassName="relative mt-1"
+                wrapperClassName="relative mt-0.5"
                 placeholder={
                   activeCity.hubs[1]
                     ? lang === "am"
                       ? activeCity.hubs[1].nameAm
                       : activeCity.hubs[1].name
-                    : "Bole"
+                    : "Mexico"
                 }
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
+                className="w-full bg-transparent text-sm font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </div>
           </div>
@@ -507,7 +530,7 @@ export function QuickPostModal({
                       ? `መሸጋገሪያ ${idx + 1} (ለምሳሌ ቦሌ)`
                       : `Via stop ${idx + 1} (e.g. Bole)`
                   }
-                  className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
+                  className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
                 />
                 <button
                   type="button"
@@ -515,7 +538,7 @@ export function QuickPostModal({
                     setViaStops((curr) => curr.filter((_, i) => i !== idx))
                   }
                   aria-label="Remove stop"
-                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2 text-[var(--text-muted)] hover:text-[var(--signal-crimson)]"
+                  className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2 text-[var(--text-muted)] hover:text-[var(--signal-crimson)]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -525,95 +548,99 @@ export function QuickPostModal({
               <button
                 type="button"
                 onClick={() => setViaStops((curr) => [...curr, ""])}
-                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-[#3B82F6]/50 bg-[#3B82F6]/5 px-2.5 py-1 text-xs font-semibold text-[#2563EB] hover:bg-[#3B82F6]/10"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] hover:underline dark:text-[#60A5FA]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>
                   {lang === "am"
-                    ? "መሸጋገሪያ ቦታ ጨምር (>2 መስመር)"
-                    : "Add transfer stop (>2 route)"}
+                    ? "መሸጋገሪያ ቦታ ጨምር (አማራጭ)"
+                    : "Add transfer stop (optional)"}
                 </span>
               </button>
             )}
           </div>
 
-          {/* Landmark */}
-          <div>
-            <label className="block text-xs font-semibold text-[var(--text-primary)]">
-              {t.landmarkLabel}
-            </label>
+          {/* Landmark hint full-width rounded card */}
+          <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2.5 focus-within:border-[var(--minibus-cobalt)]">
+            <Building2 className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
             <input
               type="text"
               value={landmark}
               onChange={(e) => setLandmark(e.target.value)}
               placeholder={t.landmarkPlaceholder}
-              className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
+              className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             />
           </div>
 
-          {/* Transport type (hidden for roadblock/detour alerts) */}
+          {/* Horizontal Vehicle Type Selector Pills */}
           {(kind === "permanent" || alertType !== "roadblock_detour") && (
-            <div>
-              <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                {t.transportTypeLabel}
-              </label>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {TRANSPORT_OPTIONS.map((opt) => {
-                  const active = transportType === opt;
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => setTransportType(opt)}
-                      className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
-                        active
-                          ? "border-[var(--border-active)] bg-[var(--bg-active)] text-[var(--text-on-active)]"
-                          : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-                      }`}
-                    >
-                      {t.transport[opt].label}
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+              {TRANSPORT_OPTIONS.map((opt) => {
+                const active = transportType === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setTransportType(opt)}
+                    className={`inline-flex shrink-0 items-center gap-2 rounded-2xl border px-3 py-2 text-xs font-semibold transition-all ${
+                      active
+                        ? "border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)]/12 text-[var(--minibus-cobalt)]"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                    }`}
+                  >
+                    <img
+                      src={`/icons/transport/${opt}.png`}
+                      alt=""
+                      className="h-5 w-7 object-contain"
+                    />
+                    <span>{t.transport[opt].label}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
-          {/* Fare + Community Median (only for Standing spot or Fare surge alert) */}
+          {/* 2-Column Min / Max Fare Rounded Cards */}
           {(kind === "permanent" || alertType === "fare_surge") && (
             <div className="space-y-1.5">
               <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                    {t.minFareEtb}
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={fareMin}
-                    onChange={(e) => setFareMin(e.target.value)}
-                    placeholder="15"
-                    className="tabular-nums mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
-                  />
+                <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 focus-within:border-[var(--minibus-cobalt)]">
+                  <Coins className="h-4 w-4 shrink-0 text-[var(--anbessa-amber)]" />
+                  <div className="min-w-0 flex-1">
+                    <label className="block text-[10.5px] font-semibold text-[var(--text-muted)]">
+                      {t.minFareEtb}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={fareMin}
+                      onChange={(e) => setFareMin(e.target.value)}
+                      placeholder="10"
+                      className="tabular-nums w-full bg-transparent text-sm font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                    {t.maxFareEtb}
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={fareMax}
-                    onChange={(e) => setFareMax(e.target.value)}
-                    placeholder="25"
-                    className="tabular-nums mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--minibus-cobalt)] focus:outline-none"
-                  />
+                <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 focus-within:border-[var(--minibus-cobalt)]">
+                  <Coins className="h-4 w-4 shrink-0 text-[var(--anbessa-amber)]" />
+                  <div className="min-w-0 flex-1">
+                    <label className="block text-[10.5px] font-semibold text-[var(--text-muted)]">
+                      {t.maxFareEtb}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={fareMax}
+                      onChange={(e) => setFareMax(e.target.value)}
+                      placeholder="50"
+                      className="tabular-nums w-full bg-transparent text-sm font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                    />
+                  </div>
                 </div>
               </div>
               {fareEstimate && fareEstimate.sampleCount > 0 && (
                 <p className="tabular-nums text-[11px] font-medium text-[var(--text-secondary)]">
                   {t.communityMedianLabel}:{" "}
-                  <span className="bg-gradient-to-r from-[#2563EB] to-[#64748B] bg-clip-text font-bold text-transparent">
+                  <span className="font-bold text-[var(--minibus-cobalt)]">
                     {formatFareEtb(
                       fareEstimate.medianMinEtb ?? fareEstimate.typicalMinEtb,
                       fareEstimate.medianMaxEtb ?? fareEstimate.typicalMaxEtb
@@ -625,17 +652,26 @@ export function QuickPostModal({
             </div>
           )}
 
-          {/* Live Queue Status & Well-lit night (only for Standing spot; alerts derive queue from Alert status) */}
+          {/* 2x2 Queue Status Grid & Well-lit night */}
           {kind === "permanent" && (
             <>
               <div>
-                <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                  {t.queueLabel}
-                </label>
-                <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
+                  <Users className="h-3.5 w-3.5 text-[var(--minibus-cobalt)]" />
+                  <span>{t.queueLabel}</span>
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-2">
                   {QUEUE_STATUS_ORDER.map((qs) => {
                     const active = queueStatus === qs;
                     const color = QUEUE_STATUS_META[qs].color;
+                    const IconComp =
+                      qs === "no_line"
+                        ? Ban
+                        : qs === "moving"
+                          ? Footprints
+                          : qs === "long_queue"
+                            ? Clock
+                            : Car;
                     return (
                       <button
                         key={qs}
@@ -643,35 +679,50 @@ export function QuickPostModal({
                         onClick={() => setQueueStatus(qs)}
                         style={{
                           borderColor: active ? color : "var(--border-hairline)",
-                          backgroundColor: active ? color : "var(--bg-card)",
-                          color: active ? "#FFFFFF" : color,
+                          backgroundColor: active
+                            ? `color-mix(in srgb, ${color} 15%, transparent)`
+                            : "var(--bg-card)",
+                          color: active ? color : "var(--text-primary)",
                         }}
-                        className="rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors"
+                        className="flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors"
                       >
-                        {t.queueStatuses[qs]}
+                        <IconComp
+                          className="h-3.5 w-3.5 shrink-0"
+                          style={{ color: active ? color : "var(--text-muted)" }}
+                        />
+                        <span className="truncate">{t.queueStatuses[qs]}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2.5">
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-                  <Moon className="h-4 w-4 text-[var(--confirm-pine)]" />
-                  {t.wellLitNight}
+              <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-2.5">
+                <span className="flex items-center gap-2.5">
+                  <Moon className="h-4 w-4 text-[var(--text-muted)]" />
+                  <span>
+                    <span className="block text-xs font-semibold text-[var(--text-primary)]">
+                      {t.wellLitNight}
+                    </span>
+                    <span className="block text-[10.5px] text-[var(--text-muted)]">
+                      {lang === "am"
+                        ? "ለተሳፋሪዎች የበለጠ ደህንነቱ የተጠበቀ"
+                        : "Safer for passengers"}
+                    </span>
+                  </span>
                 </span>
                 <input
                   type="checkbox"
                   checked={wellLitNight}
                   onChange={(e) => setWellLitNight(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--confirm-pine)]"
+                  className="h-4 w-4 accent-[var(--minibus-cobalt)]"
                 />
               </label>
             </>
           )}
 
           {error && (
-            <p className="rounded-lg border border-[var(--signal-crimson)]/30 bg-[var(--signal-crimson)]/10 px-3 py-2 text-xs font-medium text-[var(--signal-crimson)]">
+            <p className="rounded-2xl border border-[var(--signal-crimson)]/30 bg-[var(--signal-crimson)]/10 px-3 py-2 text-xs font-medium text-[var(--signal-crimson)]">
               {error}
             </p>
           )}
@@ -679,13 +730,20 @@ export function QuickPostModal({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-[var(--minibus-cobalt)] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50 ${
+              kind === "live_alert"
+                ? "bg-[var(--anbessa-amber)]"
+                : "bg-[var(--minibus-cobalt)]"
+            }`}
           >
-            {submitting
-              ? t.postingSpot
-              : kind === "live_alert"
-                ? t.publishLiveAlert
-                : t.publishBoardingSpot}
+            <MapPin className="h-4 w-4" />
+            <span>
+              {submitting
+                ? t.postingSpot
+                : kind === "live_alert"
+                  ? t.publishLiveAlert
+                  : t.publishBoardingSpot}
+            </span>
           </button>
         </form>
       </div>

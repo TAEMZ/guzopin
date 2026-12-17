@@ -2791,61 +2791,164 @@ class _CitySwitcherSheetState extends State<_CitySwitcherSheet> {
           ),
           const SizedBox(height: 12),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '${strings.selectCity} (${widget.cities.length})',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: textColor,
+              PillBackButton(
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '${strings.selectCity} (${widget.cities.length})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
                 ),
               ),
               OutlinedButton.icon(
                 onPressed: widget.onPackAndGo,
-                icon: const Icon(Icons.download_for_offline_outlined, size: 16),
-                label: Text(strings.packAndGo),
+                icon: const Icon(Icons.download_for_offline_outlined, size: 15),
+                label: Text(
+                  strings.packAndGo,
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                ),
+                style: OutlinedButton.styleFrom(
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          TextField(
-            onChanged: (v) => setState(() => _query = v.trim()),
-            decoration: InputDecoration(
-              hintText: strings.searchCityHint,
-              prefixIcon: const Icon(Icons.search, size: 18),
-              isDense: true,
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              color: isDark ? GuzoPinColors.nightSurface : GuzoPinColors.pureWhite,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: borderColor),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: TextField(
+              onChanged: (v) => setState(() => _query = v.trim()),
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                hintText: strings.searchCityHint,
+                icon: Icon(Icons.search, size: 18, color: mutedColor),
+                isDense: true,
+              ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Expanded(
             child: ListView.separated(
               itemCount: filtered.length,
-              separatorBuilder: (_, __) => const Divider(),
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
               itemBuilder: (context, idx) {
                 final city = filtered[idx];
                 final isActive = city.slug == widget.activeSlug;
-                return ListTile(
-                  dense: true,
-                  title: Text(
-                    city.localizedName(widget.lang),
-                    style: TextStyle(
-                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
-                      color: isActive ? GuzoPinColors.minibusCobalt : textColor,
+                final cardColor = isDark
+                    ? GuzoPinColors.nightSurface
+                    : GuzoPinColors.pureWhite;
+                return InkWell(
+                  onTap: () => widget.onSelect(city),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isActive
+                          ? GuzoPinColors.minibusCobalt.withOpacity(isDark ? 0.16 : 0.08)
+                          : cardColor,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isActive
+                            ? GuzoPinColors.minibusCobalt
+                            : borderColor,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: isActive
+                                ? GuzoPinColors.minibusCobalt
+                                : (isDark
+                                    ? Colors.white.withOpacity(0.06)
+                                    : Colors.black.withOpacity(0.04)),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.location_city_rounded,
+                            size: 18,
+                            color: isActive ? Colors.white : mutedColor,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                city.localizedName(widget.lang),
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isActive
+                                      ? GuzoPinColors.minibusCobalt
+                                      : textColor,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${city.name} · ${city.region}',
+                                style: TextStyle(fontSize: 11.5, color: mutedColor),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (city.hubs.isNotEmpty)
+                          Container(
+                            margin: const EdgeInsets.only(right: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? Colors.white.withOpacity(0.07)
+                                  : Colors.black.withOpacity(0.05),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '${city.hubs.length} hubs',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: mutedColor,
+                                fontFeatures: GuzoPinTheme.tabularNums,
+                              ),
+                            ),
+                          ),
+                        if (isActive)
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            color: GuzoPinColors.minibusCobalt,
+                            size: 20,
+                          ),
+                      ],
                     ),
                   ),
-                  subtitle: Text(
-                    '${city.name} · ${city.region}',
-                    style: TextStyle(fontSize: 12, color: mutedColor),
-                  ),
-                  trailing: isActive
-                      ? const Icon(
-                          Icons.check_circle,
-                          color: GuzoPinColors.minibusCobalt,
-                          size: 18,
-                        )
-                      : null,
-                  onTap: () => widget.onSelect(city),
                 );
               },
             ),

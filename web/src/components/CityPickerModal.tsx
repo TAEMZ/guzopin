@@ -109,7 +109,7 @@ export function CityPickerModal({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-[var(--border-hairline)]">
+        <div className="flex-1 space-y-2 overflow-y-auto p-3">
           {sortedAndFiltered.length === 0 ? (
             <p className="p-6 text-center text-xs text-[var(--text-muted)]">
               {t.noCitiesMatch}
@@ -127,31 +127,48 @@ export function CityPickerModal({
                     setQuery("");
                     onClose();
                   }}
-                  className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--bg-card)] ${
-                    isSelected ? "bg-[var(--bg-card)]" : ""
+                  className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-colors ${
+                    isSelected
+                      ? "border-[var(--minibus-cobalt)] bg-[var(--minibus-cobalt)]/10"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)]"
                   }`}
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-[var(--text-primary)]">
-                        {lang === "am" ? city.nameAm : city.name}
-                      </span>
-                      <span className="text-xs text-[var(--text-muted)]">
-                        {lang === "am" ? city.name : city.nameAm}
-                      </span>
-                      {isNearest && (
-                        <span className="inline-flex items-center gap-1 rounded border border-[var(--confirm-pine)]/40 bg-[var(--confirm-pine)]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--confirm-pine)]">
-                          <MapPin className="h-2.5 w-2.5" />
-                          {t.nearestCityBadge}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                        isSelected
+                          ? "bg-[var(--minibus-cobalt)] text-white"
+                          : "bg-[var(--bg-subtle)] text-[var(--text-muted)]"
+                      }`}
+                    >
+                      <MapPin className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                          {lang === "am" ? city.nameAm : city.name}
                         </span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                      {city.region}
+                        <span className="truncate text-xs text-[var(--text-muted)]">
+                          {lang === "am" ? city.name : city.nameAm}
+                        </span>
+                        {isNearest && (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--confirm-pine)]/12 px-2 py-0.5 text-[10px] font-semibold text-[var(--confirm-pine)]">
+                            {t.nearestCityBadge}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                        {city.region}
+                      </div>
                     </div>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
+                    {city.hubs.length > 0 && (
+                      <span className="tabular-nums rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--text-muted)]">
+                        {city.hubs.length} hubs
+                      </span>
+                    )}
                     {distanceKm !== null && (
                       <span className="tabular-nums text-xs text-[var(--text-muted)]">
                         {distanceKm} km
