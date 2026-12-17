@@ -2678,13 +2678,44 @@ export async function suggestRoutes(
       : 4;
   const maxAllowedHops = minValidHops <= 2 ? 3 : minValidHops;
 
-  const hubBoardingHint = new Map<string, string>();
+  const hubBoardingHints = new Map<string, { landmark: string; lat: number; lng: number }[]>();
   for (const d of cityPinsForGraph) {
     const fKey = normalizePlaceKey(d.fromPlace);
-    if (fKey && d.landmark && !hubBoardingHint.has(fKey)) {
-      hubBoardingHint.set(fKey, d.landmark);
+    if (fKey && d.landmark) {
+      const [lng, lat] = d.location.coordinates;
+      const list = hubBoardingHints.get(fKey) ?? [];
+      list.push({ landmark: d.landmark, lat, lng });
+      hubBoardingHints.set(fKey, list);
     }
   }
+
+  const findNearbyBoardingHint = (
+    targetPlace: string,
+    fallbackKey: string
+  ): string | null => {
+    const targetKey = normalizePlaceKey(targetPlace);
+    const exactList = hubBoardingHints.get(targetKey);
+    if (exactList && exactList.length > 0) {
+      return exactList[0].landmark;
+    }
+    const targetCoords = resolvePlaceCoords(targetKey);
+    const fallbackList = hubBoardingHints.get(fallbackKey);
+    if (targetCoords && fallbackList) {
+      for (const item of fallbackList) {
+        if (
+          haversineMeters(
+            targetCoords.lat,
+            targetCoords.lng,
+            item.lat,
+            item.lng
+          ) <= 600
+        ) {
+          return item.landmark;
+        }
+      }
+    }
+    return null;
+  };
 
   const multiLegRoutes: MultiLegRouteDTO[] = [];
   const seenSignatures = new Set<string>();
@@ -2692,19 +2723,23 @@ export async function suggestRoutes(
     if (p.steps.length > maxAllowedHops) continue;
 
     const legs = p.steps
-      .map((s) => {
+      .map((s, idx) => {
         const dto = hydratedById.get(s.doc._id?.toString() ?? "");
         if (!dto) return null;
         if (!s.isReverse) return dto;
+        const prevStep = idx > 0 ? p.steps[idx - 1] : null;
+        const prevToPlace = prevStep
+          ? (prevStep.isReverse ? prevStep.doc.fromPlace : prevStep.doc.toPlace)
+          : dto.toPlace;
         const boardKey = normalizePlaceKey(dto.toPlace);
-        const hint = hubBoardingHint.get(boardKey);
+        const hint = findNearbyBoardingHint(prevToPlace, boardKey);
         return {
           ...dto,
           fromPlace: dto.toPlace,
           toPlace: dto.fromPlace,
           landmark: hint
             ? `Near ${hint} (toward ${dto.fromPlace})`
-            : `Board at ${dto.toPlace} toward ${dto.fromPlace} (${dto.landmark} is at ${dto.fromPlace})`,
+            : `Board near ${prevToPlace} toward ${dto.fromPlace} (exact bay not pinned yet)`,
           isReverse: true,
         };
       })
