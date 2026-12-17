@@ -20,6 +20,7 @@ import '../utils/ethiopian_calendar.dart';
 import '../widgets/ai_assistant_sheet.dart';
 import '../widgets/animated_top_notice.dart';
 import '../widgets/feature_tour_overlay.dart';
+import '../widgets/pill_back_button.dart';
 import '../widgets/pin_detail_sheet.dart';
 import '../widgets/place_autocomplete_field.dart';
 import '../widgets/profile_onboarding_dialog.dart';
