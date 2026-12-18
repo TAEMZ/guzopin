@@ -2069,7 +2069,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
-                          fontFeatures: GuzoPinColors.tabularNums,
+                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
                       const SizedBox(width: 8),
