@@ -102,6 +102,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .map((item) => item.id == n.id
               ? NotificationModel(
                   id: item.id,
+                  recipientUsername: item.recipientUsername,
                   type: item.type,
                   title: item.title,
                   body: item.body,
