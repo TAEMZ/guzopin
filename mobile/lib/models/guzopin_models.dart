@@ -751,11 +751,13 @@ class MultiLegRouteModel {
 class RouteLegGeometry {
   final List<({double lat, double lng})> points;
   final int distanceMeters;
+  final int? durationSeconds;
   final String provider;
 
   const RouteLegGeometry({
     required this.points,
     required this.distanceMeters,
+    this.durationSeconds,
     required this.provider,
   });
 
@@ -771,6 +773,7 @@ class RouteLegGeometry {
     return RouteLegGeometry(
       points: coords,
       distanceMeters: (json['distanceMeters'] as num?)?.toInt() ?? 0,
+      durationSeconds: (json['durationSeconds'] as num?)?.toInt(),
       provider: json['provider'] as String? ?? 'straight',
     );
   }
@@ -779,10 +782,12 @@ class RouteLegGeometry {
 class RouteGeometryResult {
   final List<RouteLegGeometry> legs;
   final int totalDistanceMeters;
+  final int? totalDurationSeconds;
 
   const RouteGeometryResult({
     required this.legs,
     required this.totalDistanceMeters,
+    this.totalDurationSeconds,
   });
 
   factory RouteGeometryResult.fromJson(Map<String, dynamic> json) {
@@ -791,6 +796,7 @@ class RouteGeometryResult {
           .map((e) => RouteLegGeometry.fromJson(e as Map<String, dynamic>))
           .toList(),
       totalDistanceMeters: (json['totalDistanceMeters'] as num?)?.toInt() ?? 0,
+      totalDurationSeconds: (json['totalDurationSeconds'] as num?)?.toInt(),
     );
   }
 }

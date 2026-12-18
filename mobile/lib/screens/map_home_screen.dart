@@ -74,6 +74,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   List<TransferRouteModel> _transferRoutes = const [];
   List<MultiLegRouteModel> _multiLegRoutes = const [];
   List<RouteLegGeometry> _activeRouteLegs = const [];
+  int _activeRouteDistanceMeters = 0;
+  int _activeRouteDurationSeconds = 0;
   List<({String label, LatLng point})> _routeStops = const [];
   List<SavedCommuteModel> _savedCommutes = const [];
   List<NotificationModel> _notifications = const [];
@@ -590,6 +592,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       if (mounted) {
         setState(() {
           _activeRouteLegs = const [];
+          _activeRouteDistanceMeters = 0;
+          _activeRouteDurationSeconds = 0;
           _routeStops = const [];
         });
       }
@@ -623,7 +627,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       try {
         final geo = await widget.apiClient.geocode(
           destQuery,
-          city: _activeCity.slug,
+          city: _activeCity.name,
         );
         if (geo.isNotEmpty) {
           destPoint = LatLng(geo.first.lat, geo.first.lng);
@@ -639,6 +643,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       if (mounted) {
         setState(() {
           _activeRouteLegs = const [];
+          _activeRouteDistanceMeters = 0;
+          _activeRouteDurationSeconds = 0;
           _routeStops = const [];
         });
       }
@@ -652,6 +658,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       if (!mounted) return;
       setState(() {
         _activeRouteLegs = geom.legs;
+        _activeRouteDistanceMeters = geom.totalDistanceMeters;
+        _activeRouteDurationSeconds = geom.totalDurationSeconds ?? 0;
         _routeStops = stops;
       });
       final allPts = <LatLng>[
@@ -1379,6 +1387,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                             .toList(),
                         strokeWidth: 7,
                         color: Colors.white.withOpacity(0.9),
+                        pattern: _activeRouteLegs[i].provider == 'straight'
+                            ? const StrokePattern.dashed(segments: [8, 6])
+                            : const StrokePattern.solid(),
                       ),
                       Polyline(
                         points: _activeRouteLegs[i]
@@ -1387,6 +1398,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                             .toList(),
                         strokeWidth: 4.5,
                         color: _routeLegColors[i % _routeLegColors.length],
+                        pattern: _activeRouteLegs[i].provider == 'straight'
+                            ? const StrokePattern.dashed(segments: [8, 6])
+                            : const StrokePattern.solid(),
                       ),
                     ],
                   ],
@@ -2000,6 +2014,111 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               ),
             ),
           ),
+
+          if (_activeRouteLegs.isNotEmpty)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: MediaQuery.of(context).size.height * _sheetFraction + 14,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? GuzoPinColors.nightSurface.withOpacity(0.95)
+                        : GuzoPinColors.asphaltInk.withOpacity(0.94),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: isDark
+                          ? GuzoPinColors.nightBorder
+                          : Colors.white.withOpacity(0.16),
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x280B1D3A),
+                        blurRadius: 12,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.directions_car_rounded,
+                        size: 15,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        () {
+                          final km = (_activeRouteDistanceMeters / 1000)
+                              .toStringAsFixed(1);
+                          if (_activeRouteDurationSeconds > 0) {
+                            final mins = (_activeRouteDurationSeconds / 60)
+                                .round()
+                                .clamp(1, 999);
+                            return '~$mins min · $km km';
+                          }
+                          return '$km km';
+                        }(),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          fontFeatures: GuzoPinColors.tabularNums,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() {
+                            _activeRouteLegs = const [];
+                            _activeRouteDistanceMeters = 0;
+                            _activeRouteDurationSeconds = 0;
+                            _routeStops = const [];
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.16),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.close_rounded,
+                                size: 13,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                widget.lang == AppLang.am ? 'አጽዳ' : 'Clear',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
 
           if (!_loading &&
               _movedCenter != null &&

@@ -475,11 +475,13 @@ export function TransitMap({
     const SRC_ID = "guzopin-route-src";
     const CASING_ID = "guzopin-route-casing";
     const LINE_ID = "guzopin-route-line";
+    const DASHED_LINE_ID = "guzopin-route-line-dashed";
 
     const applyRoute = () => {
       routeMarkersRef.current.forEach((m) => m.remove());
       routeMarkersRef.current = [];
 
+      if (map.getLayer(DASHED_LINE_ID)) map.removeLayer(DASHED_LINE_ID);
       if (map.getLayer(LINE_ID)) map.removeLayer(LINE_ID);
       if (map.getLayer(CASING_ID)) map.removeLayer(CASING_ID);
       if (map.getSource(SRC_ID)) map.removeSource(SRC_ID);
@@ -492,6 +494,7 @@ export function TransitMap({
         type: "Feature" as const,
         properties: {
           color: LEG_COLORS[idx % LEG_COLORS.length],
+          isStraight: leg.provider === "straight",
         },
         geometry: {
           type: "LineString" as const,
@@ -526,6 +529,7 @@ export function TransitMap({
         id: LINE_ID,
         type: "line",
         source: SRC_ID,
+        filter: ["!=", ["get", "isStraight"], true],
         layout: {
           "line-join": "round",
           "line-cap": "round",
@@ -534,6 +538,23 @@ export function TransitMap({
           "line-color": ["get", "color"],
           "line-width": 4.5,
           "line-opacity": 0.95,
+        },
+      });
+
+      map.addLayer({
+        id: DASHED_LINE_ID,
+        type: "line",
+        source: SRC_ID,
+        filter: ["==", ["get", "isStraight"], true],
+        layout: {
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": 4,
+          "line-opacity": 0.85,
+          "line-dasharray": [2, 2],
         },
       });
 
@@ -831,14 +852,25 @@ export function TransitMap({
       )}
 
       {activeRouteGeometry && activeRouteGeometry.legs.length > 0 && onClearRoute && (
-        <button
-          type="button"
-          onClick={onClearRoute}
-          className="pointer-events-auto fixed bottom-24 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-active)] px-3.5 py-1.5 text-xs font-bold text-[var(--text-on-active)] shadow-lg hover:opacity-90 md:bottom-6"
-        >
-          <X className="h-3.5 w-3.5" />
-          <span>{lang === "am" ? "መስመሩን አጽዳ" : "Clear route"}</span>
-        </button>
+        <div className="pointer-events-auto fixed bottom-24 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-active)] px-3.5 py-1.5 text-xs font-bold text-[var(--text-on-active)] shadow-lg md:bottom-6">
+          <span className="tabular-nums">
+            {(() => {
+              const km = (activeRouteGeometry.totalDistanceMeters / 1000).toFixed(1);
+              const mins = activeRouteGeometry.totalDurationSeconds
+                ? Math.max(1, Math.round(activeRouteGeometry.totalDurationSeconds / 60))
+                : null;
+              return mins ? `~${mins} min · ${km} km` : `${km} km`;
+            })()}
+          </span>
+          <button
+            type="button"
+            onClick={onClearRoute}
+            className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] hover:bg-white/25"
+          >
+            <X className="h-3 w-3" />
+            <span>{lang === "am" ? "አጽዳ" : "Clear"}</span>
+          </button>
+        </div>
       )}
 
       {mapUnavailable && (

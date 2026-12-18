@@ -20,6 +20,44 @@ function haversineMeters(
   return Math.round(2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
+async function fetchOsrmLeg(
+  from: [number, number], // [lat, lng]
+  to: [number, number] // [lat, lng]
+): Promise<RouteLegGeometry | null> {
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      routes?: {
+        distance?: number;
+        duration?: number;
+        geometry?: { coordinates?: [number, number][] };
+      }[];
+    };
+    const route = json.routes?.[0];
+    const coords = route?.geometry?.coordinates;
+    if (Array.isArray(coords) && coords.length >= 2) {
+      const distanceMeters =
+        typeof route?.distance === "number"
+          ? Math.round(route.distance)
+          : haversineMeters(from[0], from[1], to[0], to[1]);
+      return {
+        coordinates: coords,
+        distanceMeters,
+        durationSeconds:
+          typeof route?.duration === "number"
+            ? Math.round(route.duration)
+            : Math.round(distanceMeters / 6.1),
+        provider: "osrm",
+      };
+    }
+  } catch {
+    // Fall through to straight-line fallback
+  }
+  return null;
+}
+
 async function fetchGebetaLeg(
   from: [number, number], // [lat, lng]
   to: [number, number], // [lat, lng]
@@ -33,33 +71,44 @@ async function fetchGebetaLeg(
         const json = (await res.json()) as {
           direction?: [number, number][];
           totalDistance?: number;
+          timetaken?: number;
         };
         if (Array.isArray(json.direction) && json.direction.length >= 2) {
           // Gebeta returns [lat, lng]; GeoJSON expects [lng, lat]
           const coordinates: [number, number][] = json.direction.map(
             ([lat, lng]) => [lng, lat]
           );
+          const distanceMeters =
+            typeof json.totalDistance === "number"
+              ? Math.round(json.totalDistance)
+              : haversineMeters(from[0], from[1], to[0], to[1]);
           return {
             coordinates,
-            distanceMeters:
-              typeof json.totalDistance === "number"
-                ? Math.round(json.totalDistance)
-                : haversineMeters(from[0], from[1], to[0], to[1]),
+            distanceMeters,
+            durationSeconds:
+              typeof json.timetaken === "number" && json.timetaken > 0
+                ? Math.round(json.timetaken)
+                : Math.round(distanceMeters / 6.1),
             provider: "gebeta",
           };
         }
       }
     } catch {
-      // Fall back to straight-line segment
+      // Fall back to OSRM road routing
     }
   }
 
+  const osrmLeg = await fetchOsrmLeg(from, to);
+  if (osrmLeg) return osrmLeg;
+
+  const distanceMeters = haversineMeters(from[0], from[1], to[0], to[1]);
   return {
     coordinates: [
       [from[1], from[0]],
       [to[1], to[0]],
     ],
-    distanceMeters: haversineMeters(from[0], from[1], to[0], to[1]),
+    distanceMeters,
+    durationSeconds: Math.round(distanceMeters / 6.1),
     provider: "straight",
   };
 }
@@ -116,8 +165,18 @@ export async function GET(req: Request) {
 
   const legs = await Promise.all(legPromises);
   const totalDistanceMeters = legs.reduce((s, l) => s + l.distanceMeters, 0);
-  const data: RouteGeometryResponse = { legs, totalDistanceMeters };
+  const totalDurationSeconds = legs.reduce(
+    (s, l) => s + (l.durationSeconds ?? 0),
+    0
+  );
+  const data: RouteGeometryResponse = {
+    legs,
+    totalDistanceMeters,
+    totalDurationSeconds,
+  };
 
-  cache.set(cacheKey, { data, expiresAt: Date.now() + CACHE_TTL_MS });
+  if (legs.every((l) => l.provider !== "straight")) {
+    cache.set(cacheKey, { data, expiresAt: Date.now() + CACHE_TTL_MS });
+  }
   return NextResponse.json(data);
 }

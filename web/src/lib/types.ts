@@ -253,12 +253,14 @@ export interface MultiLegRouteDTO {
 export interface RouteLegGeometry {
   coordinates: [number, number][]; // [lng, lat] GeoJSON pairs
   distanceMeters: number;
-  provider: "gebeta" | "straight";
+  durationSeconds?: number;
+  provider: "gebeta" | "osrm" | "straight";
 }
 
 export interface RouteGeometryResponse {
   legs: RouteLegGeometry[];
   totalDistanceMeters: number;
+  totalDurationSeconds?: number;
 }
 
 export interface RouteSuggestionResult {
