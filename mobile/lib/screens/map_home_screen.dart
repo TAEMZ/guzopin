@@ -1388,7 +1388,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                         strokeWidth: 7,
                         color: Colors.white.withOpacity(0.9),
                         pattern: _activeRouteLegs[i].provider == 'straight'
-                            ? const StrokePattern.dashed(segments: [8, 6])
+                            ? StrokePattern.dashed(segments: const [8, 6])
                             : const StrokePattern.solid(),
                       ),
                       Polyline(
@@ -1399,7 +1399,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                         strokeWidth: 4.5,
                         color: _routeLegColors[i % _routeLegColors.length],
                         pattern: _activeRouteLegs[i].provider == 'straight'
-                            ? const StrokePattern.dashed(segments: [8, 6])
+                            ? StrokePattern.dashed(segments: const [8, 6])
                             : const StrokePattern.solid(),
                       ),
                     ],
