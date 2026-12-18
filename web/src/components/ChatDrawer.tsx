@@ -144,6 +144,7 @@ export function ChatDrawer({
   const [sharedPin, setSharedPin] = useState<PinDTO | null>(null);
   const [pinPickerOpen, setPinPickerOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [confirmDeleteMsgId, setConfirmDeleteMsgId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -353,8 +354,6 @@ export function ChatDrawer({
       setSending(false);
     }
   };
-
-  const [confirmDeleteMsgId, setConfirmDeleteMsgId] = useState<string | null>(null);
 
   const handleDeleteMessage = async (msgId: string) => {
     if (!token) return;
