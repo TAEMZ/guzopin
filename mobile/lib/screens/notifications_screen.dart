@@ -95,6 +95,31 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  Future<void> _markOneRead(NotificationModel n) async {
+    if (n.read) return;
+    setState(() {
+      _items = _items
+          .map((item) => item.id == n.id
+              ? NotificationModel(
+                  id: item.id,
+                  type: item.type,
+                  title: item.title,
+                  body: item.body,
+                  pinId: item.pinId,
+                  fromUsername: item.fromUsername,
+                  note: item.note,
+                  requestStatus: item.requestStatus,
+                  read: true,
+                  createdAt: item.createdAt,
+                )
+              : item)
+          .toList();
+    });
+    try {
+      await widget.apiClient.markNotificationsRead(ids: [n.id]);
+    } catch (_) {}
+  }
+
   void _openUserProfile(String username) {
     if (username.isEmpty) return;
     showDialog<void>(
@@ -216,153 +241,192 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     final avatarUser =
                         n.fromUsername.isEmpty ? 'Guzo' : n.fromUsername;
 
-                    return Material(
-                      color: n.read
-                          ? cardBg
-                          : colorScheme.primary.withOpacity(isDark ? 0.14 : 0.06),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(
+                    return Container(
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
                           color: n.read
                               ? theme.dividerColor
                               : colorScheme.primary.withOpacity(0.45),
-                          width: n.read ? 1 : 1.25,
+                          width: n.read ? 1 : 1.3,
                         ),
+                        boxShadow: isDark
+                            ? null
+                            : [
+                                BoxShadow(
+                                  color: n.read
+                                      ? const Color(0x0A0B1D3A)
+                                      : colorScheme.primary.withOpacity(0.10),
+                                  blurRadius: n.read ? 8 : 16,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
                       ),
                       clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () {
-                          if (n.pinId.isNotEmpty && widget.onOpenPin != null) {
-                            Navigator.of(context).pop();
-                            widget.onOpenPin!(n.pinId);
-                          } else {
-                            _openUserProfile(n.fromUsername);
-                          }
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              GestureDetector(
-                                onTap: () => _openUserProfile(n.fromUsername),
-                                child: UserAvatar(
-                                  username: avatarUser,
-                                  size: 42,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () {
+                            _markOneRead(n);
+                            if (n.pinId.isNotEmpty && widget.onOpenPin != null) {
+                              Navigator.of(context).pop();
+                              widget.onOpenPin!(n.pinId);
+                            } else {
+                              _openUserProfile(n.fromUsername);
+                            }
+                          },
+                          child: IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (!n.read)
+                                  Container(
+                                    width: 4,
+                                    color: colorScheme.primary,
+                                  ),
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 3,
+                                        GestureDetector(
+                                          onTap: () {
+                                            _markOneRead(n);
+                                            _openUserProfile(n.fromUsername);
+                                          },
+                                          child: UserAvatar(
+                                            username: avatarUser,
+                                            size: 42,
                                           ),
-                                          decoration: BoxDecoration(
-                                            color: typeColor.withOpacity(0.12),
-                                            borderRadius:
-                                                BorderRadius.circular(999),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              Icon(
-                                                typeIcon,
-                                                size: 12,
-                                                color: typeColor,
+                                              Row(
+                                                children: [
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 3,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: typeColor.withOpacity(0.12),
+                                                      borderRadius:
+                                                          BorderRadius.circular(999),
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        Icon(
+                                                          typeIcon,
+                                                          size: 12,
+                                                          color: typeColor,
+                                                        ),
+                                                        const SizedBox(width: 4),
+                                                        Text(
+                                                          typeLabel,
+                                                          style: TextStyle(
+                                                            fontSize: 10.5,
+                                                            fontWeight: FontWeight.w700,
+                                                            color: typeColor,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  const Spacer(),
+                                                  if (!n.read) ...[
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(
+                                                        horizontal: 7,
+                                                        vertical: 2,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color: colorScheme.primary
+                                                            .withOpacity(0.12),
+                                                        borderRadius:
+                                                            BorderRadius.circular(999),
+                                                      ),
+                                                      child: Text(
+                                                        'New',
+                                                        style: TextStyle(
+                                                          fontSize: 10,
+                                                          fontWeight: FontWeight.w800,
+                                                          color: colorScheme.primary,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                  ],
+                                                  Text(
+                                                    fmt.format(n.createdAt.toLocal()),
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      color: mutedColor,
+                                                      fontFeatures:
+                                                          GuzoPinTheme.tabularNums,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                              const SizedBox(width: 4),
+                                              const SizedBox(height: 8),
                                               Text(
-                                                typeLabel,
+                                                n.title,
                                                 style: TextStyle(
-                                                  fontSize: 10.5,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: typeColor,
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 14,
+                                                  color: colorScheme.onSurface,
                                                 ),
                                               ),
-                                            ],
-                                          ),
-                                        ),
-                                        const Spacer(),
-                                        if (!n.read) ...[
-                                          Container(
-                                            width: 8,
-                                            height: 8,
-                                            decoration: BoxDecoration(
-                                              color: colorScheme.primary,
-                                              shape: BoxShape.circle,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                        ],
-                                        Text(
-                                          fmt.format(n.createdAt.toLocal()),
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            color: mutedColor,
-                                            fontFeatures:
-                                                GuzoPinTheme.tabularNums,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      n.title,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 14,
-                                        color: colorScheme.onSurface,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      n.body,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: colorScheme.onSurface
-                                            .withOpacity(0.86),
-                                        height: 1.3,
-                                      ),
-                                    ),
-                                    if (n.fromUsername.isNotEmpty) ...[
-                                      const SizedBox(height: 8),
-                                      InkWell(
-                                        onTap: () =>
-                                            _openUserProfile(n.fromUsername),
-                                        borderRadius:
-                                            BorderRadius.circular(999),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 9,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: colorScheme.primary
-                                                .withOpacity(0.08),
-                                            borderRadius:
-                                                BorderRadius.circular(999),
-                                            border: Border.all(
-                                              color: colorScheme.primary
-                                                  .withOpacity(0.22),
-                                            ),
-                                          ),
-                                          child: Text(
-                                            '@${n.fromUsername}',
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: colorScheme.primary,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                n.body,
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  color: colorScheme.onSurface
+                                                      .withOpacity(0.82),
+                                                  height: 1.35,
+                                                ),
+                                              ),
+                                              if (n.fromUsername.isNotEmpty) ...[
+                                                const SizedBox(height: 10),
+                                                InkWell(
+                                                  onTap: () {
+                                                    _markOneRead(n);
+                                                    _openUserProfile(n.fromUsername);
+                                                  },
+                                                  borderRadius:
+                                                      BorderRadius.circular(999),
+                                                  child: Container(
+                                                    padding: const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 5,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: colorScheme.primary
+                                                          .withOpacity(0.08),
+                                                      borderRadius:
+                                                          BorderRadius.circular(999),
+                                                      border: Border.all(
+                                                        color: colorScheme.primary
+                                                            .withOpacity(0.22),
+                                                      ),
+                                                    ),
+                                                    child: Text(
+                                                      '@${n.fromUsername}',
+                                                      style: TextStyle(
+                                                        fontSize: 11.5,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: colorScheme.primary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
                                     if (n.type ==
                                         NotificationType.updateRequest) ...[
                                       const SizedBox(height: 10),
@@ -505,7 +569,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           ),
                         ),
                       ),
-                    );
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
                   },
                 ),
         ),

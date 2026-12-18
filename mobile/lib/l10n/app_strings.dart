@@ -34,7 +34,7 @@ class AppStrings {
   String get toLabel => isAm ? 'መድረሻ' : 'To';
   String get allFilter => isAm ? 'ሁሉም' : 'All';
   String get pinSpot => isAm ? 'ቦታ አስቀምጥ' : 'Pin Spot';
-  String get nearbySpots => isAm ? 'በአቅራቢያ ያሉ ቦታዎች' : 'Nearby Spots';
+  String get nearbySpots => isAm ? 'በአቅራቢያ ያሉ ቦታዎች' : 'Boarding Spots';
   String get clearRoute => isAm ? 'መንገድ አጽዳ' : 'Clear route';
   String get syncAction => isAm ? 'አስምር' : 'Sync';
   String get offlineCache => isAm ? 'ከመስመር ውጭ መሸጎጫ' : 'Offline cache';

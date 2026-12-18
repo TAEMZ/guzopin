@@ -1236,8 +1236,9 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
               ),
             ],
 
-            // Grouped Card 1: Preferences
-            Padding(
+            if (!isInspecting) ...[
+              // Grouped Card 1: Preferences
+              Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Container(
                 decoration: BoxDecoration(
@@ -1480,6 +1481,7 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                 ),
               ),
             ),
+            ],
 
             if (_error != null) ...[
               Padding(

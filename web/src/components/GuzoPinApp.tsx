@@ -1213,7 +1213,20 @@ export function GuzoPinApp() {
     }
   };
 
+  const markOneNotificationRead = (notifId: string) => {
+    const target = notifications.find((n) => n.id === notifId);
+    if (!target || target.read) return;
+    setNotifications((curr) =>
+      curr.map((n) => (n.id === notifId ? { ...n, read: true } : n))
+    );
+    setUnreadCount((c) => Math.max(0, c - 1));
+    if (auth?.deviceToken) {
+      markNotificationsRead(auth.deviceToken, [notifId]).catch(() => {});
+    }
+  };
+
   const handleSelectNotification = async (notif: NotificationDTO) => {
+    markOneNotificationRead(notif.id);
     setNotifOpen(false);
     const match = pins.find((p) => p.id === notif.pinId);
     if (match) {
