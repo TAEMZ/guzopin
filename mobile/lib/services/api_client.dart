@@ -395,6 +395,7 @@ class GuzoPinApiClient {
   Future<Map<String, dynamic>> askAiAssistant({
     required String message,
     required List<Map<String, String>> history,
+    String? conversationId,
     required String citySlug,
     double? lat,
     double? lng,
@@ -408,6 +409,8 @@ class GuzoPinApiClient {
           body: jsonEncode({
             'message': message,
             'history': history,
+            if (conversationId != null && conversationId.isNotEmpty)
+              'conversationId': conversationId,
             'citySlug': citySlug,
             if (lat != null) 'lat': lat,
             if (lng != null) 'lng': lng,
@@ -416,6 +419,53 @@ class GuzoPinApiClient {
         )
         .timeout(const Duration(seconds: 30));
     return _decodeResponse(res) as Map<String, dynamic>;
+  }
+
+  /// GET /api/ai/conversations
+  Future<List<Map<String, dynamic>>> getAiConversations() async {
+    final uri = Uri.parse('$baseUrl/api/ai/conversations');
+    final res = await _http
+        .get(uri, headers: _headers(authenticated: true))
+        .timeout(timeout);
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    return ((data['conversations'] as List<dynamic>?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+  }
+
+  /// GET /api/ai/conversations/[id]
+  Future<Map<String, dynamic>> getAiConversationMessages(
+    String conversationId,
+  ) async {
+    final uri = Uri.parse(
+      '$baseUrl/api/ai/conversations/${Uri.encodeComponent(conversationId)}',
+    );
+    final res = await _http
+        .get(uri, headers: _headers(authenticated: true))
+        .timeout(timeout);
+    return _decodeResponse(res) as Map<String, dynamic>;
+  }
+
+  /// DELETE /api/ai/conversations/[id]
+  Future<void> deleteAiConversation(String conversationId) async {
+    final uri = Uri.parse(
+      '$baseUrl/api/ai/conversations/${Uri.encodeComponent(conversationId)}',
+    );
+    final res = await _http
+        .delete(uri, headers: _headers(authenticated: true))
+        .timeout(timeout);
+    _decodeResponse(res);
+  }
+
+  /// DELETE /api/chat/[id]
+  Future<void> deleteChatMessage(String messageId) async {
+    final uri = Uri.parse(
+      '$baseUrl/api/chat/${Uri.encodeComponent(messageId)}',
+    );
+    final res = await _http
+        .delete(uri, headers: _headers(authenticated: true))
+        .timeout(timeout);
+    _decodeResponse(res);
   }
 
   /// GET /api/routes/suggest?from=&to=

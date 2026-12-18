@@ -263,6 +263,42 @@ export interface RouteGeometryResponse {
   totalDurationSeconds?: number;
 }
 
+export interface AiActionDTO {
+  type: "show_route" | "open_pin_modal" | "open_chat" | "open_city_picker" | "focus_pin";
+  label: string;
+  pinIds?: string[];
+  from?: string;
+  to?: string;
+  landmark?: string;
+  transportType?: string;
+  fareMinEtb?: number;
+  fareMaxEtb?: number;
+  lat?: number;
+  lng?: number;
+}
+
+export interface AiMessageDTO {
+  id: string;
+  conversationId: string;
+  role: "user" | "assistant";
+  content: string;
+  toolsUsed?: string[];
+  toolTrace?: Array<{ tool: string; summary: string }>;
+  actions?: unknown[];
+  createdAt: string;
+}
+
+export interface AiConversationDTO {
+  id: string;
+  username: string;
+  citySlug: string;
+  title: string;
+  lastMessagePreview: string;
+  messageCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface RouteSuggestionResult {
   from: string;
   to: string;

@@ -3824,3 +3824,23 @@ export async function deleteSavedCommute(
   }
   return { ok: true, id: commuteId };
 }
+
+export async function deleteChatMessage(
+  user: UserDoc,
+  messageId: string
+): Promise<{ deleted: true; id: string }> {
+  if (!ObjectId.isValid(messageId)) {
+    throw new HttpError(400, "Invalid message ID");
+  }
+  const db = await getDb();
+  const col = db.collection<ChatMessageDoc>("chat_messages");
+  const existing = await col.findOne({ _id: new ObjectId(messageId) });
+  if (!existing) {
+    throw new HttpError(404, "Message not found");
+  }
+  if (existing.authorUsername.toLowerCase() !== user.username.toLowerCase()) {
+    throw new HttpError(403, "You can only delete your own messages");
+  }
+  await col.deleteOne({ _id: existing._id });
+  return { deleted: true, id: messageId };
+}

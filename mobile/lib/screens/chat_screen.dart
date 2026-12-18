@@ -453,6 +453,49 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<void> _confirmAndDeleteMessage(ChatMessageModel msg) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          widget.lang == AppLang.am ? 'መልዕክቱ ይጥፋ?' : 'Delete message?',
+        ),
+        content: Text(
+          widget.lang == AppLang.am
+              ? 'ይህ መልዕክት እስከመጨረሻው ይጠፋል።'
+              : 'This message will be permanently deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(widget.lang == AppLang.am ? 'ተው' : 'Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade600),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(widget.lang == AppLang.am ? 'አጥፋ' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await widget.apiClient.deleteChatMessage(msg.id);
+      if (!mounted) return;
+      setState(() {
+        _messages = _messages.where((m) => m.id != msg.id).toList();
+        if (_activeThreadId == msg.id) _activeThreadId = null;
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Delete failed: $e')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(widget.lang);
@@ -622,6 +665,9 @@ class _ChatScreenState extends State<ChatScreen> {
                                         ? null
                                         : () =>
                                             setState(() => _replyingTo = msg),
+                                    onDelete: (!isLocked && isMe)
+                                        ? () => _confirmAndDeleteMessage(msg)
+                                        : null,
                                     onTapQuote: msg.replyTo == null
                                         ? null
                                         : () => _jumpToMessage(msg.replyTo!.id),
@@ -924,6 +970,7 @@ class _ChatBubble extends StatelessWidget {
   final Color textColor;
   final Color mutedColor;
   final VoidCallback? onReply;
+  final VoidCallback? onDelete;
   final VoidCallback? onTapQuote;
   final VoidCallback? onOpenThread;
   final VoidCallback? onTapSharedPin;
@@ -942,6 +989,7 @@ class _ChatBubble extends StatelessWidget {
     required this.textColor,
     required this.mutedColor,
     this.onReply,
+    this.onDelete,
     this.onTapQuote,
     this.onOpenThread,
     this.onTapSharedPin,
@@ -1095,6 +1143,21 @@ class _ChatBubble extends StatelessWidget {
                             Icons.reply_rounded,
                             size: 15,
                             color: mutedColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (onDelete != null) ...[
+                      const SizedBox(width: 4),
+                      InkWell(
+                        onTap: onDelete,
+                        borderRadius: BorderRadius.circular(999),
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 15,
+                            color: Colors.redAccent,
                           ),
                         ),
                       ),

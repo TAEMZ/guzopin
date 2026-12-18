@@ -38,6 +38,140 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
   String? _error;
   String? _gateType; // 'auth' | 'pro'
   int? _expandedTraceIdx;
+  List<Map<String, dynamic>> _conversations = const [];
+  String? _activeConversationId;
+  bool _showHistory = false;
+  bool _loadingHistory = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadConversations(autoRestoreLatest: true);
+  }
+
+  Future<void> _loadConversations({bool autoRestoreLatest = false}) async {
+    final creds = widget.apiClient.cache.getAuthCredentials();
+    if (creds.deviceToken == null || creds.deviceToken!.isEmpty) return;
+    setState(() => _loadingHistory = true);
+    try {
+      final list = await widget.apiClient.getAiConversations();
+      if (!mounted) return;
+      setState(() => _conversations = list);
+      if (autoRestoreLatest &&
+          list.isNotEmpty &&
+          _activeConversationId == null &&
+          _messages.isEmpty) {
+        final convId = list.first['id'] as String?;
+        if (convId != null && convId.isNotEmpty) {
+          await _selectConversation(convId, closeHistory: false);
+        }
+      }
+    } catch (_) {
+      // Non-fatal
+    } finally {
+      if (mounted) setState(() => _loadingHistory = false);
+    }
+  }
+
+  Future<void> _selectConversation(
+    String convId, {
+    bool closeHistory = true,
+  }) async {
+    setState(() {
+      _loadingHistory = true;
+      _error = null;
+    });
+    try {
+      final detail = await widget.apiClient.getAiConversationMessages(convId);
+      if (!mounted) return;
+      final rawMsgs = (detail['messages'] as List<dynamic>?) ?? const [];
+      final loaded = <Map<String, dynamic>>[];
+      for (final item in rawMsgs.whereType<Map<String, dynamic>>()) {
+        final rawTrace = (item['toolTrace'] as List<dynamic>?) ?? const [];
+        final trace = rawTrace
+            .whereType<Map<String, dynamic>>()
+            .map((e) => e['summary'] as String? ?? '')
+            .where((s) => s.isNotEmpty)
+            .toList();
+        final actions = ((item['actions'] as List<dynamic>?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList();
+        loaded.add({
+          'role': item['role'] as String? ?? 'assistant',
+          'content': item['content'] as String? ?? '',
+          'trace': trace,
+          'actions': actions,
+        });
+      }
+      setState(() {
+        _activeConversationId = convId;
+        _messages
+          ..clear()
+          ..addAll(loaded);
+        if (closeHistory) _showHistory = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _loadingHistory = false);
+    }
+  }
+
+  void _startNewChat() {
+    setState(() {
+      _activeConversationId = null;
+      _messages.clear();
+      _error = null;
+      _gateType = null;
+      _showHistory = false;
+    });
+  }
+
+  Future<void> _confirmAndDeleteConversation(
+    String convId,
+    String title,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          widget.lang == AppLang.am ? 'ውይይቱ ይጥፋ?' : 'Delete conversation?',
+        ),
+        content: Text(
+          widget.lang == AppLang.am
+              ? '“$title” እስከመጨረሻው ይጠፋል።'
+              : '“$title” will be permanently deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(widget.lang == AppLang.am ? 'ተው' : 'Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade600),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(widget.lang == AppLang.am ? 'አጥፋ' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await widget.apiClient.deleteAiConversation(convId);
+      if (!mounted) return;
+      setState(() {
+        _conversations =
+            _conversations.where((c) => c['id'] != convId).toList();
+        if (_activeConversationId == convId) {
+          _activeConversationId = null;
+          _messages.clear();
+        }
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+  }
 
   @override
   void dispose() {
@@ -79,6 +213,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
       final res = await widget.apiClient.askAiAssistant(
         message: q,
         history: history,
+        conversationId: _activeConversationId,
         citySlug: widget.activeCity.slug,
         lat: widget.gpsLat,
         lng: widget.gpsLng,
@@ -88,6 +223,7 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
       final reply = res['reply'] as String? ?? 'Done!';
       final rem = (res['remaining'] as num?)?.toInt() ?? _remaining;
       final lim = (res['limit'] as num?)?.toInt();
+      final returnedConvId = res['conversationId'] as String?;
       final actions = ((res['actions'] as List<dynamic>?) ?? const [])
           .whereType<Map<String, dynamic>>()
           .toList();
@@ -100,6 +236,9 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
       setState(() {
         if (lim != null && lim > 0) _dailyLimit = lim;
         _remaining = rem;
+        if (returnedConvId != null && returnedConvId.isNotEmpty) {
+          _activeConversationId = returnedConvId;
+        }
         _messages.add({
           'role': 'assistant',
           'content': reply,
@@ -107,6 +246,9 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
           'actions': actions,
         });
       });
+      if (returnedConvId != null && returnedConvId.isNotEmpty) {
+        _loadConversations(autoRestoreLatest: false);
+      }
 
       // Only non-map navigation actions run automatically; map actions use the colorful "Check on map" button!
       final autoNav = actions
@@ -428,12 +570,171 @@ class _AiAssistantSheetState extends State<AiAssistantSheet> {
                   ),
                 ),
                 IconButton(
+                  tooltip: widget.lang == AppLang.am ? 'ታሪክ' : 'Chat history',
+                  onPressed: () {
+                    setState(() => _showHistory = !_showHistory);
+                    if (_showHistory) {
+                      _loadConversations(autoRestoreLatest: false);
+                    }
+                  },
+                  icon: Icon(
+                    Icons.history_rounded,
+                    color: _showHistory ? Colors.white : Colors.white70,
+                  ),
+                ),
+                IconButton(
+                  tooltip:
+                      widget.lang == AppLang.am ? 'አዲስ ውይይት' : 'New chat',
+                  onPressed: _startNewChat,
+                  icon: const Icon(
+                    Icons.add_comment_outlined,
+                    color: Colors.white,
+                  ),
+                ),
+                IconButton(
                   onPressed: () => Navigator.of(context).pop(),
                   icon: const Icon(Icons.close, color: Colors.white70),
                 ),
               ],
             ),
           ),
+          if (_showHistory)
+            Container(
+              constraints: const BoxConstraints(maxHeight: 230),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF151C24) : Colors.white,
+                border: Border(
+                  bottom: BorderSide(
+                    color: isDark
+                        ? Colors.white.withOpacity(0.1)
+                        : Colors.black.withOpacity(0.08),
+                  ),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 10, 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            widget.lang == AppLang.am
+                                ? 'የቅርብ ጊዜ ውይይቶች'
+                                : 'Recent Conversations',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: isDark ? Colors.white70 : Colors.black54,
+                            ),
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: _startNewChat,
+                          icon: const Icon(Icons.add_rounded, size: 15),
+                          label: Text(
+                            widget.lang == AppLang.am ? 'አዲስ' : 'New Chat',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_loadingHistory && _conversations.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  else if (_conversations.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                      child: Text(
+                        widget.lang == AppLang.am
+                            ? 'ምንም የተቀመጠ ውይይት የለም።'
+                            : 'No saved conversations yet.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.white54 : Colors.black45,
+                        ),
+                      ),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                        itemCount: _conversations.length,
+                        itemBuilder: (ctx, i) {
+                          final c = _conversations[i];
+                          final id = c['id'] as String? ?? '';
+                          final title = c['title'] as String? ?? 'New Chat';
+                          final count = (c['messageCount'] as num?)?.toInt() ?? 0;
+                          final isActive = id == _activeConversationId;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            decoration: BoxDecoration(
+                              color: isActive
+                                  ? glaze.withOpacity(0.14)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: isActive
+                                    ? glaze
+                                    : (isDark
+                                        ? Colors.white.withOpacity(0.08)
+                                        : Colors.black.withOpacity(0.08)),
+                              ),
+                            ),
+                            child: ListTile(
+                              dense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 0,
+                              ),
+                              title: Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark ? Colors.white : Colors.black87,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '$count msgs',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color:
+                                      isDark ? Colors.white54 : Colors.black54,
+                                ),
+                              ),
+                              trailing: IconButton(
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 18,
+                                  color: Colors.redAccent,
+                                ),
+                                onPressed: () =>
+                                    _confirmAndDeleteConversation(id, title),
+                              ),
+                              onTap: () => _selectConversation(id),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
           Expanded(
             child: Stack(
               children: [

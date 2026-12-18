@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Reply,
   Send,
+  Trash2,
   X,
 } from "lucide-react";
 import type {
@@ -24,7 +25,12 @@ import type {
   CityDTO,
   PinDTO,
 } from "@/lib/types";
-import { ApiError, fetchChatMessages, postChatMessage } from "@/lib/api";
+import {
+  ApiError,
+  deleteChatMessage,
+  fetchChatMessages,
+  postChatMessage,
+} from "@/lib/api";
 import { formatPinTimestamp, getStrings } from "@/lib/i18n";
 import { formatFareEtb, getTierColor, TRANSPORT_META } from "@/lib/ui-helpers";
 import { UserAvatar } from "./UserAvatar";
@@ -348,6 +354,22 @@ export function ChatDrawer({
     }
   };
 
+  const [confirmDeleteMsgId, setConfirmDeleteMsgId] = useState<string | null>(null);
+
+  const handleDeleteMessage = async (msgId: string) => {
+    if (!token) return;
+    try {
+      await deleteChatMessage(msgId, token);
+      setMessages((curr) => curr.filter((m) => m.id !== msgId));
+      setConfirmDeleteMsgId(null);
+      if (activeThreadId === msgId) {
+        setActiveThreadId(null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete message.");
+    }
+  };
+
   const canSend =
     Boolean(draft.trim() || imageDataUrl || sharedLocation || sharedPin) &&
     !sending &&
@@ -544,6 +566,37 @@ export function ChatDrawer({
                               <span>{t.replyAction}</span>
                             </button>
                           )}
+                          {token &&
+                            currentUsername &&
+                            msg.authorUsername.toLowerCase() ===
+                              currentUsername.toLowerCase() &&
+                            (confirmDeleteMsgId === msg.id ? (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteMessage(msg.id)}
+                                  className="rounded-md bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-red-700"
+                                >
+                                  {lang === "am" ? "አጥፋ" : "Delete"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteMsgId(null)}
+                                  className="rounded-md px-1 py-0.5 text-[10px] text-[var(--text-muted)] hover:underline"
+                                >
+                                  {t.cancel}
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteMsgId(msg.id)}
+                                aria-label="Delete message"
+                                className="inline-flex shrink-0 items-center rounded-full p-1 text-[var(--text-muted)] opacity-80 hover:bg-red-500/10 hover:text-red-500"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            ))}
                         </div>
 
                         {/* Compact pill quote -> jumps to parent */}

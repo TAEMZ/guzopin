@@ -97,6 +97,15 @@ export async function ensureIndexes(db: Db): Promise<void> {
           { key: { txRef: 1 }, unique: true },
           { key: { username: 1, createdAt: -1 } },
         ]),
+
+        db.collection("ai_conversations").createIndexes([
+          { key: { username: 1, updatedAt: -1 } },
+        ]),
+
+        db.collection("ai_messages").createIndexes([
+          { key: { conversationId: 1, createdAt: 1 } },
+          { key: { username: 1, conversationId: 1 } },
+        ]),
       ]);
     })().catch((err) => {
       g._guzopinIndexesPromise = undefined;

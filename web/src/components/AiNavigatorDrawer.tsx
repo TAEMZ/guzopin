@@ -6,21 +6,27 @@ import {
   Compass,
   Crown,
   Database,
+  History,
   Lock,
   MapPin,
   MessageSquare,
   Navigation,
   Pin,
+  Plus,
   Send,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import {
   ApiError,
   askAiAssistant,
+  deleteAiConversation,
+  fetchAiConversationMessages,
+  fetchAiConversations,
   type AiToolTrace,
   type AiUiAction,
 } from "@/lib/api";
-import type { AppLang, CityDTO } from "@/lib/types";
+import type { AiConversationDTO, AppLang, CityDTO } from "@/lib/types";
 
 interface AiMessage {
   role: "user" | "assistant";
@@ -159,6 +165,103 @@ export function AiNavigatorDrawer({
   const [error, setError] = useState<string | null>(null);
   const [gateType, setGateType] = useState<"auth" | "pro" | null>(null);
   const [expandedTraceIdx, setExpandedTraceIdx] = useState<number | null>(null);
+  const [conversations, setConversations] = useState<AiConversationDTO[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const loadConversationList = async (autoRestoreLatest = false) => {
+    if (!token) {
+      setConversations([]);
+      setActiveConversationId(null);
+      setMessages([]);
+      return;
+    }
+    setLoadingHistory(true);
+    try {
+      const res = await fetchAiConversations(token);
+      const list = res.conversations ?? [];
+      setConversations(list);
+      if (autoRestoreLatest && list.length > 0 && !activeConversationId && messages.length === 0) {
+        const detail = await fetchAiConversationMessages(list[0].id, token);
+        setActiveConversationId(detail.conversation.id);
+        setMessages(
+          detail.messages.map((m) => ({
+            role: m.role,
+            content: m.content,
+            toolTrace: m.toolTrace ?? [],
+            actions: (m.actions as AiUiAction[] | undefined) ?? [],
+          }))
+        );
+      }
+    } catch {
+      // Non-fatal
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!token) {
+      setConversations([]);
+      setActiveConversationId(null);
+      setMessages([]);
+      return;
+    }
+    if (open) {
+      void loadConversationList(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, token]);
+
+  const handleSelectConversation = async (convId: string) => {
+    if (!token) return;
+    setLoadingHistory(true);
+    setError(null);
+    try {
+      const detail = await fetchAiConversationMessages(convId, token);
+      setActiveConversationId(detail.conversation.id);
+      setMessages(
+        detail.messages.map((m) => ({
+          role: m.role,
+          content: m.content,
+          toolTrace: m.toolTrace ?? [],
+          actions: (m.actions as AiUiAction[] | undefined) ?? [],
+        }))
+      );
+      setShowHistory(false);
+      setConfirmDeleteId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load chat");
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  const handleNewChat = () => {
+    setActiveConversationId(null);
+    setMessages([]);
+    setError(null);
+    setGateType(null);
+    setShowHistory(false);
+    setConfirmDeleteId(null);
+  };
+
+  const handleDeleteConversation = async (convId: string) => {
+    if (!token) return;
+    try {
+      await deleteAiConversation(convId, token);
+      setConversations((prev) => prev.filter((c) => c.id !== convId));
+      if (activeConversationId === convId) {
+        setActiveConversationId(null);
+        setMessages([]);
+      }
+      setConfirmDeleteId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete chat");
+    }
+  };
 
   useEffect(() => {
     if (messages.length === 0) {
@@ -250,6 +353,7 @@ export function AiNavigatorDrawer({
         {
           message: q,
           history: messages.map((m) => ({ role: m.role, content: m.content })),
+          conversationId: activeConversationId,
           citySlug: city.slug,
           lat: gpsCoords?.[0],
           lng: gpsCoords?.[1],
@@ -260,6 +364,10 @@ export function AiNavigatorDrawer({
       setRemaining(res.remaining);
       if (typeof res.limit === "number" && res.limit > 0) {
         setDailyLimit(res.limit);
+      }
+      if (res.conversationId) {
+        setActiveConversationId(res.conversationId);
+        void loadConversationList(false);
       }
       const returnedActions = res.actions ?? [];
       setMessages([
@@ -329,16 +437,132 @@ export function AiNavigatorDrawer({
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={lang === "am" ? "ተመለስ" : "Back"}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/20"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>{lang === "am" ? "ተመለስ" : "Back"}</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            {token && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowHistory((v) => !v);
+                    setConfirmDeleteId(null);
+                  }}
+                  title={lang === "am" ? "ታሪክ" : "Chat history"}
+                  aria-label="Chat history"
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/20 text-white transition-colors ${
+                    showHistory ? "bg-white/25" : "bg-white/10 hover:bg-white/20"
+                  }`}
+                >
+                  <History className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNewChat}
+                  title={lang === "am" ? "አዲስ ውይይት" : "New chat"}
+                  aria-label="New chat"
+                  className="inline-flex h-8 items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-white/20"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">
+                    {lang === "am" ? "አዲስ" : "New"}
+                  </span>
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={lang === "am" ? "ተመለስ" : "Back"}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>{lang === "am" ? "ተመለስ" : "Back"}</span>
+            </button>
+          </div>
         </div>
+
+        {showHistory && (
+          <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                {lang === "am" ? "የቅርብ ጊዜ ውይይቶች" : "Recent Conversations"}
+              </span>
+              <button
+                type="button"
+                onClick={handleNewChat}
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-active)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-on-active)]"
+              >
+                <Plus className="h-3 w-3" />
+                {lang === "am" ? "አዲስ ውይይት" : "New Chat"}
+              </button>
+            </div>
+            {loadingHistory && conversations.length === 0 ? (
+              <p className="py-3 text-center text-xs text-[var(--text-muted)]">
+                {lang === "am" ? "በመጫን ላይ..." : "Loading history..."}
+              </p>
+            ) : conversations.length === 0 ? (
+              <p className="py-3 text-center text-xs text-[var(--text-muted)]">
+                {lang === "am" ? "ምንም የተቀመጠ ውይይት የለም።" : "No saved conversations yet."}
+              </p>
+            ) : (
+              <ul className="no-scrollbar max-h-56 space-y-1.5 overflow-y-auto">
+                {conversations.map((c) => {
+                  const isActive = c.id === activeConversationId;
+                  const confirming = confirmDeleteId === c.id;
+                  return (
+                    <li
+                      key={c.id}
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-xs transition-colors ${
+                        isActive
+                          ? "border-[#2C7DA0] bg-[#2C7DA0]/10"
+                          : "border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)]"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void handleSelectConversation(c.id)}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <div className="truncate font-semibold text-[var(--text-primary)]">
+                          {c.title}
+                        </div>
+                        <div className="truncate text-[10.5px] text-[var(--text-muted)]">
+                          {c.messageCount} msgs · {new Date(c.updatedAt).toLocaleDateString()}
+                        </div>
+                      </button>
+                      {confirming ? (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteConversation(c.id)}
+                            className="rounded-lg bg-red-600 px-2 py-1 text-[10.5px] font-bold text-white hover:bg-red-700"
+                          >
+                            {lang === "am" ? "አጥፋ" : "Delete"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="rounded-lg border border-[var(--border-hairline)] px-2 py-1 text-[10.5px] text-[var(--text-secondary)]"
+                          >
+                            {lang === "am" ? "ተው" : "Cancel"}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(c.id)}
+                          aria-label="Delete conversation"
+                          className="shrink-0 rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-500"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
 
         <div className="relative flex flex-1 flex-col overflow-hidden">
           <div

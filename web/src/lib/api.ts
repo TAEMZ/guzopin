@@ -1,4 +1,6 @@
 import type {
+  AiConversationDTO,
+  AiMessageDTO,
   AppLang,
   AppReleaseInfo,
   ChatAccessInfo,
@@ -470,12 +472,15 @@ export interface AiAssistantResponse {
   toolTrace?: AiToolTrace[];
   remaining: number;
   limit: number;
+  conversationId?: string;
+  conversationTitle?: string;
 }
 
 export function askAiAssistant(
   payload: {
     message: string;
     history: Array<{ role: "user" | "assistant"; content: string }>;
+    conversationId?: string | null;
     citySlug: string;
     lat?: number;
     lng?: number;
@@ -489,6 +494,49 @@ export function askAiAssistant(
       method: "POST",
       body: JSON.stringify(payload),
     },
+    token
+  );
+}
+
+export function fetchAiConversations(
+  token?: string | null
+): Promise<{ conversations: AiConversationDTO[] }> {
+  return requestJson<{ conversations: AiConversationDTO[] }>(
+    "/api/ai/conversations",
+    {},
+    token
+  );
+}
+
+export function fetchAiConversationMessages(
+  conversationId: string,
+  token?: string | null
+): Promise<{ conversation: AiConversationDTO; messages: AiMessageDTO[] }> {
+  return requestJson<{ conversation: AiConversationDTO; messages: AiMessageDTO[] }>(
+    `/api/ai/conversations/${encodeURIComponent(conversationId)}`,
+    {},
+    token
+  );
+}
+
+export function deleteAiConversation(
+  conversationId: string,
+  token?: string | null
+): Promise<{ deleted: true; id: string }> {
+  return requestJson<{ deleted: true; id: string }>(
+    `/api/ai/conversations/${encodeURIComponent(conversationId)}`,
+    { method: "DELETE" },
+    token
+  );
+}
+
+export function deleteChatMessage(
+  messageId: string,
+  token?: string | null
+): Promise<{ deleted: true; id: string }> {
+  return requestJson<{ deleted: true; id: string }>(
+    `/api/chat/${encodeURIComponent(messageId)}`,
+    { method: "DELETE" },
     token
   );
 }
