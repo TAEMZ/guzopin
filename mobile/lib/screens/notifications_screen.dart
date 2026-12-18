@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/guzopin_models.dart';
 import '../services/api_client.dart';
 import '../theme/guzopin_theme.dart';
@@ -12,12 +13,14 @@ class NotificationsScreen extends StatefulWidget {
   final GuzoPinApiClient apiClient;
   final List<NotificationModel> initialNotifications;
   final void Function(String pinId)? onOpenPin;
+  final AppLang lang;
 
   const NotificationsScreen({
     super.key,
     required this.apiClient,
     this.initialNotifications = const [],
     this.onOpenPin,
+    this.lang = AppLang.en,
   });
 
   @override
@@ -134,28 +137,29 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   (String, IconData, Color) _typeMeta(NotificationType type) {
+    final isAm = widget.lang == AppLang.am;
     switch (type) {
       case NotificationType.followedUserPin:
         return (
-          'Commuter spot',
+          isAm ? 'የተጠቃሚ ዝማኔ' : 'Commuter spot',
           Icons.person_pin_circle_rounded,
           GuzoPinColors.minibusCobalt,
         );
       case NotificationType.followedRoutePin:
         return (
-          'Route alert',
+          isAm ? 'የመስመር ማንቂያ' : 'Route alert',
           Icons.directions_bus_rounded,
           GuzoPinColors.anbessaAmber,
         );
       case NotificationType.pinConfirmed:
         return (
-          'Confirmed',
+          isAm ? 'ተረጋግጧል' : 'Confirmed',
           Icons.verified_rounded,
           GuzoPinColors.confirmPine,
         );
       case NotificationType.updateRequest:
         return (
-          'Update request',
+          isAm ? 'የዝማኔ ጥያቄ' : 'Update request',
           Icons.edit_location_alt_rounded,
           GuzoPinColors.minibusCobalt,
         );
@@ -180,9 +184,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           child: PillBackButton(),
         ),
         titleSpacing: 4,
-        title: const Text(
-          'Notifications',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+        title: Text(
+          widget.lang == AppLang.am ? 'ማሳወቂያዎች' : 'Notifications',
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
         ),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
@@ -223,7 +227,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     const SizedBox(height: 12),
                     Text(
                       _error ??
-                          'No transit alerts yet. Follow a route or commuter.',
+                          (widget.lang == AppLang.am
+                              ? 'ገና ምንም ማሳወቂያ የለም። መንገድ ወይም ተጠቃሚ ይከተሉ።'
+                              : 'No transit alerts yet. Follow a route or commuter.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 14,
@@ -353,7 +359,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                                             BorderRadius.circular(999),
                                                       ),
                                                       child: Text(
-                                                        'New',
+                                                        widget.lang == AppLang.am ? 'አዲስ' : 'New',
                                                         style: TextStyle(
                                                           fontSize: 10,
                                                           fontWeight: FontWeight.w800,

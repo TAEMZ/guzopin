@@ -456,13 +456,8 @@ export function GuzoPinApp() {
         targetCity.slug,
         token
       );
-      showToast(
-        lang === "am"
-          ? `ቅርብ ተርሚናል: ${bestLabel}`
-          : `Nearest terminal: ${bestLabel}`
-      );
     },
-    [loadPins, showToast, lang]
+    [loadPins]
   );
 
   // Hydrate stored preferences, register SW, capture PWA install, and run GPS-first onboarding

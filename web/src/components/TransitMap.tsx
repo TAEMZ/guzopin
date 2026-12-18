@@ -622,36 +622,74 @@ export function TransitMap({
     pill.style.display = "inline-flex";
     pill.style.alignItems = "center";
     pill.style.gap = "8px";
-    pill.style.maxWidth = "290px";
-    pill.style.padding = "8px 10px 8px 12px";
-    pill.style.borderRadius = "16px";
-    pill.style.border = "1px solid var(--border-hairline)";
-    pill.style.backgroundColor = "var(--bg-card)";
-    pill.style.color = "var(--text-primary)";
+    pill.style.maxWidth = "300px";
+    pill.style.padding = "8px 10px";
+    pill.style.borderRadius = "14px";
+    pill.style.border = "2px solid #2563EB";
+    pill.style.backgroundColor = theme === "dark" ? "#0F172A" : "#FFFFFF";
+    pill.style.color = theme === "dark" ? "#F8FAFC" : "#0F172A";
     pill.style.boxShadow =
       theme === "dark"
-        ? "inset 0 1px 0 rgba(255,255,255,0.12), 0 10px 24px rgba(0,0,0,0.48)"
-        : "inset 0 1px 0 rgba(255,255,255,0.9), 0 10px 24px rgba(15,23,42,0.16)";
+        ? "0 12px 28px rgba(0,0,0,0.55)"
+        : "0 12px 28px rgba(37,99,235,0.22)";
 
-    const dot = document.createElement("span");
-    dot.style.width = "8px";
-    dot.style.height = "8px";
-    dot.style.borderRadius = "9999px";
-    dot.style.flexShrink = "0";
-    dot.style.backgroundColor = "var(--minibus-cobalt)";
-    pill.appendChild(dot);
+    const badgeIcon = document.createElement("span");
+    badgeIcon.textContent = "📍";
+    badgeIcon.style.display = "inline-flex";
+    badgeIcon.style.alignItems = "center";
+    badgeIcon.style.justifyContent = "center";
+    badgeIcon.style.width = "24px";
+    badgeIcon.style.height = "24px";
+    badgeIcon.style.borderRadius = "8px";
+    badgeIcon.style.backgroundColor = "#2563EB";
+    badgeIcon.style.color = "#FFFFFF";
+    badgeIcon.style.fontSize = "12px";
+    badgeIcon.style.flexShrink = "0";
+    pill.appendChild(badgeIcon);
+
+    const textWrap = document.createElement("div");
+    textWrap.style.display = "flex";
+    textWrap.style.flexDirection = "column";
+    textWrap.style.minWidth = "0";
+
+    const kicker = document.createElement("span");
+    kicker.style.fontSize = "9.5px";
+    kicker.style.fontWeight = "800";
+    kicker.style.letterSpacing = "0.04em";
+    kicker.style.textTransform = "uppercase";
+    kicker.style.color = "#2563EB";
+    kicker.textContent = lang === "am" ? "ቅርብ ተርሚናል" : "Nearest Terminal";
+    textWrap.appendChild(kicker);
+
+    const nameRow = document.createElement("div");
+    nameRow.style.display = "flex";
+    nameRow.style.alignItems = "center";
+    nameRow.style.gap = "6px";
 
     const textEl = document.createElement("span");
     textEl.style.fontSize = "12px";
-    textEl.style.fontWeight = "700";
-    textEl.style.lineHeight = "1.25";
-    textEl.style.fontVariantNumeric = "tabular-nums";
+    textEl.style.fontWeight = "800";
+    textEl.style.lineHeight = "1.2";
     textEl.style.overflow = "hidden";
     textEl.style.textOverflow = "ellipsis";
     textEl.style.whiteSpace = "nowrap";
-    const prefix = lang === "am" ? "ቅርብ ተርሚናል" : "Nearest terminal";
-    textEl.textContent = `${prefix} · ${nearestTerminalLabel.name} (${nearestTerminalLabel.distanceText})`;
-    pill.appendChild(textEl);
+    textEl.textContent = nearestTerminalLabel.name;
+    nameRow.appendChild(textEl);
+
+    const distPill = document.createElement("span");
+    distPill.style.fontSize = "10.5px";
+    distPill.style.fontWeight = "800";
+    distPill.style.fontVariantNumeric = "tabular-nums";
+    distPill.style.padding = "1px 6px";
+    distPill.style.borderRadius = "9999px";
+    distPill.style.backgroundColor = "rgba(37,99,235,0.14)";
+    distPill.style.color = theme === "dark" ? "#93C5FD" : "#1D4ED8";
+    distPill.style.flexShrink = "0";
+    distPill.textContent = nearestTerminalLabel.distanceText;
+    nameRow.appendChild(distPill);
+
+    textWrap.appendChild(nameRow);
+    pill.appendChild(textWrap);
 
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
@@ -680,11 +718,11 @@ export function TransitMap({
     const arrow = document.createElement("div");
     arrow.style.width = "10px";
     arrow.style.height = "10px";
-    arrow.style.marginTop = "-5px";
+    arrow.style.marginTop = "-6px";
     arrow.style.transform = "rotate(45deg)";
-    arrow.style.backgroundColor = "var(--bg-card)";
-    arrow.style.borderRight = "1px solid var(--border-hairline)";
-    arrow.style.borderBottom = "1px solid var(--border-hairline)";
+    arrow.style.backgroundColor = theme === "dark" ? "#0F172A" : "#FFFFFF";
+    arrow.style.borderRight = "2px solid #2563EB";
+    arrow.style.borderBottom = "2px solid #2563EB";
 
     wrapper.appendChild(pill);
     wrapper.appendChild(arrow);

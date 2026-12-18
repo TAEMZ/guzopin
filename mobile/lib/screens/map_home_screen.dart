@@ -128,6 +128,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               builder: (_) => NotificationsScreen(
                 apiClient: widget.apiClient,
                 initialNotifications: _notifications,
+                lang: widget.lang,
               ),
             ),
           );
@@ -191,16 +192,34 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   Future<void> _bootstrap() async {
     await _loadCachedSnapshot();
-    await _centerOnGps(
+    final initialCenter = _center;
+
+    // Run network fetches and GPS lock concurrently so startup is instant.
+    final gpsFuture = _centerOnGps(
       moveMap: true,
       autoSelectCity: true,
       snapToClosestTerminal: true,
-    );
-    await _loadCities();
-    await _loadFollows();
-    await _loadSavedCommutes();
-    await _refreshNearby();
-    await widget.notificationService.pollNow(showLocalAlerts: false);
+    ).then((_) {
+      if (!mounted) return;
+      final movedMeters = Geolocator.distanceBetween(
+        initialCenter.latitude,
+        initialCenter.longitude,
+        _center.latitude,
+        _center.longitude,
+      );
+      if (movedMeters > 400) {
+        _refreshNearby();
+      }
+    });
+
+    await Future.wait([
+      _refreshNearby(),
+      _loadCities(),
+      _loadFollows(),
+      _loadSavedCommutes(),
+      widget.notificationService.pollNow(showLocalAlerts: false),
+      gpsFuture,
+    ]);
   }
 
   Future<void> _loadCities() async {
@@ -954,7 +973,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      '${group.length} routes at this stop',
+                      widget.lang == AppLang.am
+                          ? 'በዚህ ማቆሚያ ${group.length} መስመሮች'
+                          : '${group.length} routes at this stop',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -1573,8 +1594,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   if (_nearestTerminalTooltip != null)
                     Marker(
                       point: _nearestTerminalTooltip!.point,
-                      width: 260,
-                      height: 80,
+                      width: 280,
+                      height: 92,
                       alignment: Alignment.bottomCenter,
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 34),
@@ -1582,6 +1603,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                           name: _nearestTerminalTooltip!.name,
                           distanceMeters:
                               _nearestTerminalTooltip!.distanceMeters,
+                          lang: widget.lang,
                           isDark: isDark,
                           onDismiss: () => setState(
                             () => _nearestTerminalTooltip = null,
@@ -1699,6 +1721,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                                         builder: (_) => NotificationsScreen(
                                           apiClient: widget.apiClient,
                                           initialNotifications: _notifications,
+                                          lang: widget.lang,
                                         ),
                                       ),
                                     );
@@ -2281,6 +2304,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                                       builder: (_) => NotificationsScreen(
                                         apiClient: widget.apiClient,
                                         initialNotifications: _notifications,
+                                        lang: widget.lang,
                                       ),
                                     ),
                                   );
@@ -3817,12 +3841,14 @@ class _SegmentChip extends StatelessWidget {
 class _NearestTerminalTooltipBadge extends StatelessWidget {
   final String name;
   final double distanceMeters;
+  final AppLang lang;
   final bool isDark;
   final VoidCallback onDismiss;
 
   const _NearestTerminalTooltipBadge({
     required this.name,
     required this.distanceMeters,
+    required this.lang,
     required this.isDark,
     required this.onDismiss,
   });
@@ -3832,9 +3858,8 @@ class _NearestTerminalTooltipBadge extends StatelessWidget {
     final distLabel = distanceMeters < 1000
         ? '${distanceMeters.round()} m'
         : '${(distanceMeters / 1000).toStringAsFixed(1)} km';
-    final bg = isDark ? GuzoPinColors.nightSurface : GuzoPinColors.pureWhite;
-    final border =
-        isDark ? GuzoPinColors.nightBorder : GuzoPinColors.borderSlate;
+    final bg = isDark ? const Color(0xFF0F172A) : GuzoPinColors.pureWhite;
+    const border = GuzoPinColors.minibusCobalt;
     final fg = isDark ? GuzoPinColors.nightText : GuzoPinColors.asphaltInk;
     final muted = isDark ? GuzoPinColors.nightMuted : GuzoPinColors.mutedInk;
 
@@ -3842,39 +3867,95 @@ class _NearestTerminalTooltipBadge extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: border),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: border, width: 2),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.42 : 0.16),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
+                color: isDark
+                    ? Colors.black.withOpacity(0.55)
+                    : GuzoPinColors.minibusCobalt.withOpacity(0.22),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.near_me_rounded,
-                size: 13,
-                color: GuzoPinColors.minibusCobalt,
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: GuzoPinColors.minibusCobalt,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.near_me_rounded,
+                  size: 13,
+                  color: Colors.white,
+                ),
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: 8),
               Flexible(
-                child: Text(
-                  'Nearest terminal · $name ($distLabel)',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: fg,
-                    fontFeatures: GuzoPinTheme.tabularNums,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      lang == AppLang.am
+                          ? 'ቅርብ ተርሚናል'
+                          : 'NEAREST TERMINAL',
+                      style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                        color: GuzoPinColors.minibusCobalt,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: fg,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: GuzoPinColors.minibusCobalt.withOpacity(0.14),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            distLabel,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: isDark
+                                  ? const Color(0xFF93C5FD)
+                                  : GuzoPinColors.minibusCobalt,
+                              fontFeatures: GuzoPinTheme.tabularNums,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 6),
@@ -3885,7 +3966,7 @@ class _NearestTerminalTooltipBadge extends StatelessWidget {
                   padding: const EdgeInsets.all(2),
                   child: Icon(
                     Icons.close_rounded,
-                    size: 14,
+                    size: 15,
                     color: muted,
                   ),
                 ),

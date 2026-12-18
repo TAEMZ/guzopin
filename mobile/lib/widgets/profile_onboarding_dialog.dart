@@ -1259,8 +1259,10 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                   children: [
                     _SectionHeader(
                       icon: Icons.tune_rounded,
-                      title: 'Preferences',
-                      subtitle: 'Customize your experience',
+                      title: _lang == AppLang.am ? 'ምርጫዎች' : 'Preferences',
+                      subtitle: _lang == AppLang.am
+                          ? 'ልምድዎን ያስተካክሉ'
+                          : 'Customize your experience',
                       accentColor: accentBlue,
                       textColor: textColor,
                       mutedColor: mutedColor,
@@ -1507,9 +1509,9 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                     OutlinedButton.icon(
                       onPressed: _loading ? null : _signOut,
                       icon: const Icon(Icons.logout_rounded, size: 18),
-                      label: const Text(
-                        'Sign Out',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                      label: Text(
+                        _lang == AppLang.am ? 'ውጣ' : 'Sign Out',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: GuzoPinColors.signalCrimson,

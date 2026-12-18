@@ -400,24 +400,39 @@ async function hydratePins(
   const db = await getDb();
 
   const usernames = Array.from(new Set(docs.map((d) => d.authorUsername)));
-  const userDocs = await db
-    .collection<UserDoc>("users")
-    .find({ username: { $in: usernames } })
-    .project<
-      Pick<
-        UserDoc,
-        "username" | "trustScore" | "tier" | "plan" | "proExpiresAt" | "createdAt" | "trialEndsAt"
-      >
-    >({
-      username: 1,
-      trustScore: 1,
-      tier: 1,
-      plan: 1,
-      proExpiresAt: 1,
-      createdAt: 1,
-      trialEndsAt: 1,
-    })
-    .toArray();
+  const pinIds = viewerUsername
+    ? docs.map((d) => d._id).filter((id): id is ObjectId => Boolean(id))
+    : [];
+
+  const [userDocs, reactions] = await Promise.all([
+    db
+      .collection<UserDoc>("users")
+      .find({ username: { $in: usernames } })
+      .project<
+        Pick<
+          UserDoc,
+          "username" | "trustScore" | "tier" | "plan" | "proExpiresAt" | "createdAt" | "trialEndsAt"
+        >
+      >({
+        username: 1,
+        trustScore: 1,
+        tier: 1,
+        plan: 1,
+        proExpiresAt: 1,
+        createdAt: 1,
+        trialEndsAt: 1,
+      })
+      .toArray(),
+    viewerUsername && pinIds.length > 0
+      ? db
+          .collection<ReactionDoc>("reactions")
+          .find({
+            pinId: { $in: pinIds },
+            username: viewerUsername,
+          })
+          .toArray()
+      : Promise.resolve([] as ReactionDoc[]),
+  ]);
 
   const authorMap = new Map<string, { trustScore: number; tier: UserTier }>();
   for (const u of userDocs) {
@@ -429,22 +444,8 @@ async function hydratePins(
   }
 
   const reactionMap = new Map<string, ReactionType>();
-  if (viewerUsername) {
-    const pinIds = docs
-      .map((d) => d._id)
-      .filter((id): id is ObjectId => Boolean(id));
-    if (pinIds.length > 0) {
-      const reactions = await db
-        .collection<ReactionDoc>("reactions")
-        .find({
-          pinId: { $in: pinIds },
-          username: viewerUsername,
-        })
-        .toArray();
-      for (const r of reactions) {
-        reactionMap.set(String(r.pinId), r.type);
-      }
-    }
+  for (const r of reactions) {
+    reactionMap.set(String(r.pinId), r.type);
   }
 
   return docs.map((doc) =>
