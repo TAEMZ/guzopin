@@ -24,6 +24,7 @@ class PinDetailSheet extends StatefulWidget {
   final VoidCallback? onFollowUser;
   final VoidCallback? onFollowRoute;
   final VoidCallback? onShareInChat;
+  final VoidCallback? onViewRouteOnMap;
   final ValueChanged<PinModel>? onPinUpdated;
   final ValueChanged<String>? onPinDeleted;
   final bool isFollowingUser;
@@ -41,6 +42,7 @@ class PinDetailSheet extends StatefulWidget {
     this.onFollowUser,
     this.onFollowRoute,
     this.onShareInChat,
+    this.onViewRouteOnMap,
     this.onPinUpdated,
     this.onPinDeleted,
     this.isFollowingUser = false,
@@ -634,7 +636,115 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              if (widget.onViewRouteOnMap != null) ...[
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: widget.onViewRouteOnMap,
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: GuzoPinColors.cobalt.withOpacity(
+                          isDark ? 0.16 : 0.08,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: GuzoPinColors.cobalt.withOpacity(
+                            isDark ? 0.38 : 0.24,
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: GuzoPinColors.cobalt.withOpacity(
+                                isDark ? 0.26 : 0.14,
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.alt_route_rounded,
+                              size: 18,
+                              color: GuzoPinColors.cobalt,
+                            ),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.lang == AppLang.am
+                                      ? 'መንገዱን በካርታ ላይ ይመልከቱ'
+                                      : 'View Route on Map',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? const Color(0xFF93C5FD)
+                                        : GuzoPinColors.cobalt,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  '${pin.fromPlace} → ${pin.toPlace}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: mutedColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: GuzoPinColors.cobalt,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  widget.lang == AppLang.am
+                                      ? 'መንገድ እይ'
+                                      : 'Check route',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 13,
+                                  color: Colors.white,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               // 2. Landmark & Corridor Fare Bento
               Container(
                 padding: const EdgeInsets.all(14),

@@ -1079,6 +1079,10 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           onInspectUser: (username) =>
               _openOnboarding(inspectUsername: username),
           onShareInChat: () => _openChat(initialSharedPin: currentPin),
+          onViewRouteOnMap: () {
+            if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+            _showRouteForLegs([currentPin]);
+          },
           onPinUpdated: (updated) {
             setState(() {
               _pins = _pins
