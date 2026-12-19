@@ -70,6 +70,10 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   TransportType? _selectedTransport;
   List<PinModel> _pins = const [];
+  List<List<PinModel>> _cachedPinGroups = const [];
+  List<PinModel>? _cachedPinGroupsSource;
+  String? _cachedPinGroupsSelectedId;
+  final Map<String, List<PinModel>> _areaPinsCache = {};
   List<TransferHub> _transferHubs = const [];
   List<TransferRouteModel> _transferRoutes = const [];
   List<MultiLegRouteModel> _multiLegRoutes = const [];
@@ -412,15 +416,25 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           ? 10000
           : _activeCity.defaultRadiusMeters;
 
-      final pins = await widget.apiClient.getNearbyPins(
-        lat: _center.latitude,
-        lng: _center.longitude,
-        radius: queryRadius,
-        city: _activeCity.slug,
-        from: from.isEmpty ? null : from,
-        to: to.isEmpty ? null : to,
-        type: _selectedTransport,
-      );
+      final cacheKey =
+          '${_center.latitude.toStringAsFixed(3)}|${_center.longitude.toStringAsFixed(3)}|$queryRadius|${_activeCity.slug}|${from.toLowerCase()}|${to.toLowerCase()}|${_selectedTransport?.name ?? ''}';
+      final cachedPins = _areaPinsCache[cacheKey];
+      final pins = cachedPins ??
+          await widget.apiClient.getNearbyPins(
+            lat: _center.latitude,
+            lng: _center.longitude,
+            radius: queryRadius,
+            city: _activeCity.slug,
+            from: from.isEmpty ? null : from,
+            to: to.isEmpty ? null : to,
+            type: _selectedTransport,
+          );
+      if (cachedPins == null) {
+        if (_areaPinsCache.length >= 30) {
+          _areaPinsCache.remove(_areaPinsCache.keys.first);
+        }
+        _areaPinsCache[cacheKey] = pins;
+      }
 
       List<TransferHub> hubs = const [];
       List<TransferRouteModel> transferRoutes = const [];
@@ -909,6 +923,39 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   String _routeFollowKey(String fromPlace, String toPlace) =>
       '${fromPlace.trim().toLowerCase()}->${toPlace.trim().toLowerCase()}';
 
+  List<List<PinModel>> _getGroupedPins() {
+    if (identical(_cachedPinGroupsSource, _pins) &&
+        _cachedPinGroupsSelectedId == _selectedPinId) {
+      return _cachedPinGroups;
+    }
+    _cachedPinGroups = _groupCoLocatedPins(_pins);
+    _cachedPinGroupsSource = _pins;
+    _cachedPinGroupsSelectedId = _selectedPinId;
+    return _cachedPinGroups;
+  }
+
+  List<List<PinModel>> _visiblePinGroups() {
+    final all = _getGroupedPins();
+    try {
+      final bounds = _mapController.camera.visibleBounds;
+      final latPad = (bounds.north - bounds.south).abs() * 0.35;
+      final lngPad = (bounds.east - bounds.west).abs() * 0.35;
+      final minLat = bounds.south - latPad;
+      final maxLat = bounds.north + latPad;
+      final minLng = bounds.west - lngPad;
+      final maxLng = bounds.east + lngPad;
+      return all.where((g) {
+        final loc = g.first.location;
+        return loc.lat >= minLat &&
+            loc.lat <= maxLat &&
+            loc.lng >= minLng &&
+            loc.lng <= maxLng;
+      }).toList();
+    } catch (_) {
+      return all;
+    }
+  }
+
   List<List<PinModel>> _groupCoLocatedPins(List<PinModel> pins) {
     final groups = <List<PinModel>>[];
     const thresholdDeg = 0.00035;
@@ -1084,6 +1131,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             _showRouteForLegs([currentPin]);
           },
           onPinUpdated: (updated) {
+            _areaPinsCache.clear();
             setState(() {
               _pins = _pins
                   .map((p) => p.id == updated.id ? updated : p)
@@ -1092,6 +1140,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             setSheetState(() => currentPin = updated);
           },
           onPinDeleted: (deletedId) {
+            _areaPinsCache.clear();
             setState(() {
               _pins = _pins.where((p) => p.id != deletedId).toList();
             });
@@ -1231,6 +1280,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         fareVerdict: fareVerdict,
       );
       if (mounted) {
+        _areaPinsCache.clear();
         setState(() {
           _pins = _pins.map((p) => p.id == updated.id ? updated : p).toList();
         });
@@ -1476,7 +1526,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                       ),
                     ),
                   ),
-                  ..._groupCoLocatedPins(_pins).map((group) {
+                  ..._visiblePinGroups().map((group) {
                     final pin = group.first;
                     final isCluster = group.length > 1;
                     final isAlert = pin.kind == PinKind.liveAlert;
@@ -2279,6 +2329,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                                 final rawPin = act['pin'];
                                 if (rawPin is Map<String, dynamic>) {
                                   final created = PinModel.fromJson(rawPin);
+                                  _areaPinsCache.clear();
                                   setState(() {
                                     _pins = [created, ..._pins];
                                     _center = LatLng(

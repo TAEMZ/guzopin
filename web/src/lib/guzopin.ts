@@ -1523,6 +1523,14 @@ export async function ensureSeeded(): Promise<void> {
   return seedPromise;
 }
 
+const NEARBY_CACHE_TTL_MS = 5 * 60_000;
+const NEARBY_CACHE_MAX = 120;
+const nearbyCache = new Map<string, { pins: PinDTO[]; expiresAt: number }>();
+
+export function invalidateNearbyPinsCache(): void {
+  nearbyCache.clear();
+}
+
 export async function nearbyPins(params: {
   lat?: number;
   lng?: number;
@@ -1580,6 +1588,24 @@ export async function nearbyPins(params: {
   const safeRadius = hasPlaceFilter
     ? Math.max(rawRadius || 0, 45000)
     : Math.min(Math.max(rawRadius || defaultRadius, 100), 50000);
+
+  const cacheKey = [
+    lat.toFixed(3),
+    lng.toFixed(3),
+    safeRadius,
+    from?.trim().toLowerCase() ?? "",
+    to?.trim().toLowerCase() ?? "",
+    transportType ?? "",
+    kind ?? "",
+    type ?? "",
+    viewerUsername ?? "",
+  ].join("|");
+  const cached = nearbyCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    nearbyCache.delete(cacheKey);
+    nearbyCache.set(cacheKey, cached);
+    return cached.pins;
+  }
 
   const db = await getDb();
   const now = new Date();
@@ -1640,7 +1666,13 @@ export async function nearbyPins(params: {
     ])
     .toArray();
 
-  return hydratePins(docs, viewerUsername);
+  const result = await hydratePins(docs, viewerUsername);
+  if (nearbyCache.size >= NEARBY_CACHE_MAX) {
+    const oldest = nearbyCache.keys().next().value;
+    if (oldest !== undefined) nearbyCache.delete(oldest);
+  }
+  nearbyCache.set(cacheKey, { pins: result, expiresAt: Date.now() + NEARBY_CACHE_TTL_MS });
+  return result;
 }
 
 export async function getPinById(
@@ -1978,6 +2010,7 @@ export async function createPin(
     throw new HttpError(500, "Failed to read created pin");
   }
   const [dto] = await hydratePins([created], authorUser.username);
+  invalidateNearbyPinsCache();
   return dto;
 }
 
@@ -2281,6 +2314,7 @@ export async function reactToPin(
 
   const finalPin = updatedPin ?? pin;
   const [dto] = await hydratePins([finalPin], user.username);
+  invalidateNearbyPinsCache();
   return dto;
 }
 
@@ -3124,6 +3158,7 @@ export async function updatePinByAuthor(
     throw new HttpError(404, "Pin not found after update");
   }
   const [dto] = await hydratePins([updated], authorUsername);
+  invalidateNearbyPinsCache();
   return dto;
 }
 
@@ -3146,6 +3181,7 @@ export async function deletePinByAuthor(
 
   await pinsCol.deleteOne({ _id: existing._id });
   await db.collection<NotificationDoc>("notifications").deleteMany({ pinId });
+  invalidateNearbyPinsCache();
   return { deleted: true, id: pinId };
 }
 
