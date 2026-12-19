@@ -1298,31 +1298,6 @@ class _ProfileOnboardingDialogState extends State<ProfileOnboardingDialog> {
                         widget.onEthCalendarChanged?.call(v);
                       },
                     ),
-                    Divider(height: 1, indent: 50, color: dividerColor),
-                    _SettingsSwitchRow(
-                      icon: Icons.dark_mode_outlined,
-                      title: strings.darkThemeLabel,
-                      value: _themeMode == ThemeMode.dark,
-                      activeColor: _brightBlue,
-                      textColor: textColor,
-                      mutedColor: mutedColor,
-                      onChanged: (v) {
-                        final next = v ? ThemeMode.dark : ThemeMode.light;
-                        setState(() => _themeMode = next);
-                        widget.onThemeModeChanged?.call(next);
-                      },
-                    ),
-                    Divider(height: 1, indent: 50, color: dividerColor),
-                    _SettingsNavRow(
-                      icon: Icons.forum_outlined,
-                      title: strings.communityChat,
-                      textColor: textColor,
-                      mutedColor: mutedColor,
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        widget.onOpenChat?.call();
-                      },
-                    ),
                   ],
                 ),
               ),

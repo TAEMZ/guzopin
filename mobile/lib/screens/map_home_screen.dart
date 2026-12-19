@@ -553,7 +553,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         gpsLat: _gpsPosition?.latitude,
         gpsLng: _gpsPosition?.longitude,
         lang: widget.lang,
-        themeMode: widget.themeMode,
+        themeMode: Theme.of(context).brightness == Brightness.dark
+            ? ThemeMode.dark
+            : ThemeMode.light,
         ethCalendarEnabled: widget.ethCalendarEnabled,
         currentCityName: _activeCity.name,
         inspectUsername: inspectUsername,
@@ -1714,29 +1716,92 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                                   ),
                                   const SizedBox(width: 6),
                                   Flexible(
-                                    child: _GlassPill(
-                                      glassBg: glassBg,
-                                      borderColor: borderColor,
-                                      onTap: _openOnboarding,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: glassBg,
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(color: borderColor),
+                                      ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          UserAvatar(
-                                            username: _username ?? 'Guzo',
-                                            size: 20,
-                                          ),
-                                          const SizedBox(width: 6),
                                           Flexible(
-                                            child: Text(
-                                              _username != null
-                                                  ? '@$_username'
-                                                  : strings.claimUser,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w700,
-                                                color: textColor,
+                                            child: InkWell(
+                                              borderRadius:
+                                                  const BorderRadius.horizontal(
+                                                left: Radius.circular(999),
+                                              ),
+                                              onTap: _openOnboarding,
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                  8,
+                                                  5,
+                                                  8,
+                                                  5,
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    UserAvatar(
+                                                      username:
+                                                          _username ?? 'Guzo',
+                                                      size: 20,
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    Flexible(
+                                                      child: Text(
+                                                        _username != null
+                                                            ? '@$_username'
+                                                            : strings.claimUser,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: textColor,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          Container(
+                                            width: 1,
+                                            height: 16,
+                                            color: borderColor,
+                                          ),
+                                          InkWell(
+                                            borderRadius:
+                                                const BorderRadius.horizontal(
+                                              right: Radius.circular(999),
+                                            ),
+                                            onTap: () {
+                                              final next = isDark
+                                                  ? ThemeMode.light
+                                                  : ThemeMode.dark;
+                                              widget.onThemeModeChanged
+                                                  ?.call(next);
+                                            },
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 9,
+                                                vertical: 6,
+                                              ),
+                                              child: Icon(
+                                                isDark
+                                                    ? Icons.light_mode_rounded
+                                                    : Icons.dark_mode_rounded,
+                                                size: 15,
+                                                color: isDark
+                                                    ? const Color(0xFFFBBF24)
+                                                    : textColor,
                                               ),
                                             ),
                                           ),

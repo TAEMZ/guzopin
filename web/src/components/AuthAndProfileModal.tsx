@@ -877,34 +877,6 @@ export function AuthAndProfileModal({
                     />
                   </button>
                 </div>
-
-                {/* Dark Theme toggle switch */}
-                <div className="flex items-center justify-between px-3.5 py-2.5">
-                  <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
-                    <Moon className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                    {t.darkThemeLabel}
-                  </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={theme === "dark"}
-                    aria-label={t.darkThemeLabel}
-                    onClick={() =>
-                      onChangeTheme(theme === "dark" ? "light" : "dark")
-                    }
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
-                      theme === "dark"
-                        ? "border-[#2563EB] bg-[#2563EB]"
-                        : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]"
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                        theme === "dark" ? "translate-x-5" : "translate-x-1"
-                      }`}
-                    />
-                  </button>
-                </div>
               </div>
             </div>
 

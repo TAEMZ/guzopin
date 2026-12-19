@@ -16,9 +16,11 @@ import {
   LayoutGrid,
   LocateFixed,
   MessageSquare,
+  Moon,
   Plus,
   Search,
   Sparkles,
+  Sun,
   User,
   X,
 } from "lucide-react";
@@ -1650,23 +1652,44 @@ export function GuzoPinApp() {
             <HelpCircle className="h-4 w-4 md:h-[18px] md:w-[18px]" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => setAuthModalOpen(true)}
-            aria-label={auth ? `@${auth.username}` : t.signIn}
-            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] py-1 pl-1 pr-3 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] md:text-sm"
-          >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--minibus-cobalt)] text-xs font-bold text-white">
-              {auth ? (
-                (auth.username.charAt(0) || "U").toUpperCase()
+          <div className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] p-0.5 text-xs font-semibold text-[var(--text-primary)] md:text-sm">
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              aria-label={auth ? `@${auth.username}` : t.signIn}
+              className="inline-flex items-center gap-2 rounded-full py-0.5 pl-0.5 pr-2.5 transition-colors hover:bg-[var(--bg-subtle)]"
+            >
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--minibus-cobalt)] text-xs font-bold text-white">
+                {auth ? (
+                  (auth.username.charAt(0) || "U").toUpperCase()
+                ) : (
+                  <User className="h-3.5 w-3.5" />
+                )}
+              </span>
+              <span className="hidden max-w-[110px] truncate sm:inline">
+                {auth ? `@${auth.username}` : t.signIn}
+              </span>
+            </button>
+            <span
+              aria-hidden="true"
+              className="mx-0.5 h-4 w-px bg-[var(--border-hairline)]"
+            />
+            <button
+              type="button"
+              onClick={() =>
+                handleChangeTheme(theme === "dark" ? "light" : "dark")
+              }
+              title={theme === "dark" ? t.themeLight : t.themeDark}
+              aria-label={theme === "dark" ? t.themeLight : t.themeDark}
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--anbessa-amber)]"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-3.5 w-3.5 text-[#FBBF24]" />
               ) : (
-                <User className="h-3.5 w-3.5" />
+                <Moon className="h-3.5 w-3.5" />
               )}
-            </span>
-            <span className="hidden max-w-[120px] truncate sm:inline">
-              {auth ? `@${auth.username}` : t.signIn}
-            </span>
-          </button>
+            </button>
+          </div>
         </div>
       </header>
 
