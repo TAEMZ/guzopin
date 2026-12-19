@@ -649,12 +649,12 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                         vertical: 11,
                       ),
                       decoration: BoxDecoration(
-                        color: GuzoPinColors.cobalt.withOpacity(
+                        color: GuzoPinColors.minibusCobalt.withOpacity(
                           isDark ? 0.16 : 0.08,
                         ),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: GuzoPinColors.cobalt.withOpacity(
+                          color: GuzoPinColors.minibusCobalt.withOpacity(
                             isDark ? 0.38 : 0.24,
                           ),
                         ),
@@ -665,7 +665,7 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                             width: 34,
                             height: 34,
                             decoration: BoxDecoration(
-                              color: GuzoPinColors.cobalt.withOpacity(
+                              color: GuzoPinColors.minibusCobalt.withOpacity(
                                 isDark ? 0.26 : 0.14,
                               ),
                               borderRadius: BorderRadius.circular(10),
@@ -673,7 +673,7 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                             child: const Icon(
                               Icons.alt_route_rounded,
                               size: 18,
-                              color: GuzoPinColors.cobalt,
+                              color: GuzoPinColors.minibusCobalt,
                             ),
                           ),
                           const SizedBox(width: 11),
@@ -690,7 +690,7 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                                     fontWeight: FontWeight.w700,
                                     color: isDark
                                         ? const Color(0xFF93C5FD)
-                                        : GuzoPinColors.cobalt,
+                                        : GuzoPinColors.minibusCobalt,
                                   ),
                                 ),
                                 const SizedBox(height: 1),
@@ -713,7 +713,7 @@ class _PinDetailSheetState extends State<PinDetailSheet> {
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: GuzoPinColors.cobalt,
+                              color: GuzoPinColors.minibusCobalt,
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Row(
