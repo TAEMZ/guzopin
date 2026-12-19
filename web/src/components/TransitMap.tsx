@@ -306,17 +306,42 @@ export function TransitMap({
       .addTo(map);
   }, [center, zoom]);
 
-  // Render custom transit capsule markers
+  // Render custom transit capsule markers (viewport-culled + zero drop-shadow filter for 60fps pan)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    markersRef.current.forEach((m) => m.remove());
-    markersRef.current = [];
-
     const groups = groupCoLocatedPins(pins, selectedPinId);
+    const MAX_VISIBLE_MARKERS = 90;
 
-    for (const group of groups) {
+    const renderVisibleMarkers = () => {
+      markersRef.current.forEach((m) => m.remove());
+      markersRef.current = [];
+
+      const bounds = map.getBounds();
+      const sw = bounds.getSouthWest();
+      const ne = bounds.getNorthEast();
+      const latPad = Math.abs(ne.lat - sw.lat) * 0.3;
+      const lngPad = Math.abs(ne.lng - sw.lng) * 0.3;
+      const minLat = sw.lat - latPad;
+      const maxLat = ne.lat + latPad;
+      const minLng = sw.lng - lngPad;
+      const maxLng = ne.lng + lngPad;
+
+      const visibleGroups: typeof groups = [];
+      for (const g of groups) {
+        const [lng, lat] = g[0].location.coordinates;
+        const hasSelected = g.some((p) => p.id === selectedPinId);
+        if (
+          hasSelected ||
+          (lat >= minLat && lat <= maxLat && lng >= minLng && lng <= maxLng)
+        ) {
+          visibleGroups.push(g);
+          if (visibleGroups.length >= MAX_VISIBLE_MARKERS) break;
+        }
+      }
+
+      for (const group of visibleGroups) {
       const pin = group[0];
       const isCluster = group.length > 1;
       const [lng, lat] = pin.location.coordinates;
@@ -341,7 +366,7 @@ export function TransitMap({
       el.style.border = "none";
       el.style.padding = "0";
       el.style.zIndex = isSelected ? "30" : isAlert ? "20" : "10";
-      el.style.transition = "transform 120ms ease";
+      el.style.contain = "layout style";
 
       const badgeLabel = document.createElement("span");
       badgeLabel.style.display = "inline-flex";
@@ -357,10 +382,9 @@ export function TransitMap({
       badgeLabel.style.fontVariantNumeric = "tabular-nums";
       badgeLabel.style.backgroundColor = isSelected
         ? "#EA4335"
-        : "rgba(15, 23, 42, 0.88)";
+        : "rgba(15, 23, 42, 0.90)";
       badgeLabel.style.color = "#FFFFFF";
       badgeLabel.style.border = `1.2px solid ${isSelected ? "#FFFFFF" : "rgba(59, 130, 246, 0.75)"}`;
-      badgeLabel.style.boxShadow = "0 2px 6px rgba(0,0,0,0.28)";
 
       const modeThumb = document.createElement("img");
       modeThumb.src = `/icons/transport/${pin.transportType}.png`;
@@ -384,7 +408,6 @@ export function TransitMap({
       vehicleFloat.style.width = isSelected ? "40px" : "32px";
       vehicleFloat.style.height = isSelected ? "28px" : "22px";
       vehicleFloat.style.objectFit = "contain";
-      vehicleFloat.style.filter = "drop-shadow(0 2px 4px rgba(0,0,0,0.45))";
       el.appendChild(vehicleFloat);
 
       const svgNS = "http://www.w3.org/2000/svg";
@@ -394,7 +417,6 @@ export function TransitMap({
       svg.setAttribute("width", String(pinWidth));
       svg.setAttribute("height", String(pinHeight));
       svg.setAttribute("viewBox", "0 0 24 32");
-      svg.style.filter = "drop-shadow(0 2px 4px rgba(0,0,0,0.32))";
 
       const drop = document.createElementNS(svgNS, "path");
       drop.setAttribute(
@@ -446,6 +468,13 @@ export function TransitMap({
         .addTo(map);
       markersRef.current.push(marker);
     }
+    };
+
+    renderVisibleMarkers();
+    map.on("moveend", renderVisibleMarkers);
+    return () => {
+      map.off("moveend", renderVisibleMarkers);
+    };
   }, [pins, selectedPinId]);
 
   // Render picked coordinates marker when posting
